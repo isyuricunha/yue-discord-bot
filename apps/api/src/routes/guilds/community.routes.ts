@@ -14,6 +14,7 @@ import {
   publish_reaction_role_panel,
   publish_ticket_panel,
 } from '../../internal/bot_internal_api'
+import { parse_query_integer } from '../../utils/pagination'
 import { public_error_message } from '../../utils/public_error'
 import { safe_error_details } from '../../utils/safe_error'
 import { validation_error_details } from '../../utils/validation_error'
@@ -63,8 +64,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
       return reply.code(400).send({ error: 'Invalid timeframe' })
     }
 
-    const limit_raw = query.limit ? Number(query.limit) : 25
-    const limit = Number.isFinite(limit_raw) ? Math.min(Math.max(1, limit_raw), 100) : 25
+    const limit = parse_query_integer(query.limit, { fallback: 25, min: 1, max: 100 })
     const since = get_suggestion_timeframe_start_date(timeframe, new Date())
 
     try {
@@ -169,8 +169,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
       query.status === 'pending' || query.status === 'accepted' || query.status === 'denied'
         ? query.status
         : undefined
-    const limit_raw = query.limit ? Number(query.limit) : 25
-    const limit = Number.isFinite(limit_raw) ? Math.min(Math.max(1, limit_raw), 100) : 25
+    const limit = parse_query_integer(query.limit, { fallback: 25, min: 1, max: 100 })
     const cursor =
       typeof query.cursor === 'string' && query.cursor.trim().length > 0
         ? query.cursor.trim()
@@ -301,8 +300,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
     const { guildId } = request.params as { guildId: string }
     const query = request.query as { status?: string; limit?: string; cursor?: string }
     const status = query.status === 'open' || query.status === 'closed' ? query.status : undefined
-    const limit_raw = query.limit ? Number(query.limit) : 25
-    const limit = Number.isFinite(limit_raw) ? Math.min(Math.max(1, limit_raw), 100) : 25
+    const limit = parse_query_integer(query.limit, { fallback: 25, min: 1, max: 100 })
     const cursor =
       typeof query.cursor === 'string' && query.cursor.trim().length > 0
         ? query.cursor.trim()
@@ -639,8 +637,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
   }, async (request, reply) => {
     const { guildId } = request.params as { guildId: string }
     const query = request.query as { limit?: string; cursor?: string }
-    const limit_raw = query.limit ? Number(query.limit) : 25
-    const limit = Number.isFinite(limit_raw) ? Math.min(Math.max(1, limit_raw), 100) : 25
+    const limit = parse_query_integer(query.limit, { fallback: 25, min: 1, max: 100 })
     const cursor =
       typeof query.cursor === 'string' && query.cursor.trim().length > 0
         ? query.cursor.trim()
