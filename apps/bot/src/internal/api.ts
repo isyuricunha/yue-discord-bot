@@ -94,6 +94,8 @@ type bot_channel_permissions_response = {
     viewChannel: boolean
     sendMessages: boolean
     embedLinks: boolean
+    readMessageHistory: boolean
+    pinMessages: boolean
   }
 }
 
@@ -600,6 +602,8 @@ export function start_internal_api(client: Client, options: internal_api_options
           return send_json(res, 200, {
             permissions: {
               viewChannel: Boolean(perms?.has(PermissionFlagsBits.ViewChannel)),
+              readMessageHistory: Boolean(perms?.has(PermissionFlagsBits.ReadMessageHistory)),
+              pinMessages: Boolean(perms?.has(PermissionFlagsBits.PinMessages)),
               sendMessages: Boolean(perms?.has(PermissionFlagsBits.SendMessages)),
               embedLinks: Boolean(perms?.has(PermissionFlagsBits.EmbedLinks)),
             },

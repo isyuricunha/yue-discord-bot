@@ -183,6 +183,8 @@ type bot_channel_permissions_response = {
     viewChannel: boolean
     sendMessages: boolean
     embedLinks: boolean
+    readMessageHistory: boolean
+    pinMessages: boolean
   }
 }
 
