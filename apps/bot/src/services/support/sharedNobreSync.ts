@@ -1,5 +1,5 @@
-import type {Client} from 'discord.js';
-import {prisma,SupportPaymentStatus} from '@yuebot/database';
+import {DiscordAPIError, RESTJSONErrorCodes, type Client} from 'discord.js';
+import {prisma,SupportPaymentStatus,type PrismaClient} from '@yuebot/database';
 import {logger} from '../../utils/logger';
 import {safe_error_details} from '../../utils/safe_error';
 
@@ -44,6 +44,7 @@ function config(){
  }catch{return null;}
 }
 type Config=NonNullable<ReturnType<typeof config>>;
+type SharedNobreDb=Pick<PrismaClient,'sharedNobreMirror'|'supportEntitlement'|'supportPayment'>;
 async function bridge(cfg:Config,path:string,body?:unknown){
  const ctrl=new AbortController();
  const timer=setTimeout(()=>ctrl.abort(),12000);
@@ -61,13 +62,22 @@ async function bridge(cfg:Config,path:string,body?:unknown){
 export function shouldRemoveSharedRole(roleManagedByBridge:boolean,hasNative:boolean){
  return roleManagedByBridge&&!hasNative;
 }
-async function applyRole(client:Client,cfg:Config,discordId:string,shouldHave:boolean){
+async function applyRole(client:Client,cfg:Config,discordId:string,shouldHave:boolean,db:SharedNobreDb){
  const guild=await client.guilds.fetch(cfg.guildId).catch(()=>null);
  if(!guild)throw Error('shared_guild_unavailable');
- const member=await guild.members.fetch(discordId).catch(()=>null);
- if(!member)return; // Do not invite members who are not in the community.
  const where={guildId_discordId:{guildId:cfg.guildId,discordId}};
- const mirror=await prisma.sharedNobreMirror.findUnique({where,select:{
+ // A cache hit cannot prove that the member still exists or has the role.
+ const member=await guild.members.fetch({user:discordId,force:true}).catch(error=>{
+  if(error instanceof DiscordAPIError && error.code===RESTJSONErrorCodes.UnknownMember)return null;
+  throw error;
+ });
+ if(!member){
+  // The member has left Discord: a role owned by the bridge is already gone.
+  await db.sharedNobreMirror.updateMany({where:{guildId:cfg.guildId,discordId,roleId:cfg.roleId,roleManagedByBridge:true},
+   data:{roleManagedByBridge:false}});
+  return;
+ }
+ const mirror=await db.sharedNobreMirror.findUnique({where,select:{
   roleManagedByBridge:true
  }});
  if(!mirror)return;
@@ -75,22 +85,22 @@ async function applyRole(client:Client,cfg:Config,discordId:string,shouldHave:bo
   if(!member.roles.cache.has(cfg.roleId)){
    await member.roles.add(cfg.roleId,'Shared Nobre entitlement');
    // Only a role actually added by this bridge may be removed by it later.
-   await prisma.sharedNobreMirror.update({where,data:{roleManagedByBridge:true}});
+   await db.sharedNobreMirror.update({where,data:{roleManagedByBridge:true}});
   }
   return;
  }
  if(!mirror.roleManagedByBridge)return; // Preserve manual/staff and unrelated roles.
- const native=await prisma.supportEntitlement.findFirst({where:{
+ const native=await db.supportEntitlement.findFirst({where:{
   guildId:cfg.guildId,userId:discordId,roleId:cfg.roleId,
   status:'ACTIVE',expiresAt:{gt:new Date()},revokedAt:null
  },select:{id:true}});
  if(!shouldRemoveSharedRole(mirror.roleManagedByBridge,Boolean(native))){
-  await prisma.sharedNobreMirror.update({where,data:{roleManagedByBridge:false}});
+  await db.sharedNobreMirror.update({where,data:{roleManagedByBridge:false}});
   return;
  }
  if(member.roles.cache.has(cfg.roleId))
   await member.roles.remove(cfg.roleId,'Shared Nobre entitlement ended');
- await prisma.sharedNobreMirror.update({where,data:{roleManagedByBridge:false}});
+ await db.sharedNobreMirror.update({where,data:{roleManagedByBridge:false}});
 }
 export function isSharedMirrorActive(mirror:{linked:boolean;expiresAt:Date|null}|null,
  now=new Date()){
@@ -104,24 +114,24 @@ export async function hasSharedNobre(guildId:string,discordId:string,roleId:stri
  });
  return isSharedMirrorActive(mirror);
 }
-export async function syncSharedNobre(client:Client){
+export async function syncSharedNobre(client:Client,db:SharedNobreDb=prisma,request:typeof bridge=bridge){
  const cfg=config();
  if(!cfg)return;
  // On provider outages, do not mutate roles or cached grants.
- const data=validateSharedLinks(await bridge(cfg,'links'),cfg.guildId);
+ const data=validateSharedLinks(await request(cfg,'links'),cfg.guildId);
  const seen=new Set<string>();
  let deferred=0;
  for(const link of data.links){
   seen.add(link.discordId);
   try{
    if(!link.legacySnapshotAt){
-    const native=await prisma.supportEntitlement.findFirst({where:{
+    const native=await db.supportEntitlement.findFirst({where:{
      guildId:cfg.guildId,userId:link.discordId,roleId:cfg.roleId,
      status:'ACTIVE',expiresAt:{gt:new Date()},revokedAt:null
     },orderBy:{expiresAt:'desc'},select:{expiresAt:true}});
     const snapshotAt=new Date().toISOString();
     const expiresAt=native?.expiresAt.toISOString()??snapshotAt;
-    await bridge(cfg,'credit',{kind:'legacy',guildId:cfg.guildId,
+    await request(cfg,'credit',{kind:'legacy',guildId:cfg.guildId,
      discordId:link.discordId,expiresAt,snapshotAt});
     // The next poll reads the updated central expiration.
     continue;
@@ -130,7 +140,7 @@ export async function syncSharedNobre(client:Client){
    if(!Number.isFinite(cutoff.getTime()))throw Error('shared_snapshot_invalid');
    let cursor:string|undefined;
    for(let page=0;page<100;page++){
-    const payments=await prisma.supportPayment.findMany({where:{
+    const payments=await db.supportPayment.findMany({where:{
      guildId:cfg.guildId,userId:link.discordId,roleIdSnapshot:cfg.roleId,
      status:SupportPaymentStatus.FULFILLED,fulfilledAt:{gt:cutoff}
     },orderBy:[{fulfilledAt:'asc'},{id:'asc'}],take:100,
@@ -138,7 +148,7 @@ export async function syncSharedNobre(client:Client){
      select:{id:true,durationDaysSnapshot:true,fulfilledAt:true}});
     for(const paid of payments){
      if(!paid.fulfilledAt)continue;
-     await bridge(cfg,'credit',{kind:'payment',guildId:cfg.guildId,
+     await request(cfg,'credit',{kind:'payment',guildId:cfg.guildId,
       discordId:link.discordId,paymentId:paid.id,
       days:paid.durationDaysSnapshot,fulfilledAt:paid.fulfilledAt.toISOString()});
     }
@@ -147,27 +157,27 @@ export async function syncSharedNobre(client:Client){
    }
    const expires=link.expiresAt?new Date(link.expiresAt):null;
    if(expires&&!Number.isFinite(expires.getTime()))throw Error('shared_expiration_invalid');
-   await prisma.sharedNobreMirror.upsert({where:{
+   await db.sharedNobreMirror.upsert({where:{
     guildId_discordId:{guildId:cfg.guildId,discordId:link.discordId}
    },create:{guildId:cfg.guildId,discordId:link.discordId,
     roleId:cfg.roleId,expiresAt:expires,linked:true},
    update:{roleId:cfg.roleId,expiresAt:expires,linked:true,lastCheckedAt:new Date()}});
-   await applyRole(client,cfg,link.discordId,Boolean(expires&&expires>new Date()));
+   await applyRole(client,cfg,link.discordId,Boolean(expires&&expires>new Date()),db);
   }catch(err){
    deferred++;
    logger.warn({err:safe_error_details(err)},'Shared Nobre account synchronization deferred');
   }
  }
  // Unlinking stops site-derived role access; native Discord benefits stay intact.
- const known=await prisma.sharedNobreMirror.findMany({where:{guildId:cfg.guildId,linked:true},
+ const known=await db.sharedNobreMirror.findMany({where:{guildId:cfg.guildId,roleId:cfg.roleId,OR:[{linked:true},{roleManagedByBridge:true}]},
   select:{discordId:true}});
  for(const mirror of known){
   if(seen.has(mirror.discordId))continue;
   try{
-   await prisma.sharedNobreMirror.update({where:{guildId_discordId:{
+   await db.sharedNobreMirror.update({where:{guildId_discordId:{
     guildId:cfg.guildId,discordId:mirror.discordId
    }},data:{linked:false,expiresAt:null,lastCheckedAt:new Date()}});
-   await applyRole(client,cfg,mirror.discordId,false);
+   await applyRole(client,cfg,mirror.discordId,false,db);
   }catch(err){
    deferred++;
    logger.warn({err:safe_error_details(err)},'Shared Nobre unlink deferred');

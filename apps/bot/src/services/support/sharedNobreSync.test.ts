@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import type {Client} from 'discord.js';
+import type {PrismaClient} from '@yuebot/database';
 import {isSharedMirrorActive,hasSharedNobre,syncSharedNobre,shouldRemoveSharedRole,validateSharedLinks} from './sharedNobreSync';
 
 test('only currently linked, unexpired shared access retains a Discord role',()=>{
@@ -43,4 +45,45 @@ test('rejects the entire shared snapshot on malformed dates, missing fields or d
   assert.throws(()=>validateSharedLinks({guildId,links:[valid,invalid]},guildId),/shared_nobre_link_invalid/);
  }
  assert.throws(()=>validateSharedLinks({guildId:'wrong',links:[valid]},guildId),/shared_nobre_link_list_invalid/);
+});
+
+test('unlink reconciliation retries transient Discord failures even after the mirror is unlinked',async()=>{
+ const guildId='300000000000000001', discordId='200000000000000001', roleId='400000000000000001';
+ const env={VB_SHARED_NOBRE_ENABLED:'1',VB_SHARED_NOBRE_GUILD_ID:guildId,VB_SHARED_NOBRE_ROLE_ID:roleId,
+  VB_SHARED_NOBRE_TOKEN:'test-only-credential-'.repeat(3),VB_SHARED_NOBRE_ORIGIN:'https://example.invalid'};
+ const before=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]));
+ Object.assign(process.env,env);
+ let linked=true,managed=true,hasRole=true,failFetch=true,removals=0;
+ const db={
+  sharedNobreMirror:{
+   findMany:async({where}:{where:{OR:Array<{linked?:boolean;roleManagedByBridge?:boolean}>}})=>{
+    assert.deepEqual(where.OR,[{linked:true},{roleManagedByBridge:true}]);
+    return linked||managed?[{discordId}]:[];
+   },
+   findUnique:async()=>({roleManagedByBridge:managed}),
+   update:async({data}:{data:{linked?:boolean;roleManagedByBridge?:boolean}})=>{
+    if(data.linked!==undefined)linked=data.linked;
+    if(data.roleManagedByBridge!==undefined)managed=data.roleManagedByBridge;
+   },
+  },
+  supportEntitlement:{findFirst:async()=>null},
+ } as unknown as Pick<PrismaClient,'sharedNobreMirror'|'supportEntitlement'|'supportPayment'>;
+ const client={guilds:{fetch:async()=>({members:{fetch:async()=>{
+  if(failFetch)throw Error('temporary Discord failure');
+  return {roles:{cache:{has:()=>hasRole},remove:async()=>{hasRole=false;removals++}}};
+ }}})}} as unknown as Client;
+ const request=async()=>({guildId,links:[]});
+ try{
+  await assert.rejects(syncSharedNobre(client,db,request),/shared_nobre_partial_failures/);
+  assert.equal(linked,false);assert.equal(managed,true);assert.equal(hasRole,true);
+  failFetch=false;
+  await syncSharedNobre(client,db,request);
+  assert.equal(managed,false);assert.equal(hasRole,false);assert.equal(removals,1);
+  await syncSharedNobre(client,db,request);
+  assert.equal(removals,1);
+ }finally{
+  for(const [key,value] of Object.entries(before)){
+   if(value===undefined)delete process.env[key];else process.env[key]=value;
+  }
+ }
 });
