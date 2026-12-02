@@ -42,13 +42,14 @@ export async function enqueue_discord_delivery(db: delivery_db, input: discord_d
 export async function reopen_discord_delivery(
   db: delivery_db,
   input: discord_delivery_input,
+  failedBefore?: Date,
 ): Promise<boolean> {
   const payload = serialize_payload(input.payload)
   const reopened = await db.discordDelivery.updateMany({
     where: {
       dedupeKey: input.dedupeKey,
       deliveredAt: null,
-      failedAt: { not: null },
+      failedAt: { not: null, ...(failedBefore ? { lte: failedBefore } : {}) },
     },
     data: {
       kind: input.kind,

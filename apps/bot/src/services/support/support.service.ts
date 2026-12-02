@@ -42,7 +42,7 @@ import { CONFIG } from '../../config'
 import { logger } from '../../utils/logger'
 import { safe_error_details } from '../../utils/safe_error'
 import { safe_defer_ephemeral, safe_reply_ephemeral } from '../../utils/interaction'
-import { enqueue_discord_delivery } from '../discordDelivery.service'
+import { enqueue_discord_delivery, reopen_discord_delivery } from '../discordDelivery.service'
 
 const SUPPORT_CUSTOM_ID_PREFIX = 'support:'
 const SUPPORT_PENDING_WINDOW_MS = 15 * 60 * 1000
@@ -505,39 +505,44 @@ class SupportService {
       where: {
         OR: [
           { status: SupportEntitlementStatus.ACTIVE, expiresAt: { lte: now } },
-          { status: SupportEntitlementStatus.EXPIRED, roleSyncStatus: { not: SupportRoleSyncStatus.SYNCED } },
+          { status: { in: [SupportEntitlementStatus.EXPIRED, SupportEntitlementStatus.REVOKED] }, roleSyncStatus: { not: SupportRoleSyncStatus.SYNCED } },
         ],
       },
       take: 50,
-      orderBy: { expiresAt: 'asc' },
+      orderBy: [{ lastRoleSyncAt: { sort: 'asc', nulls: 'first' } }, { expiresAt: 'asc' }, { id: 'asc' }],
     })
 
     for (const entitlement of expired) {
-      const queued = await prisma.$transaction(async (tx) => {
+      const newlyExpired = await prisma.$transaction(async (tx) => {
         if (entitlement.status === SupportEntitlementStatus.ACTIVE) {
           const claimed = await tx.supportEntitlement.updateMany({
             where: { id: entitlement.id, status: SupportEntitlementStatus.ACTIVE, expiresAt: { lte: now } },
-            data: { status: SupportEntitlementStatus.EXPIRED, roleSyncStatus: SupportRoleSyncStatus.PENDING },
+            data: { status: SupportEntitlementStatus.EXPIRED, roleSyncStatus: SupportRoleSyncStatus.PENDING, lastRoleSyncAt: now },
           })
           if (claimed.count === 0) return false
         } else {
-          await tx.supportEntitlement.updateMany({
-            where: { id: entitlement.id, status: SupportEntitlementStatus.EXPIRED },
-            data: { roleSyncStatus: SupportRoleSyncStatus.PENDING },
+          const claimed = await tx.supportEntitlement.updateMany({
+            where: { id: entitlement.id, status: entitlement.status, expiresAt: entitlement.expiresAt, roleSyncStatus: { not: SupportRoleSyncStatus.SYNCED } },
+            data: { lastRoleSyncAt: now },
           })
+          if (claimed.count === 0) return false
         }
 
-        await enqueue_discord_delivery(tx, {
+        const delivery = {
           dedupeKey: `support:${entitlement.id}:role-remove:${entitlement.expiresAt.toISOString()}`,
           kind: 'support_role_remove',
           guildId: entitlement.guildId,
           userId: entitlement.userId,
           payload: { entitlementId: entitlement.id, expiresAt: entitlement.expiresAt.toISOString() },
-        })
-        return true
+        }
+        // Reopen exhausted removals only after an hour; do not spin on an
+        // unavailable guild or missing permissions. Reconciliation is idempotent.
+        const reopened = await reopen_discord_delivery(tx, delivery, new Date(now.getTime() - 3600000))
+        if (!reopened) await enqueue_discord_delivery(tx, delivery)
+        return entitlement.status === SupportEntitlementStatus.ACTIVE
       })
 
-      if (queued) {
+      if (newlyExpired) {
         await this.audit(entitlement.guildId, entitlement.userId, null, 'support.entitlement_expired', { roleId: entitlement.roleId })
       }
     }

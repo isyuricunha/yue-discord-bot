@@ -165,3 +165,24 @@ test('reminder batch catches up after downtime but never queues expired benefits
     assert.equal((await prisma.supportEntitlement.findUniqueOrThrow({where:{id:expired.id}})).lastReminderAt,null)
   })
 })
+
+
+test('expiration reconciliation reopens old failed removals but not recent failures, and audits expiration once', { skip: !enabled }, async () => {
+  await fixture(async (guildId,payments) => {
+    const grant = await fulfill(payments[0]!.id,payments[0]!.providerId)
+    await prisma.supportEntitlement.update({where:{id:grant.entitlementId},data:{startsAt:new Date(Date.now()-86400000),expiresAt:new Date(Date.now()-1000)}})
+    await supportService.run_expiration_batch({} as Client)
+    const where={guildId,kind:'support_role_remove'}
+    const delivery=await prisma.discordDelivery.findFirstOrThrow({where})
+    await prisma.discordDelivery.update({where:{id:delivery.id},data:{attempts:12,failedAt:new Date(),lastError:'test'}})
+    await supportService.run_expiration_batch({} as Client)
+    assert.equal((await prisma.discordDelivery.findUniqueOrThrow({where:{id:delivery.id}})).attempts,12)
+    await prisma.discordDelivery.update({where:{id:delivery.id},data:{failedAt:new Date(Date.now()-7200000)}})
+    await supportService.run_expiration_batch({} as Client)
+    const reopened=await prisma.discordDelivery.findUniqueOrThrow({where:{id:delivery.id}})
+    assert.equal(reopened.failedAt,null)
+    assert.equal(reopened.attempts,0)
+    assert.equal(await prisma.discordDelivery.count({where}),1)
+    assert.equal(await prisma.supportAuditEvent.count({where:{guildId,action:'support.entitlement_expired'}}),1)
+  })
+})
