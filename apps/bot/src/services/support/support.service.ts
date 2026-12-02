@@ -284,8 +284,8 @@ class SupportService {
     }
 
     if (!provider_payment) {
-      await prisma.supportPayment.update({
-        where: { id: payment.id },
+      await prisma.supportPayment.updateMany({
+        where: { id: payment.id, status: payment.status },
         data: {
           status: payment.status === SupportPaymentStatus.CREATING ? SupportPaymentStatus.PENDING : payment.status,
           lastVerifiedAt: new Date(),
@@ -296,21 +296,30 @@ class SupportService {
 
     const mismatch_code = this.get_payment_mismatch_code(payment, provider_payment)
     if (mismatch_code) {
-      await prisma.supportPayment.update({
-        where: { id: payment.id },
+      const changed = await prisma.supportPayment.updateMany({
+        where: { id: payment.id, status: { notIn: [SupportPaymentStatus.FULFILLED, SupportPaymentStatus.MISMATCH] } },
         data: {
           status: SupportPaymentStatus.MISMATCH,
           roleSyncStatus: SupportRoleSyncStatus.FAILED,
           mismatchCode: mismatch_code,
-          livePixPaymentId: provider_payment.id,
           lastVerifiedAt: new Date(),
+          pendingKey: null,
         },
       })
-      await this.audit(payment.guildId, payment.userId, payment.id, 'support.payment_mismatch', { code: mismatch_code })
+      if (changed.count === 0) {
+        const current = await prisma.supportPayment.findUnique({ where: { id: payment.id }, select: { status: true } })
+        if (current?.status === SupportPaymentStatus.FULFILLED) return { success: true, status: 'already_fulfilled', message: 'Pagamento já processado.' }
+      } else {
+        await this.audit(payment.guildId, payment.userId, payment.id, 'support.payment_mismatch', { code: mismatch_code })
+      }
       return { success: true, status: 'mismatch', message: 'Pagamento confirmado com dados divergentes. Nenhum cargo foi concedido.' }
     }
 
-    const fulfilled = await this.fulfill_payment_once(payment.id, provider_payment.id, provider_payment.createdAt)
+    const fulfilled = await this.fulfill_payment_once(payment.id, provider_payment.id, provider_payment.createdAt).catch(error => {
+      if (error instanceof SupportFlowError && error.code === 'payment_mismatch') return null
+      throw error
+    })
+    if (!fulfilled) return { success: true, status: 'mismatch', message: 'Pagamento confirmado com dados divergentes.' }
     const guild = await client.guilds.fetch(payment.guildId).catch(() => null)
     if (!guild) {
       await this.mark_role_sync_failed(fulfilled.entitlementId, payment.id, 'guild_not_found')
@@ -932,10 +941,17 @@ class SupportService {
   private async fulfill_payment_once(payment_id: string, provider_payment_id: string, provider_created_at: string | null) {
     return await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${payment_id}))`
+      // Lock the payment row as well: provider observations use conditional
+      // row updates and must not race the durable fulfillment transaction.
+      await tx.$queryRaw`SELECT id FROM support_payments WHERE id = ${payment_id} FOR UPDATE`
 
       const payment = await tx.supportPayment.findUnique({ where: { id: payment_id } })
       if (!payment) {
         throw new SupportFlowError('payment_not_found', 'Pagamento não encontrado.')
+      }
+
+      if (payment.status === SupportPaymentStatus.MISMATCH) {
+        throw new SupportFlowError('payment_mismatch', 'Pagamento com dados divergentes.')
       }
 
       // The payment lock prevents replay of one payment. Distinct payments

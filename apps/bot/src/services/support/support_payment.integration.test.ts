@@ -139,3 +139,14 @@ test('outbox expiration respects an active shared Nobre grant and transfers remo
     }
   })
 })
+
+test('a previously recorded provider mismatch can never become a grant through a stale verification', { skip: !enabled }, async () => {
+  await fixture(async (guildId,payments) => {
+    const p=payments[0]!
+    await prisma.supportPayment.update({where:{id:p.id},data:{status:'MISMATCH',mismatchCode:'reference_mismatch'}})
+    await assert.rejects(fulfill(p.id,p.providerId),/dados divergentes/)
+    assert.equal(await prisma.supportEntitlement.count({where:{guildId}}),0)
+    assert.equal((await prisma.supportPayment.findUniqueOrThrow({where:{id:p.id}})).status,'MISMATCH')
+    assert.equal(await prisma.discordDelivery.count({where:{guildId}}),0)
+  })
+})
