@@ -154,6 +154,10 @@ function role_label(role: api_role | undefined, fallback: string) {
 
 export default function SupportPage() {
   const { guildId } = useParams()
+  return <SupportGuildPage key={guildId} guildId={guildId} />
+}
+
+function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
   const queryClient = useQueryClient()
   const initialized = useRef(false)
 
@@ -358,16 +362,6 @@ export default function SupportPage() {
     })
   }
 
-  if (overview_query.isLoading || !config) {
-    return (
-      <div className="mx-auto w-full max-w-7xl space-y-4">
-        <Skeleton className="h-12 w-80" />
-        <Skeleton className="h-64 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    )
-  }
-
   if (overview_query.isError) {
     return (
       <ErrorState
@@ -376,6 +370,16 @@ export default function SupportPage() {
         actionLabel="Tentar novamente"
         onAction={() => refresh_all()}
       />
+    )
+  }
+
+  if (overview_query.isLoading || !config) {
+    return (
+      <div className="mx-auto w-full max-w-7xl space-y-4">
+        <Skeleton className="h-12 w-80" />
+        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
     )
   }
 
