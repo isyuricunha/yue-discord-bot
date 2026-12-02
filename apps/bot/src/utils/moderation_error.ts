@@ -9,7 +9,7 @@ export type moderation_error_summary = {
 }
 
 /**
- * Classify provider HTTP errors for moderation services (OpenAI, Mistral).
+ * Classify provider HTTP errors for moderation services (OpenAI).
  * Shared because both services apply the same failure policy.
  */
 export function summarize_moderation_error(error: unknown): moderation_error_summary {

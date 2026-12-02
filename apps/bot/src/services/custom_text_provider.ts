@@ -50,9 +50,14 @@ export type custom_text_completion_result = {
 };
 
 export class CustomTextProviderError extends Error {
-	constructor() {
+	readonly statusCode: number | null;
+	readonly is_transport_failure: boolean;
+
+	constructor(statusCode: number | null = null, is_transport_failure = false) {
 		super("Discord AI text runtime is unavailable");
 		this.name = "CustomTextProviderError";
+		this.statusCode = statusCode;
+		this.is_transport_failure = is_transport_failure;
 	}
 }
 
@@ -61,6 +66,29 @@ export type CustomTextRequestJson = (
 	init: RequestInit,
 	timeoutMs: number
 ) => Promise<unknown>;
+
+const TRANSPORT_ERROR_CODES = new Set([
+	"ABORT_ERR",
+	"ECONNRESET",
+	"ETIMEDOUT",
+	"ECONNREFUSED",
+	"ENOTFOUND",
+	"EAI_AGAIN",
+]);
+
+function is_transport_error(error: unknown): boolean {
+	if (error instanceof Error && error.name === "AbortError") return true;
+	const typed = error as { code?: unknown; cause?: unknown };
+	if (
+		typeof typed.code === "string" &&
+		TRANSPORT_ERROR_CODES.has(typed.code.toUpperCase())
+	) {
+		return true;
+	}
+	return typed.cause instanceof Error
+		? is_transport_error(typed.cause)
+		: false;
+}
 
 export const request_json: CustomTextRequestJson = async (
 	url,
@@ -73,10 +101,11 @@ export const request_json: CustomTextRequestJson = async (
 	try {
 		const response = await fetch(url, { ...init, signal: controller.signal });
 		const body = (await response.json().catch(() => null)) as unknown;
-		if (!response.ok) throw new CustomTextProviderError();
+		if (!response.ok) throw new CustomTextProviderError(response.status);
 		return body;
-	} catch {
-		throw new CustomTextProviderError();
+	} catch (error: unknown) {
+		if (error instanceof CustomTextProviderError) throw error;
+		throw new CustomTextProviderError(null, is_transport_error(error));
 	} finally {
 		clearTimeout(timeout);
 	}
@@ -156,13 +185,15 @@ export class CustomTextProvider {
 				},
 				this.deps.timeout_ms
 			);
-		} catch {
+		} catch (error: unknown) {
+			if (error instanceof CustomTextProviderError) throw error;
 			throw new CustomTextProviderError();
 		}
 
 		try {
 			return { content: extract_custom_provider_text(response) };
-		} catch {
+		} catch (error: unknown) {
+			if (error instanceof CustomTextProviderError) throw error;
 			throw new CustomTextProviderError();
 		}
 	}

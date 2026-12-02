@@ -29,40 +29,26 @@ export type panel_ai_owner_deps = {
     }
   }
   isOwner: (userId: string) => boolean
-  mistralPanelAgentIsConfigured: () => boolean
   customProviderIsConfigured: () => boolean
   listCustomProviderModels: () => Promise<custom_provider_model[]>
   testCustomProviderModel: (model: string, mode: custom_provider_reasoning_mode) => Promise<any>
-  testPanelAiRuntime: (runtime: panel_ai_runtime, deps?: any) => Promise<any>
-}
-
-function mistral_panel_agent_is_configured(): boolean {
-  return Boolean(process.env.MISTRAL_PANEL_AGENT_ID?.trim()) && Boolean(process.env.MISTRAL_API_KEY?.trim())
+  testPanelAiRuntime: (runtime: panel_ai_runtime) => Promise<any>
 }
 
 function parse_settings(body: unknown) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null
   const input = body as Record<string, unknown>
-  const provider = input.panelProvider === 'mistral' || input.panelProvider === 'custom' ? input.panelProvider : null
   const customModel = typeof input.customModel === 'string' ? input.customModel.trim() : ''
   const sensitiveContextEnabled = typeof input.sensitiveContextEnabled === 'boolean' ? input.sensitiveContextEnabled : null
-  const fallbackEnabled = typeof input.fallbackEnabled === 'boolean' ? input.fallbackEnabled : null
-  const discordTextFallbackEnabled = typeof input.discordTextFallbackEnabled === 'boolean' ? input.discordTextFallbackEnabled : null
   const rawMode = input.customReasoningMode
   const customReasoningMode = typeof rawMode === 'string' && ALLOWED_REASONING_MODES.has(rawMode) ? (rawMode as custom_provider_reasoning_mode) : null
 
-  if (!provider || sensitiveContextEnabled === null || fallbackEnabled === null || customReasoningMode === null || discordTextFallbackEnabled === null) return null
-  if (provider === 'custom' && !customModel) return null
-  if ((fallbackEnabled || discordTextFallbackEnabled) && !customModel) return null
-
-  const effectiveFallbackEnabled = provider === 'custom' ? false : fallbackEnabled
+  if (sensitiveContextEnabled === null || customReasoningMode === null) return null
+  if (!customModel) return null
 
   return {
-    provider,
-    customModel: customModel || null,
+    customModel,
     customReasoningMode,
-    fallbackEnabled: effectiveFallbackEnabled,
-    discordTextFallbackEnabled,
     sensitiveContextEnabled,
   }
 }
@@ -103,7 +89,6 @@ export function createPanelAiOwnerRoutes(overrides: Partial<panel_ai_owner_deps>
   return async function panelAiOwnerRoutes(fastify: FastifyInstance) {
     const db = overrides.db ?? prisma
     const isOwner = overrides.isOwner ?? is_owner
-    const mistralPanelAgentIsConfigured = overrides.mistralPanelAgentIsConfigured ?? mistral_panel_agent_is_configured
     const customProviderIsConfigured = overrides.customProviderIsConfigured ?? custom_provider_is_configured
     const listCustomProviderModelsFn = overrides.listCustomProviderModels ?? list_custom_provider_models
     const testCustomProviderModelFn = overrides.testCustomProviderModel ?? test_custom_provider_model
@@ -118,23 +103,16 @@ export function createPanelAiOwnerRoutes(overrides: Partial<panel_ai_owner_deps>
       if (!isOwner(request.user.userId)) return reply.code(403).send({ error: 'Forbidden' })
       const settings = await db.botSettings.findUnique({ where: { id: 'global' } })
       const customConfigured = customProviderIsConfigured()
-      const savedProvider = settings?.panelAiProvider === 'custom' ? 'custom' : 'mistral'
-      const rawFallback = settings?.panelAiFallbackEnabled ?? false
-      const normalizedFallback = savedProvider === 'custom' ? false : rawFallback
 
       return reply.send({
         success: true,
         settings: {
-          panelProvider: savedProvider,
           customModel: settings?.customProviderModel ?? null,
           customReasoningMode: normalize_custom_provider_reasoning_mode(settings?.customProviderReasoningMode),
-          fallbackEnabled: normalizedFallback,
-          discordTextFallbackEnabled: settings?.discordAiTextFallbackEnabled ?? false,
           sensitiveContextEnabled: settings?.panelAiSensitiveContextEnabled ?? false,
           conversationVersion: settings?.panelAiConversationVersion ?? 1,
         },
         runtimes: {
-          mistralPanelAgentConfigured: mistralPanelAgentIsConfigured(),
           customProviderConfigured: customConfigured,
         },
         catalog: {
@@ -152,26 +130,21 @@ export function createPanelAiOwnerRoutes(overrides: Partial<panel_ai_owner_deps>
       if (!isOwner(request.user.userId)) return reply.code(403).send({ error: 'Forbidden' })
       const input = parse_settings(request.body)
       if (!input) return reply.code(400).send({ error: 'Invalid body' })
-      if ((input.provider === 'custom' || input.fallbackEnabled || input.discordTextFallbackEnabled) && !customProviderIsConfigured()) {
+      if (!customProviderIsConfigured()) {
         return reply.code(409).send({ error: 'Custom Provider is not configured' })
       }
 
       const current = await db.botSettings.findUnique({ where: { id: 'global' } })
       const panelAffectingChanged =
         !current ||
-        current.panelAiProvider !== input.provider ||
         current.customProviderModel !== input.customModel ||
         current.customProviderReasoningMode !== input.customReasoningMode ||
-        current.panelAiFallbackEnabled !== input.fallbackEnabled ||
         current.panelAiSensitiveContextEnabled !== input.sensitiveContextEnabled
 
       const updateData: Prisma.BotSettingsUpdateInput = {
-        panelAiProvider: input.provider,
         customProviderModel: input.customModel,
         customProviderReasoningMode: input.customReasoningMode,
-        panelAiFallbackEnabled: input.fallbackEnabled,
         panelAiSensitiveContextEnabled: input.sensitiveContextEnabled,
-        discordAiTextFallbackEnabled: input.discordTextFallbackEnabled,
       }
       if (panelAffectingChanged) {
         updateData.panelAiConversationVersion = { increment: 1 }
@@ -182,21 +155,15 @@ export function createPanelAiOwnerRoutes(overrides: Partial<panel_ai_owner_deps>
         update: updateData,
         create: {
           id: 'global',
-          panelAiProvider: input.provider,
           customProviderModel: input.customModel,
           customProviderReasoningMode: input.customReasoningMode,
-          panelAiFallbackEnabled: input.fallbackEnabled,
           panelAiSensitiveContextEnabled: input.sensitiveContextEnabled,
-          discordAiTextFallbackEnabled: input.discordTextFallbackEnabled,
         },
         select: {
-          panelAiProvider: true,
           customProviderModel: true,
           customProviderReasoningMode: true,
-          panelAiFallbackEnabled: true,
           panelAiSensitiveContextEnabled: true,
           panelAiConversationVersion: true,
-          discordAiTextFallbackEnabled: true,
         },
       })
 
@@ -213,11 +180,8 @@ export function createPanelAiOwnerRoutes(overrides: Partial<panel_ai_owner_deps>
       return reply.send({
         success: true,
         settings: {
-          panelProvider: saved.panelAiProvider === 'custom' ? 'custom' : 'mistral',
           customModel: saved.customProviderModel ?? null,
           customReasoningMode: normalize_custom_provider_reasoning_mode(saved.customProviderReasoningMode),
-          fallbackEnabled: saved.panelAiProvider === 'custom' ? false : saved.panelAiFallbackEnabled,
-          discordTextFallbackEnabled: saved.discordAiTextFallbackEnabled,
           sensitiveContextEnabled: saved.panelAiSensitiveContextEnabled,
           conversationVersion: saved.panelAiConversationVersion,
         },
@@ -301,16 +265,11 @@ export function createPanelAiOwnerRoutes(overrides: Partial<panel_ai_owner_deps>
 
       const settings = await db.botSettings.findUnique({ where: { id: 'global' } })
       const runtime = normalize_panel_ai_runtime({
-        provider: settings?.panelAiProvider,
         customModel: settings?.customProviderModel,
         customReasoningMode: settings?.customProviderReasoningMode,
-        fallbackEnabled: false,
       })
 
-      if (runtime.provider === 'mistral' && !mistralPanelAgentIsConfigured()) {
-        return reply.code(409).send({ error: 'Mistral Panel Agent is not configured' })
-      }
-      if (runtime.provider === 'custom' && !customProviderIsConfigured()) {
+      if (!runtime.customModel || !customProviderIsConfigured()) {
         return reply.code(409).send({ error: 'Custom Provider is not configured' })
       }
 
@@ -323,7 +282,6 @@ export function createPanelAiOwnerRoutes(overrides: Partial<panel_ai_owner_deps>
             status: 'executed',
             request: {
               target: 'primary',
-              provider: runtime.provider,
               model: runtime.customModel,
               reasoningMode: runtime.customReasoningMode,
             },
@@ -335,7 +293,6 @@ export function createPanelAiOwnerRoutes(overrides: Partial<panel_ai_owner_deps>
           success: true,
           result: {
             target: 'primary',
-            provider: runtime.provider,
             model: runtime.customModel ?? undefined,
             latencyMs: result.latencyMs,
           },

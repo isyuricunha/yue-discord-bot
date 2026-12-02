@@ -1,4 +1,4 @@
-import { AttachmentBuilder, SlashCommandBuilder } from "discord.js";
+import { SlashCommandBuilder } from "discord.js";
 import type { ChatInputCommandInteraction } from "discord.js";
 
 import { EMOJIS } from "@yuebot/shared";
@@ -61,16 +61,10 @@ export function createAskCommand(
 					user_prompt: question,
 					capability: "text",
 				});
-				const files = (completion.attachments ?? []).map(
-					(attachment) =>
-						new AttachmentBuilder(attachment.data, {
-							name: attachment.filename,
-						})
-				);
 				const parts = split_discord_message(completion.content);
 				const first = parts[0] ?? "";
 
-				await interaction.editReply({ content: first, files });
+				await interaction.editReply({ content: first });
 				for (const extra of parts.slice(1)) {
 					await interaction.followUp({ content: extra });
 				}

@@ -862,14 +862,10 @@ export async function ownerRoutes(fastify: FastifyInstance) {
 
     const settings = await prisma.botSettings.findUnique({ where: { id: 'global' } })
     const runtime = normalize_panel_ai_runtime({
-      provider: settings?.panelAiProvider,
       customModel: settings?.customProviderModel,
       customReasoningMode: settings?.customProviderReasoningMode,
-      fallbackEnabled: settings?.panelAiFallbackEnabled,
     })
-    const canUseCustom =
-      runtime.provider === 'custom' ||
-      (runtime.fallbackEnabled && custom_provider_is_configured() && Boolean(runtime.customModel))
+    const canUseCustom = Boolean(runtime.customModel) && custom_provider_is_configured()
     const persona = canUseCustom ? load_custom_provider_system_prompt(CONFIG.panelAi.promptPath) : ''
 
     const pr_summaries = await fetch_release_pr_summaries(release.notes)
@@ -890,14 +886,10 @@ export async function ownerRoutes(fastify: FastifyInstance) {
 
     const settings = await prisma.botSettings.findUnique({ where: { id: 'global' } })
     const runtime = normalize_panel_ai_runtime({
-      provider: settings?.panelAiProvider,
       customModel: settings?.customProviderModel,
       customReasoningMode: settings?.customProviderReasoningMode,
-      fallbackEnabled: settings?.panelAiFallbackEnabled,
     })
-    const canUseCustom =
-      runtime.provider === 'custom' ||
-      (runtime.fallbackEnabled && custom_provider_is_configured() && Boolean(runtime.customModel))
+    const canUseCustom = Boolean(runtime.customModel) && custom_provider_is_configured()
     const persona = canUseCustom ? load_custom_provider_system_prompt(CONFIG.panelAi.promptPath) : ''
 
     const rewritten = await humanize_announcement(content, runtime, async (input) =>

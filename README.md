@@ -81,7 +81,7 @@ curl -f http://localhost:80/health && echo "Panel up"     # nginx serving the da
 
 The internal-db variants publish the panel on host port 80 (override with `HOST_WEB_PORT`) mapped to nginx inside the container on port 8080, and the API on the loopback interface at `${HOST_API_PORT:-3000}`. The external-db variants map the host port to container port 80, where nothing listens; nginx serves the panel on 8080, so adjust the mapping to target container port 8080 before using them. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for all five Compose variants, required variables and known gotchas.
 
-Optional integrations (Lavalink, LivePix, Mistral, a custom OpenAI-compatible provider, OpenAI moderation) are enabled through environment variables.
+Optional integrations (Lavalink, LivePix, a custom OpenAI-compatible provider for AI assistants, OpenAI moderation) are enabled through environment variables.
 
 ### Discord gateway recovery
 
@@ -106,7 +106,7 @@ The full variable reference lives in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). T
 | `INTERNAL_API_SECRET` | Authenticates the API-to-bot internal bridge (32+ characters) |
 | `OWNER_USER_IDS` | Discord user IDs with owner access to the panel |
 
-Optional groups: AI assistants (the Discord chat assistant runs with `MISTRAL_API_KEY`, or with `CUSTOM_PROVIDER_BASE_URL` and `CUSTOM_PROVIDER_API_KEY` as an OpenAI-compatible provider; `OPENAI_API_KEY` adds image moderation), music (`LAVALINK_NODES`), payments (`LIVEPIX_*`), the shared Nobre bridge (`VB_SHARED_*`), plus caches, limits and reviewer lists.
+Optional groups: AI assistants (the Discord chat assistant and the panel assistant run with `CUSTOM_PROVIDER_BASE_URL` and `CUSTOM_PROVIDER_API_KEY` as an OpenAI-compatible provider; `OPENAI_API_KEY` adds image moderation), music (`LAVALINK_NODES`), payments (`LIVEPIX_*`), the shared Nobre bridge (`VB_SHARED_*`), plus caches, limits and reviewer lists.
 
 ## How it works
 

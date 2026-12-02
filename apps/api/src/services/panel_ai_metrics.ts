@@ -1,13 +1,8 @@
-// In-memory metrics aggregator for the panel AI (improvement #6).
+// In-memory metrics aggregator for the panel AI.
 //
 // Scope is intentionally modest: process-local counters that give the owner a
-// live view of usage, latency and Mistral->custom fallback behavior. Counts
-// reset on process restart; persistence belongs to a later iteration if the
-// owner needs historical series.
-
-type panel_ai_runtime_event_metrics_input = {
-  type: 'fallback_attempted' | 'fallback_succeeded' | 'fallback_failed'
-}
+// live view of usage and latency. Counts reset on process restart; persistence
+// belongs to a later iteration if the owner needs historical series.
 
 type panel_ai_turn_metrics_input = {
   latencyMs: number
@@ -23,11 +18,6 @@ type panel_ai_metrics_snapshot = {
     avgLatencyMs: number | null
     maxLatencyMs: number | null
   }
-  fallback: {
-    attempted: number
-    succeeded: number
-    failed: number
-  }
 }
 
 const MAX_LATENCY_SAMPLES = 500
@@ -37,9 +27,6 @@ class PanelAiMetrics {
   private turnsTotal = 0
   private turnsOk = 0
   private turnsFailed = 0
-  private fallbackAttempted = 0
-  private fallbackSucceeded = 0
-  private fallbackFailed = 0
   private readonly since = new Date()
 
   recordTurn(input: panel_ai_turn_metrics_input): void {
@@ -49,12 +36,6 @@ class PanelAiMetrics {
 
     this.latencies.push(Math.max(0, Math.round(input.latencyMs)))
     if (this.latencies.length > MAX_LATENCY_SAMPLES) this.latencies.shift()
-  }
-
-  recordRuntimeEvent(event: panel_ai_runtime_event_metrics_input): void {
-    if (event.type === 'fallback_attempted') this.fallbackAttempted += 1
-    else if (event.type === 'fallback_succeeded') this.fallbackSucceeded += 1
-    else if (event.type === 'fallback_failed') this.fallbackFailed += 1
   }
 
   snapshot(): panel_ai_metrics_snapshot {
@@ -71,11 +52,6 @@ class PanelAiMetrics {
         failed: this.turnsFailed,
         avgLatencyMs: avg,
         maxLatencyMs: latencies.length ? Math.max(...latencies) : null,
-      },
-      fallback: {
-        attempted: this.fallbackAttempted,
-        succeeded: this.fallbackSucceeded,
-        failed: this.fallbackFailed,
       },
     }
   }

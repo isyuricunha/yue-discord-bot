@@ -8,28 +8,19 @@ import {
 	resolve_discord_ai_system_prompt_path,
 } from "./discord_ai_system_prompt";
 
-test("resolves the generic Discord prompt path before the legacy Mistral alias", () => {
+test("resolves the generic Discord prompt path", () => {
 	assert.equal(
 		resolve_discord_ai_system_prompt_path({
 			DISCORD_AI_SYSTEM_PROMPT_PATH: " /app/prompts/system_prompt.txt ",
-			MISTRAL_PROMPT_PATH: "/legacy/prompt.txt",
 		}),
 		"/app/prompts/system_prompt.txt"
-	);
-	assert.equal(
-		resolve_discord_ai_system_prompt_path({
-			MISTRAL_PROMPT_PATH: " /legacy/prompt.txt ",
-		}),
-		"/legacy/prompt.txt"
 	);
 	assert.equal(resolve_discord_ai_system_prompt_path({}), null);
 });
 
 test("loads a provider-neutral default prompt when no prompt file is configured", async () => {
 	const original_generic = process.env.DISCORD_AI_SYSTEM_PROMPT_PATH;
-	const original_legacy = process.env.MISTRAL_PROMPT_PATH;
 	delete process.env.DISCORD_AI_SYSTEM_PROMPT_PATH;
-	delete process.env.MISTRAL_PROMPT_PATH;
 
 	try {
 		const prompt = await load_discord_ai_system_prompt();
@@ -42,11 +33,6 @@ test("loads a provider-neutral default prompt when no prompt file is configured"
 			delete process.env.DISCORD_AI_SYSTEM_PROMPT_PATH;
 		} else {
 			process.env.DISCORD_AI_SYSTEM_PROMPT_PATH = original_generic;
-		}
-		if (original_legacy === undefined) {
-			delete process.env.MISTRAL_PROMPT_PATH;
-		} else {
-			process.env.MISTRAL_PROMPT_PATH = original_legacy;
 		}
 	}
 });

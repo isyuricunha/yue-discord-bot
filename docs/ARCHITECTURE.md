@@ -81,7 +81,7 @@ When the optional Vai Brasil! integration is configured, the same scheduler also
 
 ## AI features
 
-The Discord assistant and the panel assistant are optional and provider-agnostic: a Mistral agent or any OpenAI-compatible endpoint (`CUSTOM_PROVIDER_BASE_URL`). Discord conversations keep history in Redis with TTL and message caps; panel AI history is in memory on the API. The panel assistant can propose configuration changes and apply them through explicit confirm endpoints. AI moderation (OpenAI) covers text and images with per-guild thresholds and safe fallbacks.
+The Discord assistant and the panel assistant are optional and provider-agnostic: any OpenAI-compatible endpoint (`CUSTOM_PROVIDER_BASE_URL`). Discord conversations keep history in Redis with TTL and message caps; panel AI history is in memory on the API. The panel assistant can propose configuration changes and apply them through explicit confirm endpoints. AI moderation (OpenAI) covers text and images with per-guild thresholds and safe fallbacks.
 
 ## Music
 

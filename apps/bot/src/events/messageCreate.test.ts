@@ -15,7 +15,6 @@ import {
 	reset_llm_client_singleton_for_tests,
 	set_llm_client_singleton_for_tests,
 } from "../services/llm_client_singleton";
-import { MistralApiError } from "../services/mistral.service";
 import { suggestionService } from "../services/suggestion.service";
 import { xpService } from "../services/xp.service";
 import { handleMessageCreate } from "./messageCreate";
@@ -106,74 +105,47 @@ function create_message(content: string) {
 
 async function cleanup_message_test(
 	restoreServices: () => void,
-	key: string,
-	previousAgentId: string | undefined,
-	previousImageAgentId: string | undefined
+	key: string
 ) {
 	restoreServices();
 	reset_llm_client_singleton_for_tests();
 	await get_conversation_backend().clear(key);
-	if (previousAgentId === undefined) delete process.env.MISTRAL_AGENT_ID;
-	else process.env.MISTRAL_AGENT_ID = previousAgentId;
-	if (previousImageAgentId === undefined) delete process.env.MISTRAL_IMAGE_AGENT_ID;
-	else process.env.MISTRAL_IMAGE_AGENT_ID = previousImageAgentId;
 }
 
-test("messageCreate keeps image tool prompts away from text-only fallback", async (t) => {
+test("messageCreate sends image requests as text-only image_generation capability", async (t) => {
 	const restoreServices = isolate_non_ai_services();
-	const previousAgentId = process.env.MISTRAL_AGENT_ID;
-	const previousImageAgentId = process.env.MISTRAL_IMAGE_AGENT_ID;
-	process.env.MISTRAL_AGENT_ID = "agent-test";
-	process.env.MISTRAL_IMAGE_AGENT_ID = "image-agent-test";
-
 	const state = create_message("Yue gere uma imagem de uma cidade cyberpunk");
-	t.after(() =>
-		cleanup_message_test(
-			restoreServices,
-			state.key,
-			previousAgentId,
-			previousImageAgentId
-		)
-	);
+	t.after(() => cleanup_message_test(restoreServices, state.key));
 
-	let mistralPrompt = "";
-	let customInput: {
+	let capturedInput: {
 		user_prompt: string;
 		capability: string;
 		history?: unknown[];
 	} | null = null;
 	const client = create_llm_client_for_tests({
-		mistral: {
-			create_completion: async (input) => {
-				mistralPrompt = input.user_prompt;
-				throw new MistralApiError("safe", 429, null, null);
-			},
-		},
-		customTextProvider: {
+		textProvider: {
 			create_text_completion: async (input) => {
-				customInput = input;
+				capturedInput = input;
 				return {
 					content:
 						"Posso montar uma descrição e um prompt detalhado para essa imagem.",
 				};
 			},
-		},
+		} as never,
 	});
 	set_llm_client_singleton_for_tests(client);
 
 	await handleMessageCreate(state.message);
 
-	assert.equal(mistralPrompt.includes("Use the image_generation tool"), true);
-	assert.equal(mistralPrompt.includes("cidade cyberpunk"), true);
-	assert.ok(customInput);
-	assert.equal(customInput.user_prompt, "gere uma imagem de uma cidade cyberpunk");
-	assert.equal(customInput.capability, "image_generation");
+	assert.ok(capturedInput);
+	assert.equal(capturedInput.capability, "image_generation");
+	assert.equal(capturedInput.user_prompt, "gere uma imagem de uma cidade cyberpunk");
 	assert.equal(
-		JSON.stringify(customInput).includes("Use the image_generation tool"),
+		JSON.stringify(capturedInput).includes("image_generation tool"),
 		false
 	);
 	assert.equal(state.replies.length, 1);
-	assert.deepEqual(state.replies[0]?.files, []);
+	assert.equal(state.replies[0]?.files, undefined);
 	assert.deepEqual(state.replies[0]?.allowedMentions, {
 		parse: [],
 		repliedUser: false,
@@ -190,63 +162,9 @@ test("messageCreate keeps image tool prompts away from text-only fallback", asyn
 	]);
 });
 
-test("messageCreate keeps Agent web-search instructions away from fallback", async (t) => {
+test("messageCreate runs one local DDG request and embeds the results in the prompt", async (t) => {
 	const restoreServices = isolate_non_ai_services();
-	const previousAgentId = process.env.MISTRAL_AGENT_ID;
-	const previousImageAgentId = process.env.MISTRAL_IMAGE_AGENT_ID;
-	process.env.MISTRAL_AGENT_ID = "agent-test";
-	delete process.env.MISTRAL_IMAGE_AGENT_ID;
-
-	const state = create_message("Yue pesquisa: latest TypeScript release");
-	t.after(() =>
-		cleanup_message_test(
-			restoreServices,
-			state.key,
-			previousAgentId,
-			previousImageAgentId
-		)
-	);
-
-	let mistralPrompt = "";
-	let customPrompt = "";
-	let capability = "";
-	const client = create_llm_client_for_tests({
-		mistral: {
-			create_completion: async (input) => {
-				mistralPrompt = input.user_prompt;
-				throw new MistralApiError("safe", 503, null, null);
-			},
-		},
-		customTextProvider: {
-			create_text_completion: async (input) => {
-				customPrompt = input.user_prompt;
-				capability = input.capability;
-				return { content: "Não consegui consultar resultados ao vivo agora." };
-			},
-		},
-	});
-	set_llm_client_singleton_for_tests(client);
-
-	await handleMessageCreate(state.message);
-
-	assert.equal(mistralPrompt.includes("Use the web_search tool"), true);
-	assert.equal(customPrompt, "latest TypeScript release");
-	assert.equal(capability, "web_search");
-	assert.equal(customPrompt.includes("Use the web_search tool"), false);
-	assert.equal(
-		state.replies[0]?.content,
-		"Não consegui consultar resultados ao vivo agora."
-	);
-	assert.equal(state.replies[0]?.content?.includes("Fontes:"), false);
-});
-
-test("messageCreate keeps local-search capability while making one DDG request", async (t) => {
-	const restoreServices = isolate_non_ai_services();
-	const previousAgentId = process.env.MISTRAL_AGENT_ID;
-	const previousImageAgentId = process.env.MISTRAL_IMAGE_AGENT_ID;
 	const previousFetch = globalThis.fetch;
-	delete process.env.MISTRAL_AGENT_ID;
-	delete process.env.MISTRAL_IMAGE_AGENT_ID;
 
 	let fetchCalls = 0;
 	globalThis.fetch = async () => {
@@ -264,33 +182,28 @@ test("messageCreate keeps local-search capability while making one DDG request",
 	const state = create_message("Yue search: stable fact");
 	t.after(async () => {
 		globalThis.fetch = previousFetch;
-		await cleanup_message_test(
-			restoreServices,
-			state.key,
-			previousAgentId,
-			previousImageAgentId
-		);
+		await cleanup_message_test(restoreServices, state.key);
 	});
 
 	let customPrompt = "";
 	let capability = "";
 	const client = create_llm_client_for_tests({
-		mistral: null,
-		customTextProvider: {
+		textProvider: {
 			create_text_completion: async (input) => {
 				customPrompt = input.user_prompt;
 				capability = input.capability;
 				return { content: "General-knowledge text response." };
 			},
-		},
+		} as never,
 	});
 	set_llm_client_singleton_for_tests(client);
 
 	await handleMessageCreate(state.message);
 
 	assert.equal(fetchCalls, 1);
-	assert.equal(customPrompt, "stable fact");
-	assert.equal(capability, "web_search");
+	assert.equal(capability, "text");
+	assert.ok(customPrompt.includes("stable fact"));
+	assert.ok(customPrompt.includes("A stable fact from the search adapter."));
 	assert.equal(
 		state.replies[0]?.content,
 		"General-knowledge text response."
@@ -298,33 +211,67 @@ test("messageCreate keeps local-search capability while making one DDG request",
 	assert.equal(state.replies[0]?.content?.includes("example.test"), false);
 });
 
-test("messageCreate preserves Mistral attachments and source-ready text", async (t) => {
+test("messageCreate keeps the web_search contract when the search returns no sources", async (t) => {
 	const restoreServices = isolate_non_ai_services();
-	const previousAgentId = process.env.MISTRAL_AGENT_ID;
-	const previousImageAgentId = process.env.MISTRAL_IMAGE_AGENT_ID;
-	const state = create_message("Yue hello");
-	t.after(() =>
-		cleanup_message_test(
-			restoreServices,
-			state.key,
-			previousAgentId,
-			previousImageAgentId
-		)
+	const previousFetch = globalThis.fetch;
+
+	let fetchCalls = 0;
+	globalThis.fetch = async () => {
+		fetchCalls += 1;
+		return new Response(
+			JSON.stringify({
+				AbstractText: null,
+				AbstractURL: null,
+				RelatedTopics: [],
+			}),
+			{ status: 200, headers: { "content-type": "application/json" } }
+		);
+	};
+
+	const state = create_message("Yue search: empty results");
+	t.after(async () => {
+		globalThis.fetch = previousFetch;
+		await cleanup_message_test(restoreServices, state.key);
+	});
+
+	let customPrompt = "";
+	let capability = "";
+	const client = create_llm_client_for_tests({
+		textProvider: {
+			create_text_completion: async (input) => {
+				customPrompt = input.user_prompt;
+				capability = input.capability;
+				return { content: "I could not verify this against live sources." };
+			},
+		} as never,
+	});
+	set_llm_client_singleton_for_tests(client);
+
+	await handleMessageCreate(state.message);
+
+	// The DDG adapter falls back from instant answers to an HTML search, so one
+	// or two fetches are both valid; what matters is the empty-result contract.
+	assert.ok(fetchCalls >= 1);
+	assert.equal(capability, "web_search");
+	assert.equal(customPrompt, "empty results");
+	assert.equal(customPrompt.includes("You are given web search results"), false);
+	assert.equal(
+		state.replies[0]?.content,
+		"I could not verify this against live sources."
 	);
+});
+
+test("messageCreate keeps source-ready text without attachments", async (t) => {
+	const restoreServices = isolate_non_ai_services();
+	const state = create_message("Yue hello");
+	t.after(() => cleanup_message_test(restoreServices, state.key));
 
 	const client = create_llm_client_for_tests({
-		mistral: {
-			create_completion: async () => ({
+		textProvider: {
+			create_text_completion: async () => ({
 				content: "Answer with a source: https://example.test",
-				attachments: [
-					{
-						filename: "generated.png",
-						content_type: "image/png",
-						data: Buffer.from("image"),
-					},
-				],
 			}),
-		},
+		} as never,
 	});
 	set_llm_client_singleton_for_tests(client);
 
@@ -334,7 +281,7 @@ test("messageCreate preserves Mistral attachments and source-ready text", async 
 		state.replies[0]?.content,
 		"Answer with a source: https://example.test"
 	);
-	assert.equal(state.replies[0]?.files?.length, 1);
+	assert.equal(state.replies[0]?.files, undefined);
 	assert.deepEqual(state.replies[0]?.allowedMentions, {
 		parse: [],
 		repliedUser: false,

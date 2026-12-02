@@ -1,78 +1,60 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { MistralError } from "@mistralai/mistralai/models/errors";
-
 import type { custom_text_completion_input } from "./custom_text_provider";
+import { CustomTextProviderError } from "./custom_text_provider";
 import {
-	classify_mistral_failure,
+	classify_llm_failure,
 	create_llm_client_for_tests,
 	DiscordAiUnavailableError,
-	is_eligible_fallback_error,
-	MistralNotConfiguredError,
-	MistralTimeoutError,
-	type RuntimeEvent,
-	type TimeoutFactory,
+	LlmNotConfiguredError,
+	type llm_completion_input,
 } from "./llm_client";
-import { MistralApiError } from "./mistral.service";
+import type { AiRuntimeSettings } from "./ai_runtime_settings.service";
 
-function create_fake_mistral_sdk_error(
-	statusCode: number,
-	message = "Mistral HTTP error"
-): MistralError {
-	const response = new Response("{}", {
-		status: statusCode,
-		headers: { "content-type": "application/json" },
-	});
-	const request = new Request("https://api.mistral.ai/v1/conversations");
-	return new MistralError(message, { response, request, body: "{}" });
+type provider_stub = {
+	create_text_completion: (
+		input: custom_text_completion_input
+	) => Promise<{ content: string }>;
+};
+
+function settings(overrides: Partial<AiRuntimeSettings> = {}): AiRuntimeSettings {
+	return {
+		customProviderModel: "opaque/model",
+		customProviderReasoningMode: "omit",
+		...overrides,
+	};
 }
 
-function deferred<T>() {
-	let resolve!: (value: T | PromiseLike<T>) => void;
-	let reject!: (reason?: unknown) => void;
-	const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-		resolve = resolvePromise;
-		reject = rejectPromise;
-	});
-	return { promise, resolve, reject };
+function create_provider_stub(
+	behavior: (input: custom_text_completion_input) => Promise<{ content: string }>
+): provider_stub {
+	return { create_text_completion: behavior };
 }
 
-const never_timeout: TimeoutFactory = () => ({
-	promise: new Promise<never>(() => undefined),
-	cancel: () => undefined,
-});
-
-test("classify_mistral_failure uses strict typed eligibility", () => {
+test("classify_llm_failure keeps strict typed eligibility", () => {
 	for (const status of [401, 403, 408, 429, 500, 503, 599]) {
-		assert.equal(is_eligible_fallback_error(create_fake_mistral_sdk_error(status)), true);
-		assert.equal(
-			is_eligible_fallback_error(new MistralApiError("safe", status, null, null)),
-			true
+		const classification = classify_llm_failure(
+			Object.assign(new Error("safe"), { statusCode: status })
 		);
+		assert.equal(classification.eligible, true);
 	}
 
 	for (const status of [400, 404, 409, 418, 422, 499]) {
-		assert.equal(is_eligible_fallback_error(create_fake_mistral_sdk_error(status)), false);
-		assert.equal(
-			is_eligible_fallback_error(new MistralApiError("safe", status, null, null)),
-			false
+		const classification = classify_llm_failure(
+			Object.assign(new Error("safe"), { statusCode: status })
 		);
+		assert.equal(classification.eligible, false);
 	}
 
-	assert.deepEqual(classify_mistral_failure(new MistralNotConfiguredError()), {
+	assert.deepEqual(classify_llm_failure(new LlmNotConfiguredError()), {
 		eligible: true,
 		category: "not_configured",
 		statusCode: null,
 	});
-	assert.deepEqual(classify_mistral_failure(new MistralTimeoutError()), {
-		eligible: true,
-		category: "timeout",
-		statusCode: null,
-	});
 
 	const reset = Object.assign(new Error("reset"), { code: "ECONNRESET" });
-	assert.deepEqual(classify_mistral_failure(reset), {
+	assert.deepEqual(classify_llm_failure(reset), {
 		eligible: true,
 		category: "transport",
 		statusCode: null,
@@ -80,16 +62,33 @@ test("classify_mistral_failure uses strict typed eligibility", () => {
 
 	const transportCause = Object.assign(new Error("socket"), { code: "ETIMEDOUT" });
 	const fetchFailure = new TypeError("fetch failed", { cause: transportCause });
-	assert.equal(is_eligible_fallback_error(fetchFailure), true);
+	assert.equal(classify_llm_failure(fetchFailure).eligible, true);
 
 	const abort = new Error("aborted");
 	abort.name = "AbortError";
-	assert.equal(is_eligible_fallback_error(abort), true);
+	assert.equal(classify_llm_failure(abort).eligible, true);
 
-	class MistralErrorSpoof extends Error {
-		readonly statusCode = 503;
-	}
-	Object.defineProperty(MistralErrorSpoof, "name", { value: "MistralError" });
+	assert.deepEqual(
+		classify_llm_failure(new CustomTextProviderError(429)),
+		{
+			eligible: true,
+			category: "rate_limited",
+			statusCode: 429,
+		}
+	);
+	assert.deepEqual(
+		classify_llm_failure(new CustomTextProviderError(null, true)),
+		{
+			eligible: true,
+			category: "transport",
+			statusCode: null,
+		}
+	);
+	assert.deepEqual(classify_llm_failure(new CustomTextProviderError(400)), {
+		eligible: false,
+		category: "client_error",
+		statusCode: 400,
+	});
 
 	for (const error of [
 		null,
@@ -98,278 +97,135 @@ test("classify_mistral_failure uses strict typed eligibility", () => {
 		new TypeError("ordinary type error"),
 		{ statusCode: 503 },
 		{ status: 429 },
-		new MistralErrorSpoof("spoof"),
 	]) {
-		assert.equal(is_eligible_fallback_error(error), false);
+		assert.equal(classify_llm_failure(error).eligible, false);
 	}
 });
 
-test("Mistral success avoids settings and Custom while preserving attachments", async () => {
-	let settingsCalls = 0;
-	let customCalls = 0;
-	let capturedPrompt = "";
-	const attachment = {
-		filename: "image.png",
-		content_type: "image/png",
-		data: Buffer.from("image"),
-	};
-
+test("create_completion returns the provider content on success", async () => {
+	let captured: custom_text_completion_input | null = null;
 	const client = create_llm_client_for_tests({
-		mistral: {
-			create_completion: async (input) => {
-				capturedPrompt = input.user_prompt;
-				return { content: "Mistral answer", attachments: [attachment] };
-			},
-		},
-		customTextProvider: {
-			create_text_completion: async () => {
-				customCalls += 1;
-				return { content: "Custom answer" };
-			},
-		},
-		load_settings: async () => {
-			settingsCalls += 1;
-			return {
-				discordAiTextFallbackEnabled: true,
-				customProviderModel: "opaque/model",
+		textProvider: create_provider_stub(async (input) => {
+			captured = input;
+			return { content: "provider answer" };
+		}) as never,
+		load_settings: async () => settings(),
+	});
+
+	const history = [
+		{ role: "user" as const, content: "previous question" },
+		{ role: "assistant" as const, content: "previous answer" },
+	];
+	const input: llm_completion_input = {
+		user_prompt: "natural request",
+		capability: "web_search",
+		history,
+	};
+	const result = await client.create_completion(input);
+
+	assert.deepEqual(result, { content: "provider answer" });
+	assert.deepEqual(captured, {
+		user_prompt: "natural request",
+		model: "opaque/model",
+		reasoning_mode: "omit",
+		capability: "web_search",
+		history,
+	});
+});
+
+test("create_completion trims the configured model", async () => {
+	let captured: custom_text_completion_input | null = null;
+	const client = create_llm_client_for_tests({
+		textProvider: create_provider_stub(async (input) => {
+			captured = input;
+			return { content: "ok" };
+		}) as never,
+		load_settings: async () =>
+			settings({
+				customProviderModel: "  opaque/model  ",
 				customProviderReasoningMode: "high",
-			};
-		},
-		create_timeout: never_timeout,
+			}),
 	});
 
-	const result = await client.create_completion({
-		user_prompt: "natural prompt",
-		mistral_prompt: "Mistral-specific prompt",
-	});
-
-	assert.equal(result.provider, "mistral");
-	assert.equal(result.content, "Mistral answer");
-	assert.deepEqual(result.attachments, [attachment]);
-	assert.equal(capturedPrompt, "Mistral-specific prompt");
-	assert.equal(settingsCalls, 0);
-	assert.equal(customCalls, 0);
+	await client.create_completion({ user_prompt: "q" });
+	assert.equal(captured?.model, "opaque/model");
+	assert.equal(captured?.reasoning_mode, "high");
 });
 
-test("eligible Mistral failures call Custom once with natural prompt and history", async () => {
-	const eligible = [
-		create_fake_mistral_sdk_error(401),
-		create_fake_mistral_sdk_error(403),
-		create_fake_mistral_sdk_error(408),
-		create_fake_mistral_sdk_error(429),
-		create_fake_mistral_sdk_error(500),
-		new MistralApiError("safe", 503, null, null),
-		Object.assign(new Error("reset"), { code: "ECONNRESET" }),
-	];
-
-	for (const primaryError of eligible) {
-		let mistralCalls = 0;
-		let customCalls = 0;
-		let settingsCalls = 0;
-		let customInput: custom_text_completion_input | null = null;
-		const events: RuntimeEvent[] = [];
-		const history = [
-			{ role: "user" as const, content: "previous question" },
-			{ role: "assistant" as const, content: "previous answer" },
-		];
-
-		const client = create_llm_client_for_tests({
-			mistral: {
-				create_completion: async () => {
-					mistralCalls += 1;
-					throw primaryError;
-				},
-			},
-			customTextProvider: {
-				create_text_completion: async (input) => {
-					customCalls += 1;
-					customInput = input;
-					return { content: "Custom answer" };
-				},
-			},
-			load_settings: async () => {
-				settingsCalls += 1;
-				return {
-					discordAiTextFallbackEnabled: true,
-					customProviderModel: " opaque/model ",
-					customProviderReasoningMode: "high",
-				};
-			},
-			create_timeout: never_timeout,
-			event_sink: (event) => events.push(event),
-		});
-
-		const result = await client.create_completion({
-			user_prompt: "natural request",
-			mistral_prompt: "Use the web_search tool for the natural request",
-			capability: "web_search",
-			history,
-		});
-
-		assert.equal(result.provider, "custom");
-		assert.equal(result.content, "Custom answer");
-		assert.equal(result.attachments, undefined);
-		assert.equal(mistralCalls, 1);
-		assert.equal(customCalls, 1);
-		assert.equal(settingsCalls, 1);
-		assert.deepEqual(customInput, {
-			user_prompt: "natural request",
-			model: "opaque/model",
-			reasoning_mode: "high",
-			capability: "web_search",
-			history,
-		});
-		assert.equal(
-			JSON.stringify(customInput).includes("Use the web_search tool"),
-			false
-		);
-		assert.deepEqual(
-			events.map((event) => event.type),
-			["discord_ai_fallback_attempted", "discord_ai_fallback_succeeded"]
-		);
-		assert.equal(events[0]?.success, false);
-		assert.equal(events[1]?.success, true);
-		assert.equal(events[0]?.capability, "web_search");
-	}
+test("create_completion throws LlmNotConfiguredError without a provider", async () => {
+	const client = create_llm_client_for_tests({ textProvider: null });
+	await assert.rejects(
+		() => client.create_completion({ user_prompt: "q" }),
+		LlmNotConfiguredError
+	);
 });
 
-test("non-eligible failures never load settings or invoke Custom", async () => {
-	const failures: unknown[] = [
-		create_fake_mistral_sdk_error(400),
-		create_fake_mistral_sdk_error(404),
-		create_fake_mistral_sdk_error(409),
-		create_fake_mistral_sdk_error(422),
-		create_fake_mistral_sdk_error(451),
-		new Error("programming failure"),
-		new TypeError("ordinary type error"),
-		{ statusCode: 503 },
-	];
-
-	for (const primaryError of failures) {
-		let settingsCalls = 0;
-		let customCalls = 0;
-		const events: RuntimeEvent[] = [];
+test("create_completion throws LlmNotConfiguredError without a configured model", async () => {
+	for (const model of [null, "   "]) {
 		const client = create_llm_client_for_tests({
-			mistral: {
-				create_completion: async () => {
-					throw primaryError;
-				},
-			},
-			customTextProvider: {
-				create_text_completion: async () => {
-					customCalls += 1;
-					return { content: "unexpected" };
-				},
-			},
-			load_settings: async () => {
-				settingsCalls += 1;
-				return {
-					discordAiTextFallbackEnabled: true,
-					customProviderModel: "opaque/model",
-					customProviderReasoningMode: "omit",
-				};
-			},
-			create_timeout: never_timeout,
-			event_sink: (event) => events.push(event),
+			textProvider: create_provider_stub(async () => ({
+				content: "unexpected",
+			})) as never,
+			load_settings: async () => settings({ customProviderModel: model }),
 		});
-
 		await assert.rejects(
-			() => client.create_completion({ user_prompt: "question" }),
+			() => client.create_completion({ user_prompt: "q" }),
 			(error: unknown) => {
-				assert.ok(error instanceof DiscordAiUnavailableError);
-				assert.equal(error.message, "Discord AI is unavailable");
-				assert.equal("cause" in error, false);
+				assert.ok(error instanceof LlmNotConfiguredError);
 				return true;
 			}
 		);
-		assert.equal(settingsCalls, 0);
-		assert.equal(customCalls, 0);
-		assert.deepEqual(events, []);
 	}
 });
 
-test("disabled or incomplete fallback settings never emit invocation events", async () => {
-	const settingsCases = [
-		{
-			discordAiTextFallbackEnabled: false,
-			customProviderModel: "opaque/model",
-			customProviderReasoningMode: "omit" as const,
-		},
-		{
-			discordAiTextFallbackEnabled: true,
-			customProviderModel: null,
-			customProviderReasoningMode: "omit" as const,
-		},
-		{
-			discordAiTextFallbackEnabled: true,
-			customProviderModel: "   ",
-			customProviderReasoningMode: "omit" as const,
-		},
-	];
-
-	for (const settings of settingsCases) {
-		let customCalls = 0;
-		const events: RuntimeEvent[] = [];
-		const client = create_llm_client_for_tests({
-			mistral: {
-				create_completion: async () => {
-					throw create_fake_mistral_sdk_error(429);
-				},
-			},
-			customTextProvider: {
-				create_text_completion: async () => {
-					customCalls += 1;
-					return { content: "unexpected" };
-				},
-			},
-			load_settings: async () => settings,
-			create_timeout: never_timeout,
-			event_sink: (event) => events.push(event),
-		});
-
-		await assert.rejects(
-			() => client.create_completion({ user_prompt: "question" }),
-			DiscordAiUnavailableError
-		);
-		assert.equal(customCalls, 0);
-		assert.deepEqual(events, []);
-	}
-
-	const noCustomEvents: RuntimeEvent[] = [];
-	const noCustom = create_llm_client_for_tests({
-		mistral: {
-			create_completion: async () => {
-				throw create_fake_mistral_sdk_error(429);
-			},
-		},
-		customTextProvider: null,
-		create_timeout: never_timeout,
-		event_sink: (event) => noCustomEvents.push(event),
+test("eligible provider failures become DiscordAiUnavailableError without leaking details", async () => {
+	const secret = "SECRET_PROVIDER_RESPONSE";
+	const client = create_llm_client_for_tests({
+		textProvider: create_provider_stub(async () => {
+			throw Object.assign(new Error(secret), { statusCode: 503 });
+		}) as never,
+		load_settings: async () => settings(),
 	});
+
 	await assert.rejects(
-		() => noCustom.create_completion({ user_prompt: "question" }),
-		DiscordAiUnavailableError
+		() => client.create_completion({ user_prompt: "q" }),
+		(error: unknown) => {
+			assert.ok(error instanceof DiscordAiUnavailableError);
+			assert.equal(error.category, "server_error");
+			assert.equal(error.statusCode, 503);
+			const serialized = JSON.stringify(error);
+			assert.equal(serialized.includes(secret), false);
+			assert.equal("cause" in error, false);
+			return true;
+		}
 	);
-	assert.deepEqual(noCustomEvents, []);
+});
+
+test("client errors are reported but not retry-eligible", async () => {
+	const client = create_llm_client_for_tests({
+		textProvider: create_provider_stub(async () => {
+			throw Object.assign(new Error("bad request"), { statusCode: 400 });
+		}) as never,
+		load_settings: async () => settings(),
+	});
+
+	await assert.rejects(
+		() => client.create_completion({ user_prompt: "q" }),
+		(error: unknown) => {
+			assert.ok(error instanceof DiscordAiUnavailableError);
+			assert.equal(error.category, "client_error");
+			return true;
+		}
+	);
 });
 
 test("settings-loader failure is normalized without leaking database details", async () => {
 	const secret = "SECRET_DATABASE_CONNECTION_STRING";
-	const events: RuntimeEvent[] = [];
 	const client = create_llm_client_for_tests({
-		mistral: {
-			create_completion: async () => {
-				throw create_fake_mistral_sdk_error(429);
-			},
-		},
-		customTextProvider: {
-			create_text_completion: async () => ({ content: "unexpected" }),
-		},
+		textProvider: create_provider_stub(async () => ({ content: "unexpected" })) as never,
 		load_settings: async () => {
 			throw new Error(secret);
 		},
-		create_timeout: never_timeout,
-		event_sink: (event) => events.push(event),
 	});
 
 	await assert.rejects(
@@ -381,193 +237,25 @@ test("settings-loader failure is normalized without leaking database details", a
 			return true;
 		}
 	);
-	assert.deepEqual(events, []);
 });
 
-test("Custom-only mode works when Mistral is not configured", async () => {
-	let settingsCalls = 0;
-	let customCalls = 0;
-	const events: RuntimeEvent[] = [];
+test("unknown provider failures surface as unavailable with the unknown category", async () => {
+	const secret = "SECRET_PROVIDER_BODY";
 	const client = create_llm_client_for_tests({
-		mistral: null,
-		customTextProvider: {
-			create_text_completion: async (input) => {
-				customCalls += 1;
-				assert.equal(input.user_prompt, "natural request");
-				assert.equal(input.capability, "image_generation");
-				return { content: "I can help with a detailed image prompt." };
-			},
-		},
-		load_settings: async () => {
-			settingsCalls += 1;
-			return {
-				discordAiTextFallbackEnabled: true,
-				customProviderModel: "opaque/model",
-				customProviderReasoningMode: "low",
-			};
-		},
-		event_sink: (event) => events.push(event),
-	});
-
-	const result = await client.create_completion({
-		user_prompt: "natural request",
-		mistral_prompt: "Use the image_generation tool",
-		capability: "image_generation",
-	});
-	assert.equal(result.provider, "custom");
-	assert.equal(result.attachments, undefined);
-	assert.equal(settingsCalls, 1);
-	assert.equal(customCalls, 1);
-	assert.equal(events[0]?.category, "not_configured");
-});
-
-test("Custom failure is single-pass and discards raw provider details", async () => {
-	const secret = "SECRET_CUSTOM_PROVIDER_RESPONSE";
-	let mistralCalls = 0;
-	let customCalls = 0;
-	const events: RuntimeEvent[] = [];
-	const client = create_llm_client_for_tests({
-		mistral: {
-			create_completion: async () => {
-				mistralCalls += 1;
-				throw create_fake_mistral_sdk_error(429, "SECRET_MISTRAL_BODY");
-			},
-		},
-		customTextProvider: {
-			create_text_completion: async () => {
-				customCalls += 1;
-				throw new Error(secret);
-			},
-		},
-		create_timeout: never_timeout,
-		event_sink: (event) => events.push(event),
+		textProvider: create_provider_stub(async () => {
+			throw new Error(secret);
+		}) as never,
+		load_settings: async () => settings(),
 	});
 
 	await assert.rejects(
-		() => client.create_completion({ user_prompt: "question" }),
+		() => client.create_completion({ user_prompt: "q" }),
 		(error: unknown) => {
 			assert.ok(error instanceof DiscordAiUnavailableError);
-			assert.equal(error.category, "fallback_unavailable");
 			const serialized = JSON.stringify(error);
 			assert.equal(serialized.includes(secret), false);
-			assert.equal(serialized.includes("SECRET_MISTRAL_BODY"), false);
 			assert.equal("cause" in error, false);
 			return true;
 		}
 	);
-	assert.equal(mistralCalls, 1);
-	assert.equal(customCalls, 1);
-	assert.deepEqual(
-		events.map((event) => event.type),
-		["discord_ai_fallback_attempted", "discord_ai_fallback_failed"]
-	);
-	assert.equal(JSON.stringify(events).includes(secret), false);
-});
-
-test("deterministic timeout consumes late resolution and clears resources", async () => {
-	const primary = deferred<{ content: string }>();
-	const timeout = deferred<never>();
-	let cancelCalls = 0;
-	let customCalls = 0;
-	const events: RuntimeEvent[] = [];
-
-	const client = create_llm_client_for_tests({
-		mistral: { create_completion: () => primary.promise },
-		customTextProvider: {
-			create_text_completion: async () => {
-				customCalls += 1;
-				return { content: "Custom wins" };
-			},
-		},
-		create_timeout: () => ({
-			promise: timeout.promise,
-			cancel: () => {
-				cancelCalls += 1;
-			},
-		}),
-		event_sink: (event) => events.push(event),
-	});
-
-	const completion = client.create_completion({ user_prompt: "question" });
-	timeout.reject(new MistralTimeoutError());
-	const result = await completion;
-	assert.equal(result.content, "Custom wins");
-	assert.equal(customCalls, 1);
-	assert.equal(cancelCalls, 1);
-
-	primary.resolve({ content: "Late Mistral answer" });
-	await new Promise<void>((resolve) => setImmediate(resolve));
-	assert.equal(result.content, "Custom wins");
-	assert.deepEqual(
-		events.map((event) => event.type),
-		["discord_ai_fallback_attempted", "discord_ai_fallback_succeeded"]
-	);
-});
-
-test("deterministic timeout consumes late rejection without unhandledRejection", async () => {
-	const primary = deferred<{ content: string }>();
-	const timeout = deferred<never>();
-	const unhandled: unknown[] = [];
-	const onUnhandled = (reason: unknown) => unhandled.push(reason);
-	process.on("unhandledRejection", onUnhandled);
-
-	try {
-		let cancelCalls = 0;
-		let customCalls = 0;
-		const events: RuntimeEvent[] = [];
-		const client = create_llm_client_for_tests({
-			mistral: { create_completion: () => primary.promise },
-			customTextProvider: {
-				create_text_completion: async () => {
-					customCalls += 1;
-					return { content: "Custom wins" };
-				},
-			},
-			create_timeout: () => ({
-				promise: timeout.promise,
-				cancel: () => {
-					cancelCalls += 1;
-				},
-			}),
-			event_sink: (event) => events.push(event),
-		});
-
-		const completion = client.create_completion({ user_prompt: "question" });
-		timeout.reject(new MistralTimeoutError());
-		const result = await completion;
-		primary.reject(create_fake_mistral_sdk_error(503, "LATE_SECRET"));
-		await new Promise<void>((resolve) => setImmediate(resolve));
-
-		assert.equal(result.content, "Custom wins");
-		assert.equal(customCalls, 1);
-		assert.equal(cancelCalls, 1);
-		assert.deepEqual(unhandled, []);
-		assert.deepEqual(
-			events.map((event) => event.type),
-			["discord_ai_fallback_attempted", "discord_ai_fallback_succeeded"]
-		);
-	} finally {
-		process.off("unhandledRejection", onUnhandled);
-	}
-});
-
-test("event-sink failures never change fallback behavior", async () => {
-	const client = create_llm_client_for_tests({
-		mistral: {
-			create_completion: async () => {
-				throw create_fake_mistral_sdk_error(429);
-			},
-		},
-		customTextProvider: {
-			create_text_completion: async () => ({ content: "Fallback answer" }),
-		},
-		create_timeout: never_timeout,
-		event_sink: () => {
-			throw new Error("telemetry failed");
-		},
-	});
-
-	const result = await client.create_completion({ user_prompt: "question" });
-	assert.equal(result.provider, "custom");
-	assert.equal(result.content, "Fallback answer");
 });

@@ -15,7 +15,6 @@
     "type-check": "pnpm --filter @yuebot/shared build && pnpm --filter @yuebot/livepix build && pnpm --filter @yuebot/database build && tsc --noEmit"
   },
   "dependencies": {
-    "@mistralai/mistralai": "^2.6.4",
     "@napi-rs/canvas": "^1.0.8",
     "@yuebot/database": "workspace:*",
     "@yuebot/livepix": "workspace:*",

@@ -231,14 +231,12 @@ export function format_web_search_context(result: ddg_web_search_result): string
   }
   sources.push(...result.hits)
 
+  if (sources.length === 0) return ''
+
   lines.push('')
-  if (sources.length === 0) {
-    lines.push('No sources were found for this query.')
-  } else {
-    lines.push('Sources:')
-    for (const hit of sources) {
-      lines.push(`- ${hit.url} (${hit.text})`)
-    }
+  lines.push('Sources:')
+  for (const hit of sources) {
+    lines.push(`- ${hit.url} (${hit.text})`)
   }
 
   return lines.join('\n')
