@@ -115,6 +115,72 @@ test('OpenAI-compatible stream parses split SSE frames and stops at the completi
   assert.equal(body.model, 'opaque/model')
   assert.equal(body.stream, true)
   assert.equal(body.messages[0].content, 'Private panel persona')
+  assert.equal('temperature' in body, false, 'the stream payload omits temperature so the provider applies its model default')
+})
+
+test('OpenAI-compatible stream discards the trailing buffer after [DONE]', async () => {
+  // A provider that keeps writing after [DONE] can leave a complete event in
+  // the buffer without a trailing newline; the flush must not emit it.
+  const wire = [
+    'data: {"choices":[{"delta":{"content":"Hello"}}]}\n\n',
+    'data: [DONE]\n\n',
+    'data: {"choices":[{"delta":{"content":" trailing-partial"}}]}',
+  ].join('')
+  const response = chunked_response([wire])
+  const deltas: string[] = []
+
+  await with_fetch_stub(
+    (async () => response) as typeof fetch,
+    async ({ complete_panel_ai_stream }) => {
+      const result = await complete_panel_ai_stream(input(), {}, (delta) => deltas.push(delta))
+      assert.equal(result, 'Hello')
+      assert.deepEqual(deltas, ['Hello'])
+    },
+  )
+})
+
+test('OpenAI-compatible stream fails on an SSE error object sent over HTTP 200', async () => {
+  const wire = [
+    'data: {"choices":[{"delta":{"content":"partial "}}]}\n\n',
+    'data: {"error":{"message":"upstream failure details"}}\n\n',
+  ].join('')
+  const response = chunked_response([wire])
+  const deltas: string[] = []
+
+  await with_fetch_stub(
+    (async () => response) as typeof fetch,
+    async ({ complete_panel_ai_stream, ProviderHttpError }) => {
+      await assert.rejects(
+        () => complete_panel_ai_stream(input(), {}, (delta) => deltas.push(delta)),
+        (error: unknown) => {
+          assert.ok(error instanceof ProviderHttpError)
+          assert.equal(error.statusCode, undefined)
+          assert.equal(error.message, 'Panel AI provider request failed')
+          assert.equal(JSON.stringify(error).includes('upstream failure details'), false)
+          return true
+        },
+      )
+    },
+  )
+  assert.deepEqual(deltas, ['partial '], 'deltas emitted before the failure are not rolled back')
+})
+
+test('OpenAI-compatible stream fails on an SSE error object in the final flush', async () => {
+  const response = chunked_response(['data: {"error":{"message":"late failure"}}'])
+
+  await with_fetch_stub(
+    (async () => response) as typeof fetch,
+    async ({ complete_panel_ai_stream, ProviderHttpError }) => {
+      await assert.rejects(
+        () => complete_panel_ai_stream(input(), {}, () => undefined),
+        (error: unknown) => {
+          assert.ok(error instanceof ProviderHttpError)
+          assert.equal(error.message, 'Panel AI provider request failed')
+          return true
+        },
+      )
+    },
+  )
 })
 
 test('OpenAI-compatible stream sanitizes upstream HTTP errors and preserves status', async () => {

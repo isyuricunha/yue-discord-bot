@@ -6,19 +6,8 @@ import {
 } from '@yuebot/shared'
 
 import { CONFIG } from '../config'
-import {
-  custom_provider_is_configured,
-  test_custom_provider_model,
-} from './custom_provider'
+import { test_custom_provider_model } from './custom_provider'
 import { PANEL_CONTRACT_RULES } from './panel_context'
-
-export class ProviderNotConfiguredError extends Error {
-  readonly code = 'PROVIDER_NOT_CONFIGURED'
-  constructor(message = 'Panel AI provider is not configured') {
-    super(message)
-    this.name = 'ProviderNotConfiguredError'
-  }
-}
 
 /** Sanitized provider failure: never carries provider response bodies. */
 export class ProviderHttpError extends Error {
@@ -174,10 +163,6 @@ export async function complete_panel_ai(
     messages: input.messages,
     reasoningMode: runtime.customReasoningMode,
   })
-}
-
-export function panel_ai_provider_is_configured(): boolean {
-  return custom_provider_is_configured()
 }
 
 export async function test_panel_ai_runtime(runtime: panel_ai_runtime) {

@@ -67,7 +67,9 @@ export function build_custom_provider_payload(input: {
   return {
     model: input.model,
     messages: input.messages,
-    temperature: input.temperature ?? 0.4,
+    // Omit temperature so the provider applies its own model default. Some
+    // OpenAI-compatible models reject the parameter entirely.
+    ...(input.temperature === undefined ? {} : { temperature: input.temperature }),
     ...reasoning_params,
   }
 }

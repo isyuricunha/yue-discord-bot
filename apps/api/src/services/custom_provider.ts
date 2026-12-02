@@ -141,8 +141,6 @@ export async function test_custom_provider_model(
       body: JSON.stringify({
         model: selected_model,
         messages: [{ role: 'user', content: 'Reply with exactly: OK' }],
-        max_tokens: 512,
-        temperature: 0,
         ...reasoning_params,
       }),
     },

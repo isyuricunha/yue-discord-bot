@@ -59,9 +59,9 @@ test('build_custom_provider_payload', () => {
   })
   assert.deepEqual(payloadOmit, {
     model: 'my-model',
-    messages: [{ role: 'user', content: 'hello' }],
-    temperature: 0.4
+    messages: [{ role: 'user', content: 'hello' }]
   })
+  assert.equal('temperature' in payloadOmit, false, 'temperature must be omitted so the provider applies its model default')
 })
 
 test('extract_custom_provider_text', () => {

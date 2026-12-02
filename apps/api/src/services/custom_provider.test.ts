@@ -122,7 +122,7 @@ test('generic model compatibility pairs opaque fixture IDs with reasoning modes 
   }
 })
 
-test('test_custom_provider_model builds request with max_tokens 512 and exact reasoning_effort for all 6 modes', async () => {
+test('test_custom_provider_model builds a production-aligned request for all 6 modes', async () => {
   const modes: custom_provider_reasoning_mode[] = ['omit', 'none', 'minimal', 'low', 'medium', 'high']
   const modelId = 'opaque/fixture-model'
 
@@ -149,8 +149,8 @@ test('test_custom_provider_model builds request with max_tokens 512 and exact re
 
     const payload = JSON.parse(capturedInit!.body as string)
     assert.equal(payload.model, modelId, 'Model ID must remain unchanged')
-    assert.equal(payload.max_tokens, 512, 'max_tokens must be at least 512')
-    assert.equal(payload.temperature, 0, 'temperature must be 0')
+    assert.equal('temperature' in payload, false, 'temperature must be omitted so the provider applies its model default')
+    assert.equal('max_tokens' in payload, false, 'max_tokens must not be sent; the test request matches the chat payload')
     assert.equal(Object.hasOwn(payload, 'reasoning'), false)
     assert.equal(Object.hasOwn(payload, 'thinking'), false)
 
