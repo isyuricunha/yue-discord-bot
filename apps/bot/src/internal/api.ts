@@ -584,12 +584,12 @@ export function start_internal_api(client: Client, options: internal_api_options
             return send_json(res, 404, { error: 'Guild not found' } satisfies api_error_body)
           }
 
-          const channel = await guild.channels.fetch(bot_channel_permissions.channelId).catch(() => null)
-          if (!channel || !channel.isTextBased() || channel.isDMBased()) {
+          const channel = await guild.channels.fetch(bot_channel_permissions.channelId, { force: true }).catch(() => null)
+          if (!channel || channel.guildId !== bot_channel_permissions.guildId || !channel.isTextBased() || channel.isDMBased()) {
             return send_json(res, 404, { error: 'Channel not found' } satisfies api_error_body)
           }
 
-          const me = await guild.members.fetchMe().catch(() => null)
+          const me = await guild.members.fetchMe({ force: true }).catch(() => null)
           if (!me) {
             return send_json(res, 404, { error: 'Bot not found' } satisfies api_error_body)
           }
