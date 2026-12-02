@@ -176,10 +176,10 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
         : undefined
 
     try {
-      const items = await prisma.suggestion.findMany({
+      const rows = await prisma.suggestion.findMany({
         where: { guildId, ...(status ? { status } : {}) },
-        orderBy: { createdAt: 'desc' },
-        take: limit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         select: {
           id: true,
@@ -198,6 +198,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
           updatedAt: true,
         },
       })
+      const items = rows.slice(0, limit)
 
       const suggestion_user_ids = items.flatMap((sugg) => [sugg.userId, sugg.decidedByUserId].filter((id): id is string => typeof id === 'string'))
       const suggestion_names = await resolve_user_names(prisma, guildId, suggestion_user_ids)
@@ -207,7 +208,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
         decidedByUserName: sugg.decidedByUserId ? (suggestion_names.get(sugg.decidedByUserId)?.username ?? null) : null,
       }))
 
-      const nextCursor = items.length === limit ? items[items.length - 1]?.id : null
+      const nextCursor = rows.length > limit ? items[items.length - 1]?.id ?? null : null
       return { success: true, suggestions: suggestions_enriched, nextCursor }
     } catch (error: unknown) {
       request.log.error({ err: safe_error_details(error) }, 'Failed to list suggestions')
@@ -306,10 +307,10 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
         ? query.cursor.trim()
         : undefined
 
-    const items = await prisma.ticket.findMany({
+    const rows = await prisma.ticket.findMany({
       where: { guildId, ...(status ? { status } : {}) },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       select: {
         id: true,
@@ -322,6 +323,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
         closeReason: true,
       },
     })
+    const items = rows.slice(0, limit)
 
     const ticket_user_ids = items.flatMap((t) => [t.userId, t.closedByUserId].filter((id): id is string => typeof id === 'string'))
     const ticket_names = await resolve_user_names(prisma, guildId, ticket_user_ids)
@@ -331,7 +333,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
       closedByUserName: t.closedByUserId ? (ticket_names.get(t.closedByUserId)?.username ?? null) : null,
     }))
 
-    const nextCursor = items.length === limit ? items[items.length - 1]?.id : null
+    const nextCursor = rows.length > limit ? items[items.length - 1]?.id ?? null : null
     return { success: true, tickets: tickets_enriched, nextCursor }
   })
 
@@ -644,10 +646,10 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
         : undefined
 
     try {
-      const items = await prisma.starboardPost.findMany({
+      const rows = await prisma.starboardPost.findMany({
         where: { guildId },
-        orderBy: { createdAt: 'desc' },
-        take: limit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         select: {
           id: true,
@@ -661,8 +663,9 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
           updatedAt: true,
         },
       })
+      const items = rows.slice(0, limit)
 
-      const nextCursor = items.length === limit ? items[items.length - 1]?.id : null
+      const nextCursor = rows.length > limit ? items[items.length - 1]?.id ?? null : null
       return { success: true, posts: items, nextCursor }
     } catch (error: unknown) {
       request.log.error({ err: safe_error_details(error) }, 'Failed to list starboard posts')
