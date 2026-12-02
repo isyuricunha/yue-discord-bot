@@ -228,6 +228,16 @@ class SupportService {
     }
 
     if (payment.status === SupportPaymentStatus.FULFILLED) {
+      if (payment.roleSyncStatus !== SupportRoleSyncStatus.SYNCED) {
+        const entitlement = await prisma.supportEntitlement.findUnique({
+          where: { guildId_userId_roleId: { guildId: guild_id, userId: payment.userId, roleId: payment.roleIdSnapshot } },
+        })
+        if (entitlement?.status === SupportEntitlementStatus.ACTIVE && entitlement.expiresAt.getTime() > Date.now()) {
+          const sync = await this.sync_entitlement_role(client, entitlement.id)
+          if (sync.status !== 'synced') return { success: true, status: 'role_sync_failed', message: 'Pagamento confirmado, mas ainda não consegui sincronizar o cargo.', expiresAt: entitlement.expiresAt }
+          return { success: true, status: 'already_fulfilled', message: 'Pagamento já processado e cargo sincronizado.', expiresAt: entitlement.expiresAt }
+        }
+      }
       return { success: true, status: 'already_fulfilled', message: 'Pagamento já processado.' }
     }
 
@@ -369,9 +379,9 @@ class SupportService {
           userId: entitlement.userId,
           roleIdSnapshot: entitlement.roleId,
           status: SupportPaymentStatus.FULFILLED,
-          roleSyncStatus: SupportRoleSyncStatus.PENDING,
+          roleSyncStatus: { not: SupportRoleSyncStatus.SYNCED },
         },
-        data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED },
+        data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED, failureCode: null },
       })
       return { success: true, status: 'synced' }
     } catch (error) {

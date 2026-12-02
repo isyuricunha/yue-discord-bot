@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { prisma } from '@yuebot/database'
+import { PermissionFlagsBits, type Client } from 'discord.js'
 import { supportService } from './support.service'
 
 const enabled = process.env.RUN_DATABASE_INTEGRATION === '1'
@@ -56,5 +57,31 @@ test('replay of a fulfilled payment with a missing entitlement fails closed', { 
     await assert.rejects(fulfill(p.id,p.providerId), /já processado/)
     assert.equal(await prisma.supportEntitlement.count({ where: { guildId } }), 0)
     assert.equal(await prisma.supportAuditEvent.count({ where: { guildId, action: 'support.payment_fulfilled' } }), 1)
+  })
+})
+
+test('retrying a fulfilled payment repairs failed role synchronization without granting additional days', { skip: !enabled }, async () => {
+  await fixture(async (guildId, payments) => {
+    const p = payments[0]!
+    const granted = await fulfill(p.id,p.providerId)
+    await prisma.supportPayment.update({ where: { id: p.id }, data: { roleSyncStatus: 'FAILED', failureCode: 'guild_not_found' } })
+    let adds = 0
+    const guild = {
+      roles: { everyone: { id: guildId }, fetch: async () => ({ id: 'support-role', position: 1, managed: false }) },
+      members: { fetch: async () => ({ roles: { add: async () => { adds++ } } }),
+        fetchMe: async () => ({ permissions: { has: (permission: bigint) => permission === PermissionFlagsBits.ManageRoles }, roles: { highest: { position: 10 } } }) },
+    }
+    const client = { guilds: { fetch: async () => guild } } as unknown as Client
+    const result = await supportService.verify_and_fulfill_payment(client,guildId,p.id)
+    assert.equal(result.status,'already_fulfilled')
+    assert.equal(adds,1)
+    const payment = await prisma.supportPayment.findUniqueOrThrow({ where: { id: p.id } })
+    assert.equal(payment.roleSyncStatus,'SYNCED')
+    assert.equal(payment.failureCode,null)
+    const entitlement = await prisma.supportEntitlement.findUniqueOrThrow({ where: { id: granted.entitlementId } })
+    assert.equal(entitlement.expiresAt.getTime(),granted.expiresAt.getTime())
+    await supportService.verify_and_fulfill_payment(client,guildId,p.id)
+    assert.equal(adds,1)
+    assert.equal(await prisma.supportAuditEvent.count({ where: { guildId, action: 'support.payment_fulfilled' } }),1)
   })
 })
