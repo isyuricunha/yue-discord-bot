@@ -85,3 +85,25 @@ test('retrying a fulfilled payment repairs failed role synchronization without g
     assert.equal(await prisma.supportAuditEvent.count({ where: { guildId, action: 'support.payment_fulfilled' } }),1)
   })
 })
+
+test('temporary member fetch failures never acknowledge role removal and active renewals are preserved', { skip: !enabled }, async () => {
+  await fixture(async (guildId,payments) => {
+    const p = payments[0]!
+    const grant = await fulfill(p.id,p.providerId)
+    let removals = 0
+    let fail = true
+    const client = { guilds: { fetch: async () => ({ members: { fetch: async () => {
+      if (fail) throw Error('Discord temporarily unavailable')
+      return { roles: { cache: { has: () => true }, remove: async () => { removals++ } } }
+    } } }) } } as unknown as Client
+    assert.equal((await supportService.remove_entitlement_role(client,grant.entitlementId)).status,'synced')
+    assert.equal(removals,0)
+    await prisma.supportEntitlement.update({ where: { id: grant.entitlementId }, data: { status: 'REVOKED' } })
+    assert.equal((await supportService.remove_entitlement_role(client,grant.entitlementId)).status,'failed')
+    assert.equal((await prisma.supportEntitlement.findUniqueOrThrow({ where: { id: grant.entitlementId } })).roleSyncStatus,'FAILED')
+    fail = false
+    assert.equal((await supportService.remove_entitlement_role(client,grant.entitlementId)).status,'removed')
+    assert.equal(removals,1)
+    assert.equal((await prisma.supportEntitlement.findUniqueOrThrow({ where: { id: grant.entitlementId } })).roleSyncStatus,'SYNCED')
+  })
+})

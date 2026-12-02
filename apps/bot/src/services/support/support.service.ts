@@ -3,6 +3,8 @@ import {
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
+  DiscordAPIError,
+  RESTJSONErrorCodes,
   PermissionFlagsBits,
   StringSelectMenuBuilder,
 } from 'discord.js'
@@ -122,7 +124,10 @@ function is_payment_final(status: SupportPaymentStatus) {
 }
 
 async function fetch_member(guild: Guild, user_id: string) {
-  return await guild.members.fetch(user_id).catch(() => null)
+  return await guild.members.fetch({ user: user_id, force: true }).catch(error => {
+    if (error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.UnknownMember) return null
+    throw error
+  })
 }
 
 function role_payload(role: Role) {
@@ -352,7 +357,14 @@ class SupportService {
       return { success: true, status: 'failed' }
     }
 
-    const member = await fetch_member(guild, entitlement.userId)
+    let member: GuildMember | null
+    try {
+      member = await fetch_member(guild, entitlement.userId)
+    } catch (error) {
+      logger.warn({ err: safe_error_details(error), guildId: entitlement.guildId }, 'Failed to fetch support member')
+      await this.mark_entitlement_sync_failed(entitlement.id, 'discord_member_fetch_failed')
+      return { success: true, status: 'failed' }
+    }
     if (!member) {
       await prisma.supportEntitlement.update({
         where: { id: entitlement.id },
@@ -404,6 +416,7 @@ class SupportService {
   async remove_entitlement_role(client: Client, entitlement_id: string): Promise<entitlement_sync_result> {
     const entitlement = await prisma.supportEntitlement.findUnique({ where: { id: entitlement_id } })
     if (!entitlement) return { success: true, status: 'not_found' }
+    if (entitlement.status === SupportEntitlementStatus.ACTIVE && entitlement.expiresAt.getTime() > Date.now()) return { success: true, status: 'synced' }
     // A linked website grant can keep this role active beyond the bot's own plan.
     // Unlinked/expired mirrors never override the native Discord entitlement.
     if(await hasSharedNobre(entitlement.guildId,entitlement.userId,entitlement.roleId)){
@@ -429,7 +442,14 @@ class SupportService {
       return { success: true, status: 'failed' }
     }
 
-    const member = await fetch_member(guild, entitlement.userId)
+    let member: GuildMember | null
+    try {
+      member = await fetch_member(guild, entitlement.userId)
+    } catch (error) {
+      logger.warn({ err: safe_error_details(error), guildId: entitlement.guildId }, 'Failed to fetch support member')
+      await this.mark_entitlement_sync_failed(entitlement.id, 'discord_member_fetch_failed')
+      return { success: true, status: 'failed' }
+    }
     if (!member) {
       await prisma.supportEntitlement.update({
         where: { id: entitlement.id },
