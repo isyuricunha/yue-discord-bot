@@ -5,6 +5,7 @@ import axios, { AxiosError } from 'axios'
 import { ExternalLink, Heart, Plus, RefreshCw, Save, Trash2, Unplug } from 'lucide-react'
 
 import { getApiUrl } from '../env'
+import { brl_to_cents } from '../lib/support_money'
 import { SupportGoal } from './components/SupportGoal'
 import { Badge, Button, Card, CardContent, EmptyState, ErrorState, FormField, Input, Select, Skeleton, Switch, Textarea } from '../components/ui'
 import { toast_error, toast_success } from '../store/toast'
@@ -130,14 +131,6 @@ function format_money(amount_cents: number) {
 
 function cents_to_brl_input(amount_cents: number) {
   return (amount_cents / 100).toFixed(2).replace('.', ',')
-}
-
-function brl_to_cents(input: string) {
-  const normalized = input.trim().replace(/\./g, '').replace(',', '.')
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null
-  const [reais, cents = ''] = normalized.split('.')
-  const value = Number.parseInt(reais, 10) * 100 + Number.parseInt(cents.padEnd(2, '0'), 10)
-  return Number.isSafeInteger(value) && value > 0 ? value : null
 }
 
 function status_variant(status: string): 'success' | 'warning' | 'danger' | 'neutral' | 'info' {
