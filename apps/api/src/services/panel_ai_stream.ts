@@ -28,6 +28,7 @@ function extract_openai_stream_delta(payload: unknown): string {
 type openai_stream_line_result = {
   delta: string
   done: boolean
+  failed?: boolean
 }
 
 function consume_openai_stream_line(
@@ -40,7 +41,11 @@ function consume_openai_stream_line(
   if (!data) return { delta: '', done: false }
   if (data === '[DONE]') return { delta: '', done: true }
   try {
-    const delta = extract_openai_stream_delta(JSON.parse(data))
+    const payload = JSON.parse(data) as unknown
+    if (payload && typeof payload === 'object' && (payload as { error?: unknown }).error) {
+      return { delta: '', done: false, failed: true }
+    }
+    const delta = extract_openai_stream_delta(payload)
     if (delta) onDelta(delta)
     return { delta, done: false }
   } catch {
@@ -94,6 +99,7 @@ async function stream_with_custom_provider(
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
+    let done_seen = false
 
     stream_read: while (true) {
       let read_result: Awaited<ReturnType<typeof reader.read>>
@@ -110,16 +116,24 @@ async function stream_with_custom_provider(
       for (const line of lines) {
         const event = consume_openai_stream_line(line, onDelta)
         content += event.delta
+        if (event.failed) {
+          await reader.cancel().catch(() => undefined)
+          throw new ProviderHttpError()
+        }
         if (event.done) {
+          done_seen = true
           await reader.cancel().catch(() => undefined)
           break stream_read
         }
       }
     }
 
+    // After [DONE] the remaining buffer is trailing provider data, not answer
+    // content. Only a stream that closes without the marker flushes its tail.
     buffer += decoder.decode()
-    if (buffer.trim()) {
+    if (!done_seen && buffer.trim()) {
       const event = consume_openai_stream_line(buffer, onDelta)
+      if (event.failed) throw new ProviderHttpError()
       content += event.delta
     }
   } finally {

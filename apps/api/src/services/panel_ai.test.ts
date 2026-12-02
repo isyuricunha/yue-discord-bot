@@ -53,7 +53,7 @@ test('build_custom_provider_messages produces payload with omit mode', () => {
   })
 
   assert.equal(payload.model, 'custom/model-id')
-  assert.equal(payload.temperature, 0.4)
+  assert.equal('temperature' in payload, false, 'temperature must be omitted so the provider applies its model default')
   assert.equal(Object.hasOwn(payload, 'reasoning_effort'), false)
   assert.equal(Object.hasOwn(payload, 'reasoning'), false)
   assert.equal(Object.hasOwn(payload, 'thinking'), false)
