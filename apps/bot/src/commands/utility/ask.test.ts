@@ -119,3 +119,24 @@ test("ask command reports an unconfigured bot without external work", async () =
 		true
 	);
 });
+
+test("ask command reports a missing saved model as unconfigured", async () => {
+	const client = create_llm_client_for_tests({
+		textProvider: {
+			create_text_completion: async () => ({ content: "unexpected" }),
+		} as never,
+		load_settings: async () => ({
+			customProviderModel: null,
+			customProviderReasoningMode: "omit",
+		}),
+	});
+	const command = createAskCommand({ getLlmClient: () => client });
+	const state = create_interaction("question");
+
+	await command.execute(state.interaction);
+
+	assert.equal(
+		(state.replies[0] as { content: string }).content,
+		"❌ IA não configurada neste bot."
+	);
+});
