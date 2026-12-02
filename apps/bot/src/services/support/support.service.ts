@@ -924,7 +924,10 @@ class SupportService {
         },
       })
 
-      if (payment.status === SupportPaymentStatus.FULFILLED && existing_entitlement) {
+      if (payment.status === SupportPaymentStatus.FULFILLED) {
+        if (!existing_entitlement) {
+          throw new SupportFlowError('fulfilled_entitlement_missing', 'Benefício de pagamento já processado não encontrado.')
+        }
         return {
           entitlementId: existing_entitlement.id,
           expiresAt: existing_entitlement.expiresAt,

@@ -47,3 +47,14 @@ test('parallel payments to the same entitlement preserve every purchased day and
     assert.equal(await prisma.discordDelivery.count({ where: { guildId, kind: 'support_payment_dm' } }), payments.length)
   })
 })
+
+test('replay of a fulfilled payment with a missing entitlement fails closed', { skip: !enabled }, async () => {
+  await fixture(async (guildId, payments) => {
+    const p = payments[0]!
+    await fulfill(p.id,p.providerId)
+    await prisma.supportEntitlement.deleteMany({ where: { guildId } })
+    await assert.rejects(fulfill(p.id,p.providerId), /já processado/)
+    assert.equal(await prisma.supportEntitlement.count({ where: { guildId } }), 0)
+    assert.equal(await prisma.supportAuditEvent.count({ where: { guildId, action: 'support.payment_fulfilled' } }), 1)
+  })
+})
