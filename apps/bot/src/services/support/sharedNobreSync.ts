@@ -6,6 +6,29 @@ import {safe_error_details} from '../../utils/safe_error';
 const snowflake=/^[0-9]{16,22}$/;
 type Linked={discordId:string;linkedAt:string;legacySnapshotAt:string|null;expiresAt:string|null};
 type Links={guildId:string;links:Linked[]};
+
+// A malformed or ambiguous remote snapshot is not authoritative. Validate
+// every row before any local role or remote credit mutation is attempted.
+export function validateSharedLinks(value: unknown, guildId: string): Links {
+ if (!value || typeof value !== 'object') throw Error('shared_nobre_link_list_invalid');
+ const data = value as Record<string, unknown>;
+ if (data.guildId !== guildId || !Array.isArray(data.links) || data.links.length >= 5000)
+  throw Error('shared_nobre_link_list_invalid');
+ const seen = new Set<string>();
+ const validDate = (date: unknown): date is string =>
+  typeof date === 'string' && date.trim().length > 0 && Number.isFinite(Date.parse(date));
+ const nullableDate = (date: unknown): date is string | null => date === null || validDate(date);
+ const links: Linked[] = [];
+ for (const candidate of data.links) {
+  if (!candidate || typeof candidate !== 'object') throw Error('shared_nobre_link_invalid');
+  const link = candidate as Record<string, unknown>;
+  if (typeof link.discordId !== 'string' || !snowflake.test(link.discordId) || seen.has(link.discordId) ||
+   !validDate(link.linkedAt) || !nullableDate(link.legacySnapshotAt) || !nullableDate(link.expiresAt)) throw Error('shared_nobre_link_invalid');
+  seen.add(link.discordId);
+  links.push({discordId:link.discordId,linkedAt:link.linkedAt,legacySnapshotAt:link.legacySnapshotAt,expiresAt:link.expiresAt});
+ }
+ return {guildId,links};
+}
 function config(){
  const guildId=process.env.VB_SHARED_NOBRE_GUILD_ID;
  const roleId=process.env.VB_SHARED_NOBRE_ROLE_ID;
@@ -29,7 +52,7 @@ async function bridge(cfg:Config,path:string,body?:unknown){
    method:body?'POST':'GET',
    headers:{authorization:'Bearer '+cfg.token,
     ...(body?{'content-type':'application/json'}:{})},
-   body:body?JSON.stringify(body):undefined,cache:'no-store',signal:ctrl.signal
+   body:body?JSON.stringify(body):undefined,cache:'no-store',redirect:'error',signal:ctrl.signal
   });
   if(!response.ok)throw Error('nobre_bridge_response_'+response.status);
   return await response.json() as unknown;
@@ -85,15 +108,10 @@ export async function syncSharedNobre(client:Client){
  const cfg=config();
  if(!cfg)return;
  // On provider outages, do not mutate roles or cached grants.
- const data=await bridge(cfg,'links') as Links;
- if(!data||data.guildId!==cfg.guildId||!Array.isArray(data.links)||data.links.length>=5000)
-  throw Error('shared_nobre_link_list_invalid');
+ const data=validateSharedLinks(await bridge(cfg,'links'),cfg.guildId);
  const seen=new Set<string>();
  let deferred=0;
  for(const link of data.links){
-  if(!link||typeof link.discordId!=='string'||!snowflake.test(link.discordId)||
-   typeof link.linkedAt!=='string'||(link.expiresAt!==null&&typeof link.expiresAt!=='string'))
-    throw Error('shared_nobre_link_invalid');
   seen.add(link.discordId);
   try{
    if(!link.legacySnapshotAt){
