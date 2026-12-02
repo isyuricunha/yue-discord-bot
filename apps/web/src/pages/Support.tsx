@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import axios, { AxiosError } from 'axios'
 import { ExternalLink, Heart, Plus, RefreshCw, Save, Trash2, Unplug } from 'lucide-react'
@@ -183,23 +183,29 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
     },
   })
 
-  const payments_query = useQuery({
+  const payments_query = useInfiniteQuery({
     queryKey: ['support-payments', guildId, payment_status],
-    queryFn: async () => {
-      const params = payment_status ? { status: payment_status } : undefined
-      const res = await axios.get(`${API_URL}/api/guilds/${guildId}/support/payments`, { params })
-      return res.data as { success: boolean; payments: support_payment[] }
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = { ...(payment_status ? { status: payment_status } : {}), ...(pageParam ? { cursor: pageParam } : {}) }
+      const res = await axios.get(`${API_URL}/api/guilds/${guildId}/support/payments`, { params, signal })
+      return res.data as { success: boolean; payments: support_payment[]; nextCursor: string | null }
     },
+    getNextPageParam: page => page.nextCursor ?? undefined,
   })
+  const payments = payments_query.data?.pages.flatMap(page => page.payments) ?? []
 
-  const entitlements_query = useQuery({
+  const entitlements_query = useInfiniteQuery({
     queryKey: ['support-entitlements', guildId, entitlement_status],
-    queryFn: async () => {
-      const params = entitlement_status ? { status: entitlement_status } : undefined
-      const res = await axios.get(`${API_URL}/api/guilds/${guildId}/support/entitlements`, { params })
-      return res.data as { success: boolean; entitlements: support_entitlement[] }
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = { ...(entitlement_status ? { status: entitlement_status } : {}), ...(pageParam ? { cursor: pageParam } : {}) }
+      const res = await axios.get(`${API_URL}/api/guilds/${guildId}/support/entitlements`, { params, signal })
+      return res.data as { success: boolean; entitlements: support_entitlement[]; nextCursor: string | null }
     },
+    getNextPageParam: page => page.nextCursor ?? undefined,
   })
+  const entitlements = entitlements_query.data?.pages.flatMap(page => page.entitlements) ?? []
 
   useEffect(() => {
     if (!overview_query.data?.config || initialized.current) return
@@ -668,9 +674,11 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
 
             {payments_query.isLoading ? (
               <Skeleton className="h-40 w-full" />
-            ) : payments_query.data?.payments.length ? (
+            ) : payments_query.isError && !payments_query.data ? (
+              <ErrorState title="Erro ao carregar pagamentos" description="Não foi possível carregar o histórico." actionLabel="Tentar novamente" onAction={() => payments_query.refetch()} />
+            ) : payments.length ? (
               <div className="space-y-2">
-                {payments_query.data.payments.map((payment) => (
+                {payments.map((payment) => (
                   <div key={payment.id} className="rounded-xl border border-border/70 bg-surface/30 p-4">
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                       <div>
@@ -693,6 +701,13 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
             ) : (
               <EmptyState title="Nenhum pagamento" description="Ainda não há tentativas de pagamento neste servidor." />
             )}
+            {payments_query.hasNextPage && (
+              <Button type="button" variant="outline" onClick={() => payments_query.fetchNextPage()} isLoading={payments_query.isFetchingNextPage}>
+                Carregar mais pagamentos
+              </Button>
+            )}
+            {payments_query.isFetchNextPageError && <p role="alert" className="text-sm text-muted-foreground">Não foi possível carregar a próxima página. Tente novamente.</p>}
+
           </CardContent>
         </Card>
 
@@ -713,9 +728,11 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
 
             {entitlements_query.isLoading ? (
               <Skeleton className="h-40 w-full" />
-            ) : entitlements_query.data?.entitlements.length ? (
+            ) : entitlements_query.isError && !entitlements_query.data ? (
+              <ErrorState title="Erro ao carregar apoios" description="Não foi possível carregar o histórico." actionLabel="Tentar novamente" onAction={() => entitlements_query.refetch()} />
+            ) : entitlements.length ? (
               <div className="space-y-2">
-                {entitlements_query.data.entitlements.map((entitlement) => (
+                {entitlements.map((entitlement) => (
                   <div key={entitlement.id} className="rounded-xl border border-border/70 bg-surface/30 p-4">
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                       <div>
@@ -745,6 +762,13 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
             ) : (
               <EmptyState title="Nenhum apoio" description="Nenhum apoio encontrado para o filtro selecionado." />
             )}
+            {entitlements_query.hasNextPage && (
+              <Button type="button" variant="outline" onClick={() => entitlements_query.fetchNextPage()} isLoading={entitlements_query.isFetchingNextPage}>
+                Carregar mais apoios
+              </Button>
+            )}
+            {entitlements_query.isFetchNextPageError && <p role="alert" className="text-sm text-muted-foreground">Não foi possível carregar a próxima página. Tente novamente.</p>}
+
           </CardContent>
         </Card>
       </div>

@@ -38,3 +38,19 @@ test('switching guilds discards previous guild settings and unsaved drafts', asy
   expect(await screen.findByDisplayValue('Servidor b')).toBeInTheDocument()
   expect(screen.queryByDisplayValue('Rascunho a')).not.toBeInTheDocument()
 })
+
+test('loads the next support payment page without losing existing records', async () => {
+  const payment = (id: string) => ({ id, publicId: id, planNameSnapshot: 'Pagamento ' + id, status: 'FULFILLED', roleSyncStatus: 'SYNCED', amountCentsSnapshot: 100, userId: '123456789', createdAt: '2026-12-02T00:00:00Z' })
+  vi.mocked(axios.get).mockImplementation(async (url, config) => {
+    if (url.endsWith('/support')) return { data: { config: { enabled: false, title: 'Apoios', description: '', reminderEnabled: true, reminderDaysBefore: 3 }, plans: [], roleWarnings: [], connection: null } }
+    if (url.endsWith('/support/goal')) return { data: { goal: defaultSupportGoal, count: 0 } }
+    if (url.endsWith('/payments')) return { data: config?.params?.cursor === 'first' ? { payments: [payment('second')], nextCursor: null } : { payments: [payment('first')], nextCursor: 'first' } }
+    return { data: { channels: [], roles: [], entitlements: [], nextCursor: null } }
+  })
+  mount()
+  expect(await screen.findByText('Pagamento first')).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('button', { name: 'Carregar mais pagamentos' }))
+  expect(await screen.findByText('Pagamento second')).toBeInTheDocument()
+  expect(screen.getByText('Pagamento first')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Carregar mais pagamentos' })).not.toBeInTheDocument()
+})
