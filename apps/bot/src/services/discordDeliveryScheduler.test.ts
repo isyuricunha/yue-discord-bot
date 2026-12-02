@@ -57,3 +57,21 @@ test('a rejected database scan does not produce an unhandled rejection or preven
   await scheduler.stop()
   assert.equal(scans,2)
 })
+
+test('a worker only acknowledges the exact delivery lease it acquired', async () => {
+  const row = { id:'delivery', kind:'user_dm', attempts:2, userId:'user', guildId:null, channelId:null, payload:{message:{content:'test'}} }
+  const writes: Array<{where:Record<string,unknown>;data:Record<string,unknown>}>=[]
+  const db = { discordDelivery: { findMany:async()=>[row], updateMany:async (args:typeof writes[number])=>{
+    writes.push(args)
+    return {count:writes.length===1?1:0}
+  } } } as unknown as Pick<PrismaClient, 'discordDelivery'>
+  const client={users:{fetch:async()=>({send:async()=>undefined})}}
+  const scheduler=new DiscordDeliveryScheduler(client as any, db)
+  scheduler.start()
+  await scheduler.stop()
+  assert.equal(writes.length,2)
+  assert.equal(writes[0]!.where.attempts,2)
+  assert.equal(writes[1]!.where.attempts,3)
+  assert.equal(writes[1]!.where.claimedAt,writes[0]!.data.claimedAt)
+  assert.equal(writes[1]!.where.deliveredAt,null)
+})

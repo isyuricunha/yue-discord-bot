@@ -123,6 +123,7 @@ export class DiscordDeliveryScheduler {
             deliveredAt: null,
             failedAt: null,
             availableAt: { lte: claimed_at },
+            attempts: row.attempts,
             OR: [{ claimedAt: null }, { claimedAt: { lte: lease_cutoff } }],
           },
           data: { claimedAt: claimed_at, attempts: { increment: 1 } },
@@ -132,10 +133,11 @@ export class DiscordDeliveryScheduler {
         const attempt = row.attempts + 1
         try {
           await this.deliver(row)
-          await this.db.discordDelivery.update({
-            where: { id: row.id },
+          const acknowledged = await this.db.discordDelivery.updateMany({
+            where: { id: row.id, claimedAt: claimed_at, attempts: attempt, deliveredAt: null, failedAt: null },
             data: { deliveredAt: new Date(), claimedAt: null, lastError: null },
           })
+          if (!acknowledged.count) continue
 
           const log_data = delivery_log_data(row, attempt)
           if (row.kind === 'free_game_announcement') {
@@ -146,8 +148,8 @@ export class DiscordDeliveryScheduler {
         } catch (error) {
           const terminal = is_terminal_discord_delivery_error(error) || attempt >= MAX_ATTEMPTS
           const message = error_message(error)
-          await this.db.discordDelivery.update({
-            where: { id: row.id },
+          const acknowledged = await this.db.discordDelivery.updateMany({
+            where: { id: row.id, claimedAt: claimed_at, attempts: attempt, deliveredAt: null, failedAt: null },
             data: terminal
               ? { failedAt: new Date(), claimedAt: null, lastError: message }
               : {
@@ -156,6 +158,7 @@ export class DiscordDeliveryScheduler {
                   lastError: message,
                 },
           })
+          if (!acknowledged.count) continue
           const log_data = {
             ...delivery_log_data(row, attempt),
             terminal,
