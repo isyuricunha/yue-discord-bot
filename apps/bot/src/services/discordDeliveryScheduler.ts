@@ -370,7 +370,7 @@ export class DiscordDeliveryScheduler {
     const expected_expiration = required_string(payload.expiresAt, 'expires_at')
     const entitlement = await prisma.supportEntitlement.findUnique({ where: { id: entitlement_id } })
     if (!entitlement || entitlement.status !== SupportEntitlementStatus.ACTIVE) return
-    if (entitlement.expiresAt.toISOString() !== expected_expiration) return
+    if (entitlement.expiresAt.toISOString() !== expected_expiration || entitlement.expiresAt.getTime() <= Date.now()) return
 
     const guild = await this.client.guilds.fetch(required_string(row.guildId, 'guild_id')).catch(() => null)
     if (!guild) throw new Error('support_guild_unavailable')

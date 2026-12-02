@@ -150,3 +150,18 @@ test('a previously recorded provider mismatch can never become a grant through a
     assert.equal(await prisma.discordDelivery.count({where:{guildId}}),0)
   })
 })
+
+
+test('reminder batch catches up after downtime but never queues expired benefits', { skip: !enabled }, async () => {
+  await fixture(async (guildId,payments) => {
+    await prisma.guildSupportConfig.create({data:{guildId,enabled:true,reminderEnabled:true,reminderDaysBefore:3}})
+    const near = await fulfill(payments[0]!.id,payments[0]!.providerId)
+    await prisma.supportEntitlement.update({where:{id:near.entitlementId},data:{expiresAt:new Date(Date.now()+3600000)}})
+    const expired=await prisma.supportEntitlement.create({data:{guildId,userId:'expired-user',roleId:'role',status:'ACTIVE',startsAt:new Date(0),expiresAt:new Date(Date.now()-3600000)}})
+    await supportService.run_reminder_batch({} as Client)
+    await supportService.run_reminder_batch({} as Client)
+    assert.equal(await prisma.discordDelivery.count({where:{guildId,kind:'support_reminder_dm'}}),1)
+    assert.ok((await prisma.supportEntitlement.findUniqueOrThrow({where:{id:near.entitlementId}})).lastReminderAt)
+    assert.equal((await prisma.supportEntitlement.findUniqueOrThrow({where:{id:expired.id}})).lastReminderAt,null)
+  })
+})

@@ -551,15 +551,15 @@ class SupportService {
 
     for (const config of configs) {
       const now = new Date()
-      const window_start = add_days(now, Math.max(1, config.reminderDaysBefore) - 1)
       const window_end = add_days(now, Math.max(1, config.reminderDaysBefore))
       const entitlements = await prisma.supportEntitlement.findMany({
         where: {
           guildId: config.guildId,
           status: SupportEntitlementStatus.ACTIVE,
-          expiresAt: { gte: window_start, lte: window_end },
+          expiresAt: { gt: now, lte: window_end },
           lastReminderAt: null,
         },
+        orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
         take: 25,
       })
 
@@ -570,7 +570,7 @@ class SupportService {
               id: entitlement.id,
               guildId: config.guildId,
               status: SupportEntitlementStatus.ACTIVE,
-              expiresAt: { gte: window_start, lte: window_end },
+              expiresAt: { gt: now, lte: window_end },
               lastReminderAt: null,
             },
             data: { lastReminderAt: now },
