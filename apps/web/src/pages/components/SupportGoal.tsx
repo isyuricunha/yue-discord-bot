@@ -4,7 +4,7 @@ import axios from 'axios'
 import { Heart, Save } from 'lucide-react'
 import { defaultSupportGoal, supportGoalProgress, supportGoalSchema, type SupportGoalInput } from '@yuebot/shared'
 import { getApiUrl } from '../../env'
-import { Button, Card, CardContent, FormField, Input, Select, Switch, Textarea } from '../../components/ui'
+import { Button, Card, CardContent, FormField, Input, Select, Skeleton, Switch, Textarea } from '../../components/ui'
 import { toast_error, toast_success } from '../../store/toast'
 
 type Plan = { id: string; name: string; roleId: string }
@@ -47,7 +47,17 @@ export function SupportGoal({ guildId, plans }: { guildId: string; plans: Plan[]
     onError: error => toast_error(axios.isAxiosError(error) ? error.response?.data?.error ?? 'Erro ao salvar meta' : error.message),
   })
   const roles = [...new Map(plans.map(plan => [plan.roleId, plan.name])).entries()]
-  const count = goal.data?.count ?? 0
+  // Never allow a draft to be initialized from defaults while the saved
+  // settings are still unknown. An early edit could overwrite the entire goal.
+  if (!goal.data) {
+    return (
+      <Card><CardContent className="space-y-3 p-6">
+        <div className="text-sm font-semibold">Meta de apoiadores</div>
+        {goal.isError ? <div role="alert">Não foi possível carregar a meta. <Button variant="ghost" onClick={() => goal.refetch()}>Tentar novamente</Button></div> : <Skeleton className="h-40 w-full" />}
+      </CardContent></Card>
+    )
+  }
+  const count = goal.data.count
   const progress = supportGoalProgress(count, settings.target)
   return (
     <Card>
@@ -63,11 +73,12 @@ export function SupportGoal({ guildId, plans }: { guildId: string; plans: Plan[]
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-4">
             <FormField label="Canal de publicação">
-              <Select value={settings.channelId ?? ''} onValueChange={channelId => update({ channelId: channelId || null })} aria-label="Canal da meta">
+              <Select disabled={channels.isPending || channels.isError} value={settings.channelId ?? ''} onValueChange={channelId => update({ channelId: channelId || null })} aria-label="Canal da meta">
                 <option value="">Selecione um canal</option>
                 {(channels.data?.channels ?? []).filter(c => c.type === 0 || c.type === 5).map(c => <option key={c.id} value={c.id}>#{c.name}</option>)}
               </Select>
             </FormField>
+              {channels.isError && <div role="alert" className="text-xs text-muted-foreground">Não foi possível carregar os canais. <Button variant="ghost" size="sm" onClick={() => channels.refetch()}>Tentar novamente</Button></div>}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <FormField label="Meta"><Input type="number" min={1} max={1000000} value={settings.target} onChange={e => update({ target: Number(e.target.value) })} /></FormField>
               <FormField label="Nome dos apoiadores"><Input maxLength={40} value={settings.supporterLabel} onChange={e => update({ supporterLabel: e.target.value })} /></FormField>
@@ -105,7 +116,7 @@ export function SupportGoal({ guildId, plans }: { guildId: string; plans: Plan[]
             )}
           </div>
         </div>
-        <Button type="button" onClick={() => save.mutate()} isLoading={save.isPending} disabled={!draft || goal.isLoading || goal.isError}><Save className="h-4 w-4" />Salvar meta</Button>
+        <Button type="button" aria-label="Salvar meta" onClick={() => save.mutate()} isLoading={save.isPending} disabled={!draft || goal.isLoading || goal.isError}><Save className="h-4 w-4" />Salvar meta</Button>
       </CardContent>
     </Card>
   )
