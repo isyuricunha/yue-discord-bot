@@ -908,6 +908,12 @@ class SupportService {
         throw new SupportFlowError('payment_not_found', 'Pagamento não encontrado.')
       }
 
+      // The payment lock prevents replay of one payment. Distinct payments
+      // can renew the same entitlement concurrently, so also serialize the
+      // entitlement's read/extend/write sequence before reading its expiry.
+      const entitlement_lock = JSON.stringify(['support-entitlement', payment.guildId, payment.userId, payment.roleIdSnapshot])
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${entitlement_lock}, 0))`
+
       const existing_entitlement = await tx.supportEntitlement.findUnique({
         where: {
           guildId_userId_roleId: {
