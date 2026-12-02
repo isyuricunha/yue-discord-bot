@@ -75,3 +75,20 @@ test('a worker only acknowledges the exact delivery lease it acquired', async ()
   assert.equal(writes[1]!.where.claimedAt,writes[0]!.data.claimedAt)
   assert.equal(writes[1]!.where.deliveredAt,null)
 })
+
+
+test('a transient channel lookup failure is retried rather than permanently discarded', async () => {
+  const row = { id:'channel-delivery', kind:'channel_message', attempts:0, userId:null, guildId:'guild', channelId:'channel', payload:{message:{content:'test'}} }
+  const writes: Array<{where:Record<string,unknown>;data:Record<string,unknown>}>=[]
+  const db = { discordDelivery: { findMany:async()=>[row], updateMany:async (args:typeof writes[number])=>{
+    writes.push(args)
+    return {count:1}
+  } } } as unknown as Pick<PrismaClient, 'discordDelivery'>
+  const client={channels:{fetch:async()=>{throw Error('temporary network failure')}}}
+  const scheduler=new DiscordDeliveryScheduler(client as any, db)
+  scheduler.start()
+  await scheduler.stop()
+  assert.equal(writes.length,2)
+  assert.ok(writes[1]!.data.availableAt instanceof Date)
+  assert.equal(writes[1]!.data.failedAt,undefined)
+})

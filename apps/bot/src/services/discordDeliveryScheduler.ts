@@ -175,7 +175,7 @@ export class DiscordDeliveryScheduler {
   }
 
   private async send_channel_message(channel_id: string, message: unknown) {
-    const channel = await this.client.channels.fetch(channel_id).catch(() => null)
+    const channel = await this.client.channels.fetch(channel_id)
     const sendable = getSendableChannel(channel)
     if (!sendable) throw new TerminalDeliveryError('channel_not_sendable')
     await sendable.send(message as any)
