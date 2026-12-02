@@ -7,6 +7,7 @@ import {
 } from '@yuebot/database'
 import { COLORS, EMOJIS } from '@yuebot/shared'
 import { getSendableChannel } from '../utils/discord'
+import { supportService } from './support/support.service'
 import { logger } from '../utils/logger'
 import { safe_error_details } from '../utils/safe_error'
 
@@ -390,23 +391,7 @@ export class DiscordDeliveryScheduler {
       return
     }
 
-    const guild = await this.client.guilds.fetch(entitlement.guildId).catch(() => null)
-    if (!guild) throw new Error('support_guild_unavailable')
-    const member = await guild.members.fetch(entitlement.userId).catch(() => null)
-    if (!member) {
-      await prisma.supportEntitlement.update({
-        where: { id: entitlement.id },
-        data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED, lastRoleSyncAt: new Date() },
-      })
-      return
-    }
-
-    if (member.roles.cache.has(entitlement.roleId)) {
-      await member.roles.remove(entitlement.roleId, 'Yue support entitlement ended')
-    }
-    await prisma.supportEntitlement.update({
-      where: { id: entitlement.id },
-      data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED, lastRoleSyncAt: new Date() },
-    })
+    const result = await supportService.remove_entitlement_role(this.client, entitlement_id)
+    if (result.status === 'failed') throw new Error('support_role_remove_failed')
   }
 }

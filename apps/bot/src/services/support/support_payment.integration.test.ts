@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { prisma } from '@yuebot/database'
 import { PermissionFlagsBits, type Client } from 'discord.js'
 import { supportService } from './support.service'
+import { DiscordDeliveryScheduler } from '../discordDeliveryScheduler'
 
 const enabled = process.env.RUN_DATABASE_INTEGRATION === '1'
 type FulfillResult = { entitlementId: string; expiresAt: Date; alreadyFulfilled: boolean }
@@ -105,5 +106,36 @@ test('temporary member fetch failures never acknowledge role removal and active 
     assert.equal((await supportService.remove_entitlement_role(client,grant.entitlementId)).status,'removed')
     assert.equal(removals,1)
     assert.equal((await prisma.supportEntitlement.findUniqueOrThrow({ where: { id: grant.entitlementId } })).roleSyncStatus,'SYNCED')
+  })
+})
+
+test('outbox expiration respects an active shared Nobre grant and transfers removal provenance', { skip: !enabled }, async () => {
+  await fixture(async (guildId,payments) => {
+    // The bridge config requires Discord snowflakes; use an independent numeric test guild.
+    const sharedGuild = '300000000000000001'
+    const sharedUser = '200000000000000001'
+    const sharedRole = '400000000000000001'
+    const variables = { VB_SHARED_NOBRE_ENABLED:'1',VB_SHARED_NOBRE_GUILD_ID:sharedGuild,VB_SHARED_NOBRE_ROLE_ID:sharedRole,
+      VB_SHARED_NOBRE_TOKEN:'test-only-credential-'.repeat(3),VB_SHARED_NOBRE_ORIGIN:'https://example.invalid' }
+    const before = Object.fromEntries(Object.keys(variables).map(key=>[key,process.env[key]]))
+    Object.assign(process.env,variables)
+    await prisma.guild.create({data:{id:sharedGuild,name:'Shared test',ownerId:'owner'}})
+    try {
+      const entitlement = await prisma.supportEntitlement.create({data:{guildId:sharedGuild,userId:sharedUser,roleId:sharedRole,status:'EXPIRED',startsAt:new Date(0),expiresAt:new Date(1000)}})
+      await prisma.sharedNobreMirror.create({data:{guildId:sharedGuild,discordId:sharedUser,roleId:sharedRole,linked:true,expiresAt:new Date(Date.now()+86400000)}})
+      let discordCalls=0
+      const client={guilds:{fetch:async()=>{discordCalls++;throw Error('unexpected Discord call')}}} as unknown as Client
+      const scheduler=new DiscordDeliveryScheduler(client) as unknown as {deliver_support_role_remove(payload:Record<string,unknown>):Promise<void>}
+      await scheduler.deliver_support_role_remove({entitlementId:entitlement.id,expiresAt:entitlement.expiresAt.toISOString()})
+      assert.equal(discordCalls,0)
+      assert.equal((await prisma.sharedNobreMirror.findUniqueOrThrow({where:{guildId_discordId:{guildId:sharedGuild,discordId:sharedUser}}})).roleManagedByBridge,true)
+      assert.equal((await prisma.supportEntitlement.findUniqueOrThrow({where:{id:entitlement.id}})).roleSyncStatus,'SYNCED')
+      // Keep the outer fixture referenced; it is isolated and never used by the bridge.
+      assert.ok(guildId && payments.length)
+    } finally {
+      await prisma.sharedNobreMirror.deleteMany({where:{guildId:sharedGuild}})
+      await prisma.guild.deleteMany({where:{id:sharedGuild}})
+      for(const [key,value] of Object.entries(before)){if(value===undefined)delete process.env[key];else process.env[key]=value}
+    }
   })
 })
