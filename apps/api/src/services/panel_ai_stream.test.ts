@@ -31,6 +31,29 @@ function input(): panel_ai_completion_input {
   }
 }
 
+function open_stream_after_done_response(chunks: string[]): {
+  response: Response
+  was_cancelled: () => boolean
+} {
+  const encoder = new TextEncoder()
+  let cancelled = false
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(encoder.encode(chunk))
+    },
+    cancel() {
+      cancelled = true
+    },
+  })
+  return {
+    response: new Response(stream, {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream' },
+    }),
+    was_cancelled: () => cancelled,
+  }
+}
+
 function chunked_response(chunks: string[], status = 200): Response {
   const encoder = new TextEncoder()
   const stream = new ReadableStream<Uint8Array>({
@@ -63,15 +86,17 @@ test('OpenAI-compatible stream parses split SSE frames and stops at the completi
     'data: {"choices":[{"delta":{"content":"Hello"}}]}\r\n\r\n',
     'data: {"choices":[{"delta":{"content":" world"}}]}\n\n',
     'data: [DONE]\n\n',
+    'data: {"choices":[{"delta":{"content":" ignored-after-done"}}]}\n\n',
   ].join('')
   const chunks = [wire.slice(0, 18), wire.slice(18, 49), wire.slice(49)]
+  const open_stream = open_stream_after_done_response(chunks)
   const captured: { url: string; init?: RequestInit }[] = []
   const deltas: string[] = []
 
   await with_fetch_stub(
     (async (url: string | URL | Request, init?: RequestInit) => {
       captured.push({ url: String(url), init })
-      return chunked_response(chunks)
+      return open_stream.response
     }) as typeof fetch,
     async ({ complete_panel_ai_stream }) => {
       const result = await complete_panel_ai_stream(input(), {}, (delta) => deltas.push(delta))
@@ -80,6 +105,7 @@ test('OpenAI-compatible stream parses split SSE frames and stops at the completi
     },
   )
 
+  assert.equal(open_stream.was_cancelled(), true, 'the reader cancels the provider stream after [DONE]')
   assert.equal(captured.length, 1)
   assert.equal(captured[0]?.url, 'https://provider.test/v1/chat/completions')
   const init = captured[0]?.init
@@ -124,6 +150,27 @@ test('OpenAI-compatible stream rejects empty streams without exposing provider c
           assert.ok(error instanceof ProviderHttpError)
           assert.equal(error.statusCode, undefined)
           assert.equal(error.message, 'Panel AI provider request failed')
+          return true
+        },
+      )
+    },
+  )
+})
+
+test('OpenAI-compatible stream sanitizes transport failures', async () => {
+  const secret = 'SECRET_STREAM_TRANSPORT_DETAILS'
+  await with_fetch_stub(
+    (async () => {
+      throw new Error(secret)
+    }) as typeof fetch,
+    async ({ complete_panel_ai_stream, ProviderHttpError }) => {
+      await assert.rejects(
+        () => complete_panel_ai_stream(input(), {}, () => undefined),
+        (error: unknown) => {
+          assert.ok(error instanceof ProviderHttpError)
+          assert.equal(error.statusCode, undefined)
+          assert.equal(error.message, 'Panel AI provider request failed')
+          assert.equal(JSON.stringify(error).includes(secret), false)
           return true
         },
       )

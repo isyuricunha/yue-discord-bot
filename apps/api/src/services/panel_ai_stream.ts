@@ -25,18 +25,27 @@ function extract_openai_stream_delta(payload: unknown): string {
   return typeof content === 'string' ? content : ''
 }
 
-function consume_openai_stream_line(line: string, onDelta: (delta: string) => void): string {
+type openai_stream_line_result = {
+  delta: string
+  done: boolean
+}
+
+function consume_openai_stream_line(
+  line: string,
+  onDelta: (delta: string) => void,
+): openai_stream_line_result {
   const trimmed = line.trim()
-  if (!trimmed.startsWith('data:')) return ''
+  if (!trimmed.startsWith('data:')) return { delta: '', done: false }
   const data = trimmed.slice(5).trim()
-  if (!data || data === '[DONE]') return ''
+  if (!data) return { delta: '', done: false }
+  if (data === '[DONE]') return { delta: '', done: true }
   try {
     const delta = extract_openai_stream_delta(JSON.parse(data))
     if (delta) onDelta(delta)
-    return delta
+    return { delta, done: false }
   } catch {
     // Ignore malformed provider event lines and continue the stream.
-    return ''
+    return { delta: '', done: false }
   }
 }
 
@@ -56,42 +65,63 @@ async function stream_with_custom_provider(
   let content = ''
 
   try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        accept: 'text/event-stream',
-        'content-type': 'application/json',
-        ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
-      },
-      body: JSON.stringify({
-        ...build_custom_provider_payload({
-          model,
-          messages: build_custom_provider_messages(input.persona, input.context, input.messages),
-          reasoningMode: input.runtime.customReasoningMode,
+    let response: Response
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          accept: 'text/event-stream',
+          'content-type': 'application/json',
+          ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}),
+        },
+        body: JSON.stringify({
+          ...build_custom_provider_payload({
+            model,
+            messages: build_custom_provider_messages(input.persona, input.context, input.messages),
+            reasoningMode: input.runtime.customReasoningMode,
+          }),
+          stream: true,
         }),
-        stream: true,
-      }),
-      signal: controller.signal,
-    })
+        signal: controller.signal,
+      })
+    } catch {
+      throw new ProviderHttpError()
+    }
 
     if (!response.ok) throw new ProviderHttpError(response.status)
-    if (!response.body) throw new Error('Custom Provider did not return a stream')
+    if (!response.body) throw new ProviderHttpError()
 
     const reader = response.body.getReader()
     const decoder = new TextDecoder()
     let buffer = ''
 
-    while (true) {
-      const { value, done } = await reader.read()
+    stream_read: while (true) {
+      let read_result: Awaited<ReturnType<typeof reader.read>>
+      try {
+        read_result = await reader.read()
+      } catch {
+        throw new ProviderHttpError()
+      }
+      const { value, done } = read_result
       if (done) break
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split(/\r?\n/)
       buffer = lines.pop() ?? ''
-      for (const line of lines) content += consume_openai_stream_line(line, onDelta)
+      for (const line of lines) {
+        const event = consume_openai_stream_line(line, onDelta)
+        content += event.delta
+        if (event.done) {
+          await reader.cancel().catch(() => undefined)
+          break stream_read
+        }
+      }
     }
 
     buffer += decoder.decode()
-    if (buffer.trim()) content += consume_openai_stream_line(buffer, onDelta)
+    if (buffer.trim()) {
+      const event = consume_openai_stream_line(buffer, onDelta)
+      content += event.delta
+    }
   } finally {
     clearTimeout(timeout)
   }
