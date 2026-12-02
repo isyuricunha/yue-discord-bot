@@ -184,8 +184,6 @@ model GuildConfig {
   aiModerationAction          String   @default("delete")
   aiModerationLevel           String   @default("medio")
   aiModerationThresholds      Json     @default("{}")
-  aiModerationProvider        String   @default("openai")
-  aiModerationFallback        Boolean  @default(false)
   birthdayChannelId           String?
   birthdayRoleId              String?
   birthdayEnabled             Boolean  @default(true)
@@ -1182,16 +1180,13 @@ model BotSettings {
   updatedAt                          DateTime  @updatedAt
   appDescription                     String?
   blockedGuildIds                    Json      @default("[]")
-  panelAiProvider                    String    @default("mistral")
   customProviderModel                String?
-  panelAiFallbackEnabled             Boolean   @default(false)
   customProviderReasoningMode        String    @default("omit")
   panelAiSensitiveContextEnabled     Boolean   @default(false)
   customProviderModelCatalog         Json      @default("[]")
   customProviderModelCatalogSyncedAt DateTime?
   customProviderModelCatalogError    String?
   panelAiConversationVersion         Int       @default(1)
-  discordAiTextFallbackEnabled       Boolean   @default(false)
   lastAnnouncedReleaseTag            String?
 
   @@map("bot_settings")

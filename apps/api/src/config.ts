@@ -82,8 +82,6 @@ export const CONFIG = {
     ownerGuildIds: parse_env_csv(process.env.LIVEPIX_OWNER_GUILD_IDS),
   },
   panelAi: {
-    mistralApiKey: process.env.MISTRAL_API_KEY || '',
-    mistralPanelAgentId: process.env.MISTRAL_PANEL_AGENT_ID || '',
     customProviderBaseUrl: process.env.CUSTOM_PROVIDER_BASE_URL || '',
     customProviderApiKey: process.env.CUSTOM_PROVIDER_API_KEY || '',
     promptPath: process.env.PANEL_AI_PROMPT_PATH || '',

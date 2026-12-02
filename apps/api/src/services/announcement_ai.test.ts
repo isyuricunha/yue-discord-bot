@@ -12,7 +12,7 @@ import {
 import { normalize_panel_ai_runtime, type panel_ai_runtime } from './panel_ai'
 
 const runtime: panel_ai_runtime = normalize_panel_ai_runtime({
-  provider: 'mistral',
+  customModel: 'opaque/model',
 })
 
 type captured_call = {

@@ -35,16 +35,15 @@ function create_interaction(question: string) {
 	};
 }
 
-test("ask command posts Custom text without files or runtime metadata", async () => {
+test("ask command posts provider text without runtime metadata", async () => {
 	let capturedInput: unknown = null;
 	const client = create_llm_client_for_tests({
-		mistral: null,
-		customTextProvider: {
+		textProvider: {
 			create_text_completion: async (input) => {
 				capturedInput = input;
 				return { content: "Paris is the capital of France." };
 			},
-		},
+		} as never,
 	});
 	const command = createAskCommand({ getLlmClient: () => client });
 	const state = create_interaction("What is the capital of France?");
@@ -60,51 +59,39 @@ test("ask command posts Custom text without files or runtime metadata", async ()
 		history: undefined,
 	});
 	assert.equal(state.replies.length, 1);
-	const payload = state.replies[0] as { content: string; files: unknown[] };
+	const payload = state.replies[0] as { content: string };
 	assert.equal(payload.content, "Paris is the capital of France.");
-	assert.deepEqual(payload.files, []);
 	const serialized = JSON.stringify(payload).toLowerCase();
 	for (const forbidden of ["mistral", "custom", "provider", "fallback", "opaque-test-model"]) {
 		assert.equal(serialized.includes(forbidden), false);
 	}
 });
 
-test("ask command preserves Mistral attachments and message splitting", async () => {
+test("ask command splits long answers across follow-ups", async () => {
 	const longAnswer = "a".repeat(2_100);
 	const client = create_llm_client_for_tests({
-		mistral: {
-			create_completion: async () => ({
-				content: longAnswer,
-				attachments: [
-					{
-						filename: "generated.png",
-						content_type: "image/png",
-						data: Buffer.from("image"),
-					},
-				],
-			}),
-		},
+		textProvider: {
+			create_text_completion: async () => ({ content: longAnswer }),
+		} as never,
 	});
 	const command = createAskCommand({ getLlmClient: () => client });
 	const state = create_interaction("hello");
 
 	await command.execute(state.interaction);
 
-	const first = state.replies[0] as { content: string; files: unknown[] };
+	const first = state.replies[0] as { content: string };
 	assert.ok(first.content.length <= 2_000);
-	assert.equal(first.files.length, 1);
 	assert.equal(state.followUps.length, 1);
 });
 
 test("ask command returns a generic unavailable response on total failure", async () => {
 	const secret = "SECRET_PROVIDER_RESPONSE";
 	const client = create_llm_client_for_tests({
-		mistral: null,
-		customTextProvider: {
+		textProvider: {
 			create_text_completion: async () => {
 				throw new Error(secret);
 			},
-		},
+		} as never,
 	});
 	const command = createAskCommand({ getLlmClient: () => client });
 	const state = create_interaction("question");

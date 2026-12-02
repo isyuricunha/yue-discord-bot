@@ -46,11 +46,6 @@ export function parse_env_port(value: string | undefined, fallback: number): num
 }
 
 export function apply_ai_prompt_path_aliases(env: NodeJS.ProcessEnv = process.env): void {
-  const discordPromptPath = env.DISCORD_AI_SYSTEM_PROMPT_PATH?.trim();
-  if (discordPromptPath) {
-    env.MISTRAL_PROMPT_PATH = discordPromptPath;
-  }
-
   const panelPromptPath = env.PANEL_AI_SYSTEM_PROMPT_PATH?.trim();
   if (panelPromptPath) {
     env.PANEL_AI_PROMPT_PATH = panelPromptPath;

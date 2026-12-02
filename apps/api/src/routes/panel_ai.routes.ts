@@ -24,7 +24,6 @@ import {
   type panel_ai_completion_input,
   type panel_ai_dependencies,
   type panel_ai_message,
-  type panel_ai_runtime_event,
 } from '../services/panel_ai'
 import {
   complete_panel_ai_stream,
@@ -101,8 +100,6 @@ export type panel_ai_route_deps = {
   completePanelAi: complete_panel_ai_fn
   completePanelAiStream: complete_panel_ai_stream_fn
   loadSensitiveContext: typeof load_panel_sensitive_context
-  mistralAgentId?: string
-  mistralApiKeyConfigured?: boolean
   customProviderIsConfigured: () => boolean
   loadCustomProviderPersona: (promptPath?: string) => string
 }
@@ -179,42 +176,8 @@ function parse_page_context(body: unknown): panel_ai_page_context | null {
   }
 }
 
-function runtime_dependencies(
-  deps: panel_ai_route_deps,
-  guildId: string,
-  request: FastifyRequest,
-): panel_ai_stream_dependencies {
-  return {
-    mistralAgentId: deps.mistralAgentId,
-    mistralApiKeyConfigured: deps.mistralApiKeyConfigured,
-    customProviderConfigured: deps.customProviderIsConfigured(),
-    logEvent: (event: panel_ai_runtime_event) => {
-      try {
-        panel_ai_metrics.recordRuntimeEvent(event)
-      } catch {
-        // Metrics must never break fallback or alter execution
-      }
-      try {
-        request.log.info(
-          {
-            runtimeEvent: {
-              type: event.type,
-              primaryProvider: event.primaryProvider,
-              fallbackProvider: event.fallbackProvider,
-              category: event.category,
-              statusCode: event.statusCode,
-              modelId: event.modelId,
-              guildId,
-              success: event.success,
-            },
-          },
-          'Panel AI runtime event',
-        )
-      } catch {
-        // Logger failures must not change assistant behavior.
-      }
-    },
-  }
+function runtime_dependencies(): panel_ai_dependencies {
+  return {}
 }
 
 async function load_turn_environment(
@@ -244,10 +207,8 @@ async function load_turn_environment(
   })
 
   const runtime = normalize_panel_ai_runtime({
-    provider: settings?.panelAiProvider,
     customModel: settings?.customProviderModel,
     customReasoningMode: settings?.customProviderReasoningMode,
-    fallbackEnabled: settings?.panelAiFallbackEnabled,
   })
   const version = settings?.panelAiConversationVersion ?? 1
   const sensitiveEnabled = settings?.panelAiSensitiveContextEnabled === true
@@ -280,9 +241,7 @@ async function load_turn_environment(
 
   const context = data_snapshot ? `${base_context}\n\n${data_snapshot}` : base_context
 
-  const canUseCustom =
-    runtime.provider === 'custom' ||
-    (runtime.fallbackEnabled && deps.customProviderIsConfigured() && Boolean(runtime.customModel))
+  const canUseCustom = Boolean(runtime.customModel) && deps.customProviderIsConfigured()
   const persona = canUseCustom ? deps.loadCustomProviderPersona(CONFIG.panelAi.promptPath) : ''
 
   return { version, runtime, persona, context, sensitiveEnabled, pageContext }
@@ -345,7 +304,7 @@ async function run_json_chat_turn(
       context: environment.context,
       messages,
     },
-    runtime_dependencies(deps, guildId, request),
+    runtime_dependencies(),
   )
   const parsed = parse_panel_ai_output(raw)
   const response = normalize_visible_response(parsed.response)
@@ -416,7 +375,7 @@ async function run_stream_chat_turn(
         context: environment.context,
         messages,
       },
-      runtime_dependencies(deps, guildId, request),
+      runtime_dependencies(),
       (delta) => {
         raw += delta
         const visible = filter.push(delta)
@@ -485,7 +444,7 @@ async function run_json_sensitive_confirmation(
       context: `${environment.context}\n\n${pending.providerContext}`,
       messages,
     },
-    runtime_dependencies(deps, guildId, request),
+    runtime_dependencies(),
   )
   const parsed = parse_panel_ai_output(raw)
   const response = normalize_visible_response(parsed.response)
@@ -534,7 +493,7 @@ async function run_stream_sensitive_confirmation(
         context: `${environment.context}\n\n${pending.providerContext}`,
         messages,
       },
-      runtime_dependencies(deps, guildId, request),
+      runtime_dependencies(),
       (delta) => {
         raw += delta
         const visible = filter.push(delta)
@@ -577,8 +536,6 @@ export function createPanelAiRoutes(overrides: Partial<panel_ai_route_deps> = {}
     completePanelAi: overrides.completePanelAi ?? complete_panel_ai,
     completePanelAiStream: overrides.completePanelAiStream ?? complete_panel_ai_stream,
     loadSensitiveContext: overrides.loadSensitiveContext ?? load_panel_sensitive_context,
-    mistralAgentId: overrides.mistralAgentId,
-    mistralApiKeyConfigured: overrides.mistralApiKeyConfigured,
     customProviderIsConfigured: overrides.customProviderIsConfigured ?? custom_provider_is_configured,
     loadCustomProviderPersona:
       overrides.loadCustomProviderPersona ??

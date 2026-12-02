@@ -31,9 +31,8 @@ function safe_warn(message: string) {
  * prompt is returned. Only a non-sensitive warning is logged; the prompt file
  * path and content are never exposed.
  *
- * This function should only be called when the Custom Provider is the active
- * runtime. When the Mistral Agent is active, the system prompt is not loaded
- * from file and no warning is emitted.
+ * This function is called when the panel assistant turn is built; the panel
+ * persona is only loaded when the OpenAI-compatible runtime is configured.
  */
 export function load_custom_provider_system_prompt(path: string): string {
   if (cached_prompt !== null && cached_path === path) return cached_prompt

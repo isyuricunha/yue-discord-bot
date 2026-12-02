@@ -81,10 +81,9 @@ Names only below; values belong in your private `.env` and are never versioned.
 
 `REDIS_PASSWORD` (used when the URL carries no credentials), `REDIS_CONNECT_TIMEOUT_MS` (`3000`), `REDIS_COMMAND_TIMEOUT_MS` (`3000`).
 
-### AI assistants (optional; off without keys)
+### AI assistants (optional; off without configuration)
 
-- Discord assistant: `MISTRAL_API_KEY` (also enables the `/ask` command), `MISTRAL_AGENT_ID`, `MISTRAL_IMAGE_AGENT_ID`, `MISTRAL_MODEL`, `MISTRAL_TEMPERATURE`, `MISTRAL_MAX_TOKENS`, `DISCORD_AI_SYSTEM_PROMPT_PATH` (alias: `MISTRAL_PROMPT_PATH`), `DISCORD_AI_CHAT_TIMEOUT_MS`, `CUSTOM_PROVIDER_BASE_URL` + `CUSTOM_PROVIDER_API_KEY` (OpenAI-compatible provider), `LLM_DEBUG`.
-- Panel assistant: `MISTRAL_PANEL_AGENT_ID`, `PANEL_AI_SYSTEM_PROMPT_PATH` (alias: `PANEL_AI_PROMPT_PATH`), `PANEL_AI_CHAT_TIMEOUT_MS`, `CUSTOM_PROVIDER_MODEL_LIST_TIMEOUT_MS`.
+- Discord assistant and panel assistant: `CUSTOM_PROVIDER_BASE_URL` + `CUSTOM_PROVIDER_API_KEY` (OpenAI-compatible provider; the base URL also enables the `/ask` command), `DISCORD_AI_SYSTEM_PROMPT_PATH`, `PANEL_AI_SYSTEM_PROMPT_PATH` (alias: `PANEL_AI_PROMPT_PATH`), `DISCORD_AI_CHAT_TIMEOUT_MS`, `PANEL_AI_CHAT_TIMEOUT_MS`, `CUSTOM_PROVIDER_MODEL_LIST_TIMEOUT_MS`.
 - Conversation memory in Redis: `AI_CONTEXT_TTL_SECONDS` (`1800`), `AI_CONTEXT_MAX_MESSAGES` (`12`), `AI_CONTEXT_MAX_MESSAGE_CHARS` (`700`), `AI_CONTEXT_CONTINUATION_SECONDS` (`120`), `AI_CONTEXT_ACTIVITY_CACHE_MAX_KEYS` (`5000`), `AI_CONTEXT_REDIS_PREFIX` (`yue:ai:context`).
 
 ### AI moderation (optional)

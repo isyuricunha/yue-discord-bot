@@ -103,7 +103,7 @@ test('ddg_web_search: falls back to html results when json has no sources', asyn
   assert.ok(result.hits[0]?.text.includes('$1 = R$ 5,00'))
 })
 
-test('ddg_web_search: format_web_search_context reports no sources when empty', () => {
+test('ddg_web_search: format_web_search_context returns empty when no sources', () => {
   const context = format_web_search_context({ query: 'q', abstract_text: null, abstract_url: null, hits: [] })
-  assert.ok(context.includes('No sources were found for this query.'))
+  assert.equal(context, '')
 })

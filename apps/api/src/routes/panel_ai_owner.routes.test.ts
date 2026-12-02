@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import Fastify, { type FastifyBaseLogger } from 'fastify'
-import { MistralError } from '@mistralai/mistralai/models/errors'
+import Fastify from 'fastify'
 
 import { createPanelAiOwnerRoutes, type panel_ai_owner_deps } from './panel_ai_owner.routes'
 
@@ -16,10 +15,8 @@ function create_test_owner_app(
 ) {
   const defaultDbState: any = {
     id: 'global',
-    panelAiProvider: 'mistral',
     customProviderModel: 'opaque/default-model',
     customProviderReasoningMode: 'omit',
-    panelAiFallbackEnabled: false,
     panelAiSensitiveContextEnabled: false,
     panelAiConversationVersion: 1,
     customProviderModelCatalog: [],
@@ -59,11 +56,10 @@ function create_test_owner_app(
   const deps: Partial<panel_ai_owner_deps> = {
     db: mockDb,
     isOwner: (_userId) => user?.isOwner ?? false,
-    mistralPanelAgentIsConfigured: () => true,
     customProviderIsConfigured: () => true,
     listCustomProviderModels: async () => [{ id: 'opaque/test-model', group: 'opaque', label: 'test-model' }],
     testCustomProviderModel: async (model, mode) => ({ model, reasoningMode: mode, latencyMs: 12 }),
-    testPanelAiRuntime: async (runtime) => ({ model: runtime.customModel ?? 'agent', latencyMs: 15 }),
+    testPanelAiRuntime: async (runtime) => ({ model: runtime.customModel ?? undefined, latencyMs: 15 }),
     ...overrides,
   }
 
@@ -97,7 +93,6 @@ test('GET /owner/panel-ai requires authentication and owner permissions', async 
 
 test('GET /owner/panel-ai handles missing BotSettings row defaults', async (t) => {
   const { app, setDbState } = create_test_owner_app({
-    mistralPanelAgentIsConfigured: () => false,
     customProviderIsConfigured: () => false,
   })
   t.after(async () => app.close())
@@ -109,28 +104,21 @@ test('GET /owner/panel-ai handles missing BotSettings row defaults', async (t) =
   const body = res.json()
 
   assert.equal(body.success, true)
-  assert.equal(body.settings.panelProvider, 'mistral')
   assert.equal(body.settings.customModel, null)
   assert.equal(body.settings.customReasoningMode, 'omit')
-  assert.equal(body.settings.fallbackEnabled, false)
   assert.equal(body.settings.sensitiveContextEnabled, false)
   assert.equal(body.settings.conversationVersion, 1)
-  assert.equal(body.runtimes.mistralPanelAgentConfigured, false)
   assert.equal(body.runtimes.customProviderConfigured, false)
 })
 
-test('GET /owner/panel-ai normalizes custom primary fallback to false, invalid mode to omit, and masks secrets', async (t) => {
-  const { app, setDbState } = create_test_owner_app({
-    mistralPanelAgentIsConfigured: () => true,
-  })
+test('GET /owner/panel-ai normalizes invalid mode to omit and masks secrets', async (t) => {
+  const { app, setDbState } = create_test_owner_app()
   t.after(async () => app.close())
 
   setDbState({
     id: 'global',
-    panelAiProvider: 'custom',
     customProviderModel: 'opaque/model',
     customProviderReasoningMode: 'INVALID_MODE',
-    panelAiFallbackEnabled: true, // Stale true
     panelAiSensitiveContextEnabled: true,
     panelAiConversationVersion: 3,
   })
@@ -140,14 +128,12 @@ test('GET /owner/panel-ai normalizes custom primary fallback to false, invalid m
   const body = res.json()
 
   assert.equal(body.success, true)
-  assert.equal(body.settings.panelProvider, 'custom')
+  assert.equal(body.settings.customModel, 'opaque/model')
   assert.equal(body.settings.customReasoningMode, 'omit')
-  assert.equal(body.settings.fallbackEnabled, false)
   assert.equal(body.settings.conversationVersion, 3)
-  assert.equal(body.runtimes.mistralPanelAgentConfigured, true)
+  assert.equal(body.runtimes.customProviderConfigured, true)
 
   const serialized = JSON.stringify(body)
-  assert.equal(serialized.includes('MISTRAL_API_KEY'), false)
   assert.equal(serialized.includes('CUSTOM_PROVIDER_API_KEY'), false)
   assert.equal(serialized.includes('http://'), false)
 })
@@ -167,12 +153,9 @@ test('PUT /owner/panel-ai validates all 6 reasoning modes with exact 200 respons
       method: 'PUT',
       url: '/owner/panel-ai',
       payload: {
-        panelProvider: 'mistral',
         customModel: 'opaque/test-model',
         customReasoningMode: validMode,
-        fallbackEnabled: false,
         sensitiveContextEnabled: false,
-        discordTextFallbackEnabled: false,
       },
     })
 
@@ -196,12 +179,9 @@ test('PUT /owner/panel-ai validates all 6 reasoning modes with exact 200 respons
       method: 'PUT',
       url: '/owner/panel-ai',
       payload: {
-        panelProvider: 'mistral',
         customModel: 'opaque/test-model',
         customReasoningMode: invalidMode,
-        fallbackEnabled: false,
         sensitiveContextEnabled: false,
-        discordTextFallbackEnabled: false,
       },
     })
 
@@ -209,111 +189,80 @@ test('PUT /owner/panel-ai validates all 6 reasoning modes with exact 200 respons
   }
 })
 
-test('PUT /owner/panel-ai enforces model presence and 409 when Custom Provider is unconfigured', async (t) => {
+test('PUT /owner/panel-ai enforces model presence and 409 when the provider is unconfigured', async (t) => {
   const { app: appUnconfigured } = create_test_owner_app({ customProviderIsConfigured: () => false })
   t.after(async () => appUnconfigured.close())
 
-  // Unconfigured 409
-  const resCustom409 = await appUnconfigured.inject({
+  const res409 = await appUnconfigured.inject({
     method: 'PUT',
     url: '/owner/panel-ai',
     payload: {
-      panelProvider: 'custom',
       customModel: 'opaque/model',
       customReasoningMode: 'omit',
-      fallbackEnabled: false,
       sensitiveContextEnabled: false,
-      discordTextFallbackEnabled: false,
     },
   })
-  assert.equal(resCustom409.statusCode, 409)
+  assert.equal(res409.statusCode, 409)
 
-  const resFallback409 = await appUnconfigured.inject({
-    method: 'PUT',
-    url: '/owner/panel-ai',
-    payload: {
-      panelProvider: 'mistral',
-      customModel: 'opaque/model',
-      customReasoningMode: 'omit',
-      fallbackEnabled: true,
-      sensitiveContextEnabled: false,
-      discordTextFallbackEnabled: false,
-    },
-  })
-  assert.equal(resFallback409.statusCode, 409)
-
-  // Configured but missing model 400
   const { app: appConfigured } = create_test_owner_app({ customProviderIsConfigured: () => true })
   t.after(async () => appConfigured.close())
 
-  const resCustomNoModel = await appConfigured.inject({
+  const resNoModel = await appConfigured.inject({
     method: 'PUT',
     url: '/owner/panel-ai',
     payload: {
-      panelProvider: 'custom',
       customModel: '',
       customReasoningMode: 'omit',
-      fallbackEnabled: false,
       sensitiveContextEnabled: false,
-      discordTextFallbackEnabled: false,
     },
   })
-  assert.equal(resCustomNoModel.statusCode, 400)
-
-  const resFallbackNoModel = await appConfigured.inject({
-    method: 'PUT',
-    url: '/owner/panel-ai',
-    payload: {
-      panelProvider: 'mistral',
-      customModel: '',
-      customReasoningMode: 'omit',
-      fallbackEnabled: true,
-      sensitiveContextEnabled: false,
-      discordTextFallbackEnabled: false,
-    },
-  })
-  assert.equal(resFallbackNoModel.statusCode, 400)
+  assert.equal(resNoModel.statusCode, 400)
 })
 
-test('PUT /owner/panel-ai persists fallback false when custom is primary and preserves model/mode when fallback is disabled', async (t) => {
+test('PUT /owner/panel-ai persists model, mode and sensitive context; unchanged saves keep the version', async (t) => {
   const { app, getDbState } = create_test_owner_app()
   t.after(async () => app.close())
 
-  // Custom primary persists fallback false
-  const resCustom = await app.inject({
+  const resFirst = await app.inject({
     method: 'PUT',
     url: '/owner/panel-ai',
     payload: {
-      panelProvider: 'custom',
       customModel: 'opaque/model-a',
       customReasoningMode: 'high',
-      fallbackEnabled: true, // Ignored and normalized to false
       sensitiveContextEnabled: true,
-      discordTextFallbackEnabled: false,
     },
   })
-  assert.equal(resCustom.statusCode, 200)
-  assert.equal(resCustom.json().settings.fallbackEnabled, false)
-  assert.equal(getDbState().panelAiFallbackEnabled, false)
+  assert.equal(resFirst.statusCode, 200)
+  assert.equal(resFirst.json().settings.customModel, 'opaque/model-a')
+  assert.equal(resFirst.json().settings.customReasoningMode, 'high')
+  assert.equal(resFirst.json().settings.sensitiveContextEnabled, true)
+  assert.equal(getDbState().customProviderModel, 'opaque/model-a')
+  assert.equal(getDbState().customProviderReasoningMode, 'high')
 
-  // Mistral with fallback disabled preserves selected model and mode
-  const resMistral = await app.inject({
+  const versionBefore = getDbState().panelAiConversationVersion
+  const resUnchanged = await app.inject({
     method: 'PUT',
     url: '/owner/panel-ai',
     payload: {
-      panelProvider: 'mistral',
-      customModel: 'opaque/model-b',
-      customReasoningMode: 'medium',
-      fallbackEnabled: false,
+      customModel: 'opaque/model-a',
+      customReasoningMode: 'high',
       sensitiveContextEnabled: true,
-      discordTextFallbackEnabled: false,
     },
   })
-  assert.equal(resMistral.statusCode, 200)
-  assert.equal(resMistral.json().settings.customModel, 'opaque/model-b')
-  assert.equal(resMistral.json().settings.customReasoningMode, 'medium')
-  assert.equal(getDbState().customProviderModel, 'opaque/model-b')
-  assert.equal(getDbState().customProviderReasoningMode, 'medium')
+  assert.equal(resUnchanged.statusCode, 200)
+  assert.equal(getDbState().panelAiConversationVersion, versionBefore)
+
+  const resChanged = await app.inject({
+    method: 'PUT',
+    url: '/owner/panel-ai',
+    payload: {
+      customModel: 'opaque/new-model',
+      customReasoningMode: 'high',
+      sensitiveContextEnabled: true,
+    },
+  })
+  assert.equal(resChanged.statusCode, 200)
+  assert.equal(getDbState().panelAiConversationVersion, versionBefore + 1)
 })
 
 test('POST /owner/panel-ai/test rejects malformed test request bodies with 400', async (t) => {
@@ -352,7 +301,7 @@ test('POST /owner/panel-ai/test rejects malformed test request bodies with 400',
   }
 })
 
-test('POST /owner/panel-ai/test primary target tests saved primary only without fallback or settings mutations', async (t) => {
+test('POST /owner/panel-ai/test primary target tests the saved runtime without settings mutations', async (t) => {
   let primaryTestCalls = 0
   let testedRuntime: any = null
 
@@ -360,7 +309,7 @@ test('POST /owner/panel-ai/test primary target tests saved primary only without 
     testPanelAiRuntime: async (runtime) => {
       primaryTestCalls += 1
       testedRuntime = runtime
-      return { model: 'agent', latencyMs: 30 }
+      return { model: runtime.customModel, latencyMs: 30 }
     },
   })
   t.after(async () => app.close())
@@ -375,38 +324,45 @@ test('POST /owner/panel-ai/test primary target tests saved primary only without 
 
   assert.equal(res.statusCode, 200)
   assert.equal(primaryTestCalls, 1)
-  assert.equal(testedRuntime.provider, 'mistral')
-  assert.equal(testedRuntime.fallbackEnabled, false, 'Primary test must force fallback disabled')
+  assert.equal(testedRuntime.customModel, 'opaque/default-model')
+  assert.equal(testedRuntime.customReasoningMode, 'omit')
   assert.deepEqual(getDbState(), initialDb, 'Primary test must not mutate database settings')
+  const body = res.json()
+  assert.equal(body.result.target, 'primary')
+  assert.equal(body.result.model, 'opaque/default-model')
+})
 
-  // Unconfigured primary returns HTTP 409 without calling test runner or mutating settings
-  const { app: appUnconfigured } = create_test_owner_app({
-    mistralPanelAgentIsConfigured: () => false,
+test('POST /owner/panel-ai/test primary target returns 409 when unconfigured', async (t) => {
+  const { app } = create_test_owner_app({
+    customProviderIsConfigured: () => false,
   })
-  t.after(async () => appUnconfigured.close())
+  t.after(async () => app.close())
 
-  const resUnconfigured = await appUnconfigured.inject({
+  const res = await app.inject({
     method: 'POST',
     url: '/owner/panel-ai/test',
     payload: { target: 'primary' },
   })
-  assert.equal(resUnconfigured.statusCode, 409)
+  assert.equal(res.statusCode, 409)
+})
 
-  // Configured primary failing upstream returns HTTP 502
-  const { app: appUpstreamFail } = create_test_owner_app({
-    mistralPanelAgentIsConfigured: () => true,
+test('POST /owner/panel-ai/test primary target returns 502 when upstream fails', async (t) => {
+  const { app, getDbState } = create_test_owner_app({
     testPanelAiRuntime: async () => {
-      throw new Error('Upstream API failure')
+      throw Object.assign(new Error('Upstream API failure'), { statusCode: 502 })
     },
   })
-  t.after(async () => appUpstreamFail.close())
+  t.after(async () => app.close())
 
-  const resUpstreamFail = await appUpstreamFail.inject({
+  const initialDb = structuredClone(getDbState())
+
+  const res = await app.inject({
     method: 'POST',
     url: '/owner/panel-ai/test',
     payload: { target: 'primary' },
   })
-  assert.equal(resUpstreamFail.statusCode, 502)
+  assert.equal(res.statusCode, 502)
+  assert.deepEqual(getDbState(), initialDb, 'Settings must remain unchanged')
 })
 
 test('POST /owner/panel-ai/test custom target tests unsaved model and mode without settings mutation', async (t) => {
@@ -442,144 +398,4 @@ test('POST /owner/panel-ai/test custom target tests unsaved model and mode witho
   assert.equal(body.result.target, 'custom')
   assert.equal(body.result.model, 'opaque/unsaved-model')
   assert.equal(body.result.reasoningMode, 'high')
-})
-
-test('POST /owner/panel-ai/test primary target tests sanitize secrets from warning logs and response', async (t) => {
-  const SECRET_STRING = 'SECRET_MISTRAL_RAW_MESSAGE_91e4'
-  const capturedLogEntries: any[] = []
-  
-  const { app, getDbState } = create_test_owner_app({
-    mistralPanelAgentIsConfigured: () => true,
-    testPanelAiRuntime: async (runtime) => {
-      const { test_panel_ai_runtime } = await import('../services/panel_ai')
-      return test_panel_ai_runtime(runtime, {
-        startMistralConversation: async () => {
-          const fakeResponse = new Response('{}', { status: 400 })
-          const fakeRequest = new Request('https://api.mistral.ai/v1/conversations')
-          throw new MistralError(SECRET_STRING, { response: fakeResponse, request: fakeRequest, body: '{}' })
-        },
-      })
-    },
-  })
-  
-  app.addHook('preHandler', async (request) => {
-    const requestWithMutableLog = request as unknown as { log: FastifyBaseLogger }
-    requestWithMutableLog.log = {
-      ...requestWithMutableLog.log,
-      warn: (object: unknown, message: unknown) => {
-        capturedLogEntries.push({ object, message })
-      },
-    } as unknown as FastifyBaseLogger
-  })
-  
-  t.after(async () => app.close())
-  
-  const initialDb = structuredClone(getDbState())
-  
-  const res = await app.inject({
-    method: 'POST',
-    url: '/owner/panel-ai/test',
-    payload: { target: 'primary' },
-  })
-  
-  assert.equal(res.statusCode, 502)
-  assert.deepEqual(getDbState(), initialDb, 'Settings must remain unchanged')
-  
-  const allLogSerialized = JSON.stringify(capturedLogEntries)
-  assert.equal(allLogSerialized.includes(SECRET_STRING), false, 'Secret must not appear in owner route warning logs')
-  assert.equal(JSON.stringify(res.json()).includes(SECRET_STRING), false, 'Secret must not appear in HTTP response')
-})
-
-test('PUT /owner/panel-ai discordTextFallbackEnabled behavior', async (t) => {
-  const { app, getDbState } = create_test_owner_app()
-  t.after(async () => app.close())
-
-  let res = await app.inject({
-    method: 'PUT',
-    url: '/owner/panel-ai',
-    payload: {
-      panelProvider: 'mistral',
-      customModel: '',
-      customReasoningMode: 'omit',
-      fallbackEnabled: false,
-      sensitiveContextEnabled: false,
-      discordTextFallbackEnabled: false,
-    }
-  })
-  assert.equal(res.statusCode, 200)
-
-  res = await app.inject({
-    method: 'PUT',
-    url: '/owner/panel-ai',
-    payload: {
-      panelProvider: 'mistral',
-      customModel: 'opaque/model',
-      customReasoningMode: 'omit',
-      fallbackEnabled: false,
-      sensitiveContextEnabled: false,
-      discordTextFallbackEnabled: true,
-    }
-  })
-  assert.equal(res.statusCode, 200)
-
-  res = await app.inject({
-    method: 'PUT',
-    url: '/owner/panel-ai',
-    payload: {
-      panelProvider: 'mistral',
-      customModel: '',
-      customReasoningMode: 'omit',
-      fallbackEnabled: false,
-      sensitiveContextEnabled: false,
-      discordTextFallbackEnabled: true,
-    }
-  })
-  assert.equal(res.statusCode, 400)
-
-  res = await app.inject({
-    method: 'PUT',
-    url: '/owner/panel-ai',
-    payload: {
-      panelProvider: 'custom',
-      customModel: 'opaque/model',
-      customReasoningMode: 'omit',
-      fallbackEnabled: false,
-      sensitiveContextEnabled: false,
-      discordTextFallbackEnabled: true,
-    }
-  })
-  assert.equal(res.statusCode, 200)
-  assert.equal(res.json().settings.discordTextFallbackEnabled, true)
-  assert.equal(res.json().settings.fallbackEnabled, false)
-
-  const versionBefore = getDbState().panelAiConversationVersion
-  res = await app.inject({
-    method: 'PUT',
-    url: '/owner/panel-ai',
-    payload: {
-      panelProvider: 'custom',
-      customModel: 'opaque/model',
-      customReasoningMode: 'omit',
-      fallbackEnabled: false,
-      sensitiveContextEnabled: false,
-      discordTextFallbackEnabled: false,
-    }
-  })
-  assert.equal(res.statusCode, 200)
-  assert.equal(getDbState().panelAiConversationVersion, versionBefore)
-
-  res = await app.inject({
-    method: 'PUT',
-    url: '/owner/panel-ai',
-    payload: {
-      panelProvider: 'custom',
-      customModel: 'opaque/new-model',
-      customReasoningMode: 'omit',
-      fallbackEnabled: false,
-      sensitiveContextEnabled: false,
-      discordTextFallbackEnabled: false,
-    }
-  })
-  assert.equal(res.statusCode, 200)
-  assert.equal(getDbState().panelAiConversationVersion, versionBefore + 1)
 })

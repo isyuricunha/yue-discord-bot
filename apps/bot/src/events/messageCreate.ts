@@ -1,5 +1,4 @@
 import {
-	AttachmentBuilder,
 	Client,
 	EmbedBuilder,
 	Events,
@@ -16,8 +15,6 @@ import { customCommandService } from "../services/customCommand.service";
 import { keywordTriggerService } from "../services/keywordTrigger.service";
 import { xpService } from "../services/xp.service";
 import { afkService, findFirstActiveAfk } from "../services/afk.service";
-import { MistralError } from "@mistralai/mistralai/models/errors";
-import { MistralApiError } from "../services/mistral.service";
 import { COLORS, EMOJIS } from "@yuebot/shared";
 
 import { get_llm_client } from "../services/llm_client_singleton";
@@ -51,14 +48,6 @@ function parse_int_env(value: string | undefined, fallback: number): number {
 	const parsed = Number.parseInt(value, 10);
 	if (!Number.isFinite(parsed)) return fallback;
 	return parsed;
-}
-
-function has_mistral_agent_configured(): boolean {
-	const candidates = [
-		process.env.MISTRAL_IMAGE_AGENT_ID,
-		process.env.MISTRAL_AGENT_ID,
-	];
-	return candidates.some((v) => typeof v === "string" && v.trim().length > 0);
 }
 
 function detect_image_generation_request(prompt: string): boolean {
@@ -334,57 +323,41 @@ export async function handleMessageCreate(message: Message) {
 						const user_prompt = web_query ?? prompt;
 						const wants_image_generation =
 							detect_image_generation_request(user_prompt);
-						const prefer_mistral_image_generation =
-							wants_image_generation && has_mistral_agent_configured();
-						const prefer_agent_websearch =
-							!!web_query &&
-							!prefer_mistral_image_generation &&
-							has_mistral_agent_configured();
 
 						let web_context: string | null = null;
-						if (web_query && !prefer_agent_websearch) {
+						if (web_query) {
 							const search = await ddg_web_search(web_query);
 							const formatted = format_web_search_context(search).trim();
 							web_context = formatted.length > 0 ? formatted : null;
 						}
 
-						const final_user_prompt = prefer_mistral_image_generation
-							? `Use the image_generation tool to generate the requested image. Do not only describe the image. Return the generated image file and a short caption.
-
-Request: ${user_prompt}`
-							: prefer_agent_websearch
-								? `Use the web_search tool to answer the question. Provide a direct answer and include source URLs.
-
-If the tool does not return enough information, say you could not find the answer.
-
-Question: ${user_prompt}`
-								: web_context
-									? `You are given web search results. Answer the question using the provided results and include source URLs when relevant.
+						const final_user_prompt = web_context
+							? `You are given web search results. Answer the question using the provided results and include source URLs when relevant.
 
 Do not claim you lack internet access or real-time data. If the provided sources do not contain enough information to answer, say you could not find the answer in the provided sources.
 
 ${web_context}
 
 Question: ${user_prompt}`
-									: user_prompt;
+							: user_prompt;
 
+						// With real web results injected into the prompt, the turn must
+						// not receive the web_search text-only contract, which forbids
+						// citing retrieved sources.
 						const capability: llm_capability = wants_image_generation
 							? "image_generation"
-							: web_query
-								? "web_search"
-								: "text";
+							: web_query && web_context
+								? "text"
+								: web_query
+									? "web_search"
+									: "text";
 
 						const completion = await llm_client.create_completion({
-							user_prompt: user_prompt,
-							mistral_prompt: final_user_prompt,
+							user_prompt: final_user_prompt,
 							capability,
-							prefer_image_generation: prefer_mistral_image_generation,
 							history,
 						});
 
-						const files = (completion.attachments ?? []).map(
-							(att) => new AttachmentBuilder(att.data, { name: att.filename })
-						);
 						const parts = split_discord_message(completion.content);
 						const first = parts[0] ?? "";
 
@@ -399,7 +372,6 @@ Question: ${user_prompt}`
 
 						await message.reply({
 							content: first,
-							files,
 							allowedMentions: { parse: [], repliedUser: false },
 						});
 
@@ -418,19 +390,10 @@ Question: ${user_prompt}`
 						stop_typing();
 					}
 				} catch (error: unknown) {
-					if (error instanceof MistralApiError) {
-						logger.warn({ status: error.status }, "Mistral invocation failed");
-					} else if (error instanceof MistralError) {
-						logger.warn(
-							{ status: error.statusCode },
-							"Mistral invocation failed"
-						);
-					} else {
-						logger.error(
-							{ err: safe_error_details(error) },
-							"Mistral invocation failed"
-						);
-					}
+					logger.error(
+						{ err: safe_error_details(error) },
+						"LLM invocation failed"
+					);
 				}
 			}
 			});

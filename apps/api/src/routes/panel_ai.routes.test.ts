@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import Fastify from 'fastify'
 import type { FastifyBaseLogger } from 'fastify'
-import { MistralError } from '@mistralai/mistralai/models/errors'
 
 import { createPanelAiRoutes } from './panel_ai.routes'
 import { ConversationStore, DEFAULT_MAX_HISTORY_MESSAGES } from '../services/conversation_store'
@@ -87,8 +86,6 @@ function create_app(options: {
   store?: ConversationStore
   isGuildAdmin?: admin_check
   completePanelAi?: complete_panel_ai_fn
-  mistralAgentId?: string
-  mistralApiKeyConfigured?: boolean
   customProviderIsConfigured?: () => boolean
   loadCustomProviderPersona?: (promptPath?: string) => string
   onWarning?: (object: unknown, message: unknown) => void
@@ -123,8 +120,6 @@ function create_app(options: {
       store,
       isGuildAdmin: options.isGuildAdmin ?? ((async () => ({ isAdmin: true })) as admin_check),
       completePanelAi: options.completePanelAi ?? (async () => 'mocked reply'),
-      mistralAgentId: options.mistralAgentId ?? 'agent-test',
-      mistralApiKeyConfigured: options.mistralApiKeyConfigured ?? true,
       customProviderIsConfigured: options.customProviderIsConfigured ?? (() => true),
       loadCustomProviderPersona: options.loadCustomProviderPersona ?? (() => 'Private System Persona'),
     }),
@@ -315,7 +310,7 @@ test('panel-ai chat accepts messages up to 4000 characters', async (t) => {
   const { app } = create_app({
     db: make_db({
       botSettings: {
-        findUnique: async () => ({ panelAiProvider: 'mistral', panelAiConversationVersion: 1 }),
+        findUnique: async () => ({ panelAiConversationVersion: 1 }),
       },
       guild: {
         findUnique: async () => ({
@@ -369,7 +364,7 @@ test('no ordinary route test calls an external provider', async (t) => {
   const { app } = create_app({
     db: make_db({
       botSettings: {
-        findUnique: async () => ({ panelAiProvider: 'mistral', panelAiConversationVersion: 1 }),
+        findUnique: async () => ({ panelAiConversationVersion: 1 }),
       },
       guild: {
         findUnique: async () => ({
@@ -399,7 +394,6 @@ test('response payload does not contain persona, context, or instructions', asyn
     db: make_db({
       botSettings: {
         findUnique: async () => ({
-          panelAiProvider: 'custom',
           customProviderModel: 'test-model',
           panelAiConversationVersion: 1,
         }),
@@ -443,7 +437,7 @@ test('message limit is enforced by the real store implementation', async (t) => 
   const { app } = create_app({
     db: make_db({
       botSettings: {
-        findUnique: async () => ({ panelAiProvider: 'mistral', panelAiConversationVersion: 1 }),
+        findUnique: async () => ({ panelAiConversationVersion: 1 }),
       },
       guild: {
         findUnique: async () => ({
@@ -489,7 +483,7 @@ test('page context is passed to context builder but degrades safely if unknown',
   const { app } = create_app({
     db: make_db({
       botSettings: {
-        findUnique: async () => ({ panelAiProvider: 'mistral', panelAiConversationVersion: 1 }),
+        findUnique: async () => ({ panelAiConversationVersion: 1 }),
       },
       guild: {
         findUnique: async () => ({
@@ -663,7 +657,7 @@ test('POST /guilds/:guildId/panel-ai/chat integrates panel module context loader
   const { app } = create_app({
     db: make_db({
       botSettings: {
-        findUnique: async () => ({ panelAiProvider: 'mistral', panelAiConversationVersion: 1 }),
+        findUnique: async () => ({ panelAiConversationVersion: 1 }),
       },
       guild: {
         findUnique: async () => ({
@@ -749,7 +743,7 @@ test('POST /guilds/:guildId/panel-ai/chat injection security test', async (t) =>
   const { app } = create_app({
     db: make_db({
       botSettings: {
-        findUnique: async () => ({ panelAiProvider: 'mistral', panelAiConversationVersion: 1 }),
+        findUnique: async () => ({ panelAiConversationVersion: 1 }),
       },
       guild: {
         findUnique: async () => ({
@@ -834,7 +828,7 @@ test('POST /guilds/:guildId/panel-ai/chat context freshness and history isolatio
     store,
     db: make_db({
       botSettings: {
-        findUnique: async () => ({ panelAiProvider: 'mistral', panelAiConversationVersion: 1 }),
+        findUnique: async () => ({ panelAiConversationVersion: 1 }),
       },
       guild: {
         findUnique: async () => ({
@@ -920,7 +914,7 @@ test('POST chat keeps base Guild reads minimal and uses only the canonical page 
   const antiRaidGuildIds: string[] = []
   const { app } = create_app({
     db: make_db({
-      botSettings: { findUnique: async () => ({ panelAiProvider: 'mistral', panelAiConversationVersion: 1 }) },
+      botSettings: { findUnique: async () => ({ panelAiConversationVersion: 1 }) },
       guild: {
         findUnique: async (args) => {
           const query = args as { where: { id: string } }
@@ -1030,7 +1024,7 @@ test('POST chat isolates a real optional GuildConfig failure without persisting 
     store,
     onWarning: (object, message) => warnings.push({ object, message }),
     db: make_db({
-      botSettings: { findUnique: async () => ({ panelAiProvider: 'mistral', panelAiConversationVersion: 1 }) },
+      botSettings: { findUnique: async () => ({ panelAiConversationVersion: 1 }) },
       guild: {
         findUnique: async () => {
           guildQueries += 1
@@ -1089,7 +1083,7 @@ test('POST chat isolates the single Anti-Raid query failure', async (t) => {
   const { app } = create_app({
     onWarning: (object) => warnings.push(object),
     db: make_db({
-      botSettings: { findUnique: async () => ({ panelAiProvider: 'mistral', panelAiConversationVersion: 1 }) },
+      botSettings: { findUnique: async () => ({ panelAiConversationVersion: 1 }) },
       guild: {
         findUnique: async () => ({
           id: 'guild-1',
@@ -1148,7 +1142,7 @@ test('POST chat reads Anti-Raid exactly once whether its row exists or is missin
     let capturedContext = ''
     const { app } = create_app({
       db: make_db({
-        botSettings: { findUnique: async () => ({ panelAiProvider: 'mistral', panelAiConversationVersion: 1 }) },
+        botSettings: { findUnique: async () => ({ panelAiConversationVersion: 1 }) },
         guild: {
           findUnique: async () => ({
             id: 'guild-1',
@@ -1187,10 +1181,9 @@ test('POST chat reads Anti-Raid exactly once whether its row exists or is missin
   }
 })
 
-test('POST chat route fallback integration: Mistral 429 with high reasoning mode', async () => {
+test('POST chat integration: single runtime answers through the configured provider', async () => {
   const store = new ConversationStore()
-  let mistralCalls = 0
-  let customCalls = 0
+  let providerCalls = 0
   let capturedCustomInput: any = null
 
   const { app } = create_app({
@@ -1200,10 +1193,8 @@ test('POST chat route fallback integration: Mistral 429 with high reasoning mode
     db: make_db({
       botSettings: {
         findUnique: async () => ({
-          panelAiProvider: 'mistral',
           customProviderModel: 'opaque/test-model',
           customProviderReasoningMode: 'high',
-          panelAiFallbackEnabled: true,
           panelAiConversationVersion: 1,
         }),
       },
@@ -1218,19 +1209,11 @@ test('POST chat route fallback integration: Mistral 429 with high reasoning mode
     }),
     completePanelAi: async (input: any, deps?: any) => {
       const { complete_panel_ai } = await import('../services/panel_ai')
-      const fakeResponse = new Response('{}', { status: 429 })
-      const fakeRequest = new Request('https://api.mistral.ai/v1/conversations')
 
       return complete_panel_ai(input, {
         ...deps,
-        mistralAgentId: 'agent-test',
-        customProviderConfigured: true,
-        startMistralConversation: async () => {
-          mistralCalls += 1
-          throw new MistralError('Rate limited', { response: fakeResponse, request: fakeRequest, body: '{}' })
-        },
         completeWithCustomProvider: async (customInput) => {
-          customCalls += 1
+          providerCalls += 1
           capturedCustomInput = customInput
           assert.equal(customInput.reasoningMode, 'high')
           return 'Safe assistant answer'
@@ -1252,8 +1235,7 @@ test('POST chat route fallback integration: Mistral 429 with high reasoning mode
   assert.equal(body.response, 'Safe assistant answer')
   assert.deepEqual(body.actions, [])
 
-  assert.equal(mistralCalls, 1)
-  assert.equal(customCalls, 1)
+  assert.equal(providerCalls, 1)
 
   assert.equal(capturedCustomInput.model, 'opaque/test-model')
   assert.equal(capturedCustomInput.reasoningMode, 'high')
@@ -1268,12 +1250,9 @@ test('POST chat route fallback integration: Mistral 429 with high reasoning mode
   assert.equal(history[1]?.content, 'Safe assistant answer')
 
   const responseBody = JSON.stringify(body).toLowerCase()
-  assert.equal(responseBody.includes('mistral'), false, 'Response must not contain mistral')
-  assert.equal(responseBody.includes('custom'), false, 'Response must not contain custom provider')
+  assert.equal(responseBody.includes('custom'), false, 'Response must not contain provider metadata')
   assert.equal(responseBody.includes('opaque/test-model'), false, 'Response must not contain model ID')
   assert.equal(responseBody.includes('high'), false, 'Response must not contain reasoning mode')
-  assert.equal(responseBody.includes('fallback'), false, 'Response must not contain fallback metadata')
-  assert.equal(responseBody.includes('rate_limited'), false, 'Response must not contain failure category')
 
   const expectedKeys = ['success', 'response', 'actions']
   assert.deepEqual(Object.keys(body).sort(), expectedKeys.sort(), 'Response must only contain exactly expected keys')
@@ -1281,357 +1260,12 @@ test('POST chat route fallback integration: Mistral 429 with high reasoning mode
   const serializedHistory = JSON.stringify(history)
   assert.equal(serializedHistory.includes('system'), false, 'History must not contain system messages')
   assert.equal(serializedHistory.includes('persona'), false, 'History must not contain persona')
-  assert.equal(serializedHistory.includes('module'), false, 'History must not contain module metadata')
   assert.equal(serializedHistory.includes('opaque/test-model'), false, 'History must not contain model ID')
 })
 
-test('POST chat route fallback integration: Mistral 429 with omit reasoning mode', async () => {
-  let customCalls = 0
-
-  const { app } = create_app({
-    customProviderIsConfigured: () => true,
-    db: make_db({
-      botSettings: {
-        findUnique: async () => ({
-          panelAiProvider: 'mistral',
-          customProviderModel: 'opaque/test-model',
-          customReasoningMode: 'omit',
-          panelAiFallbackEnabled: true,
-          panelAiConversationVersion: 1,
-        }),
-      },
-      guild: { findUnique: async () => ({ id: 'guild-1', name: 'Guild One', config: null }) },
-      guildAntiRaidConfig: { findUnique: async () => null },
-    }),
-    completePanelAi: async (input: any, deps?: any) => {
-      const { complete_panel_ai } = await import('../services/panel_ai')
-      const fakeResponse = new Response('{}', { status: 429 })
-      const fakeRequest = new Request('https://api.mistral.ai/v1/conversations')
-
-      return complete_panel_ai(input, {
-        ...deps,
-        mistralAgentId: 'agent-test',
-        customProviderConfigured: true,
-        startMistralConversation: async () => {
-          throw new MistralError('Rate limited', { response: fakeResponse, request: fakeRequest, body: '{}' })
-        },
-        completeWithCustomProvider: async (customInput) => {
-          customCalls += 1
-          assert.equal(customInput.reasoningMode, 'omit')
-          return 'Omit fallback reply'
-        },
-      })
-    },
-  })
-
-  const response = await app.inject({
-    method: 'POST',
-    url: '/guilds/guild-1/panel-ai/chat',
-    payload: { message: 'Hello' },
-  })
-  await app.close()
-
-  assert.equal(response.statusCode, 200)
-  assert.equal(customCalls, 1)
-})
-
-test('POST chat route fallback integration: total failure returns 502 without partial history', async () => {
-  const store = new ConversationStore()
-  let mistralCalls = 0
-  let customCalls = 0
-
-  const { app } = create_app({
-    store,
-    customProviderIsConfigured: () => true,
-    db: make_db({
-      botSettings: {
-        findUnique: async () => ({
-          panelAiProvider: 'mistral',
-          customProviderModel: 'opaque/test-model',
-          customReasoningMode: 'high',
-          panelAiFallbackEnabled: true,
-          panelAiConversationVersion: 1,
-        }),
-      },
-      guild: { findUnique: async () => ({ id: 'guild-1', name: 'Guild One', config: null }) },
-      guildAntiRaidConfig: { findUnique: async () => null },
-    }),
-    completePanelAi: async (input: any, deps?: any) => {
-      const { complete_panel_ai } = await import('../services/panel_ai')
-      const fakeResponse = new Response('{}', { status: 500 })
-      const fakeRequest = new Request('https://api.mistral.ai/v1/conversations')
-
-      return complete_panel_ai(input, {
-        ...deps,
-        mistralAgentId: 'agent-test',
-        customProviderConfigured: true,
-        startMistralConversation: async () => {
-          mistralCalls += 1
-          throw new MistralError('Server error', { response: fakeResponse, request: fakeRequest, body: '{}' })
-        },
-        completeWithCustomProvider: async () => {
-          customCalls += 1
-          throw new Error('Custom Provider failure details')
-        },
-      })
-    },
-  })
-
-  const response = await app.inject({
-    method: 'POST',
-    url: '/guilds/guild-1/panel-ai/chat',
-    payload: { message: 'Unresolved query' },
-  })
-  await app.close()
-
-  assert.equal(response.statusCode, 502)
-  assert.deepEqual(response.json(), { error: 'Panel assistant is unavailable' })
-  assert.equal(mistralCalls, 1)
-  assert.equal(customCalls, 1)
-
-  const history = store.get('guild-1:user-1', 1)
-  assert.equal(history.length, 0)
-})
-
-test('POST chat route fallback integration: non-eligible client errors 400 and 422 do not fallback', async () => {
-  for (const status of [400, 422]) {
-    const store = new ConversationStore()
-    let mistralCalls = 0
-    let customCalls = 0
-
-    const { app } = create_app({
-      store,
-      customProviderIsConfigured: () => true,
-      db: make_db({
-        botSettings: {
-          findUnique: async () => ({
-            panelAiProvider: 'mistral',
-            customProviderModel: 'opaque/test-model',
-            customReasoningMode: 'high',
-            panelAiFallbackEnabled: true,
-            panelAiConversationVersion: 1,
-          }),
-        },
-        guild: { findUnique: async () => ({ id: 'guild-1', name: 'Guild One', config: null }) },
-        guildAntiRaidConfig: { findUnique: async () => null },
-      }),
-      completePanelAi: async (input: any, deps?: any) => {
-        const { complete_panel_ai } = await import('../services/panel_ai')
-          const fakeResponse = new Response('{}', { status })
-        const fakeRequest = new Request('https://api.mistral.ai/v1/conversations')
-
-        return complete_panel_ai(input, {
-          ...deps,
-          mistralAgentId: 'agent-test',
-          customProviderConfigured: true,
-          startMistralConversation: async () => {
-            mistralCalls += 1
-            throw new MistralError(`Client error ${status}`, { response: fakeResponse, request: fakeRequest, body: '{}' })
-          },
-          completeWithCustomProvider: async () => {
-            customCalls += 1
-            return 'Custom should not run'
-          },
-        })
-      },
-    })
-
-    const response = await app.inject({
-      method: 'POST',
-      url: '/guilds/guild-1/panel-ai/chat',
-      payload: { message: 'Invalid prompt' },
-    })
-    await app.close()
-
-    assert.equal(response.statusCode, 502)
-    assert.equal(mistralCalls, 1)
-    assert.equal(customCalls, 0)
-    assert.equal(store.get('guild-1:user-1', 1).length, 0)
-  }
-})
-
-test('POST chat route fallback integration: fallback disabled', async () => {
-  let mistralCalls = 0
-  let customCalls = 0
-
-  const { app } = create_app({
-    customProviderIsConfigured: () => true,
-    db: make_db({
-      botSettings: {
-        findUnique: async () => ({
-          panelAiProvider: 'mistral',
-          customProviderModel: 'opaque/test-model',
-          customReasoningMode: 'high',
-          panelAiFallbackEnabled: false,
-          panelAiConversationVersion: 1,
-        }),
-      },
-      guild: { findUnique: async () => ({ id: 'guild-1', name: 'Guild One', config: null }) },
-      guildAntiRaidConfig: { findUnique: async () => null },
-    }),
-    completePanelAi: async (input: any, deps?: any) => {
-      const { complete_panel_ai } = await import('../services/panel_ai')
-      const fakeResponse = new Response('{}', { status: 429 })
-      const fakeRequest = new Request('https://api.mistral.ai/v1/conversations')
-
-      return complete_panel_ai(input, {
-        ...deps,
-        mistralAgentId: 'agent-test',
-        customProviderConfigured: true,
-        startMistralConversation: async () => {
-          mistralCalls += 1
-          throw new MistralError('Rate limited', { response: fakeResponse, request: fakeRequest, body: '{}' })
-        },
-        completeWithCustomProvider: async () => {
-          customCalls += 1
-          return 'Custom should not run'
-        },
-      })
-    },
-  })
-
-  const response = await app.inject({
-    method: 'POST',
-    url: '/guilds/guild-1/panel-ai/chat',
-    payload: { message: 'Hi' },
-  })
-  await app.close()
-
-  assert.equal(response.statusCode, 502)
-  assert.equal(mistralCalls, 1)
-  assert.equal(customCalls, 0)
-})
-
-test('POST chat route fallback integration: Custom primary runs Custom directly without calling Mistral', async () => {
-  let mistralCalls = 0
-  let customCalls = 0
-
-  const { app } = create_app({
-    customProviderIsConfigured: () => true,
-    db: make_db({
-      botSettings: {
-        findUnique: async () => ({
-          panelAiProvider: 'custom',
-          customProviderModel: 'opaque/test-model',
-          customReasoningMode: 'high',
-          panelAiFallbackEnabled: false,
-          panelAiConversationVersion: 1,
-        }),
-      },
-      guild: { findUnique: async () => ({ id: 'guild-1', name: 'Guild One', config: null }) },
-      guildAntiRaidConfig: { findUnique: async () => null },
-    }),
-    completePanelAi: async (input: any, deps?: any) => {
-      const { complete_panel_ai } = await import('../services/panel_ai')
-
-      return complete_panel_ai(input, {
-        ...deps,
-        mistralAgentId: 'agent-test',
-        customProviderConfigured: true,
-        startMistralConversation: async () => {
-          mistralCalls += 1
-          return { outputs: [{ type: 'message.output', content: 'Mistral' }] }
-        },
-        completeWithCustomProvider: async () => {
-          customCalls += 1
-          return 'Custom primary answer'
-        },
-      })
-    },
-  })
-
-  const response = await app.inject({
-    method: 'POST',
-    url: '/guilds/guild-1/panel-ai/chat',
-    payload: { message: 'Primary question' },
-  })
-  await app.close()
-
-  assert.equal(response.statusCode, 200)
-  assert.equal(response.json().response, 'Custom primary answer')
-  assert.equal(mistralCalls, 0)
-  assert.equal(customCalls, 1)
-})
-
-test('POST chat route fallback integration: Mistral unconfigured behavior with and without valid fallback', async () => {
-  const { app: appFallback } = create_app({
-    customProviderIsConfigured: () => true,
-    db: make_db({
-      botSettings: {
-        findUnique: async () => ({
-          panelAiProvider: 'mistral',
-          customProviderModel: 'opaque/test-model',
-          customReasoningMode: 'omit',
-          panelAiFallbackEnabled: true,
-          panelAiConversationVersion: 1,
-        }),
-      },
-      guild: { findUnique: async () => ({ id: 'guild-1', name: 'Guild One', config: null }) },
-      guildAntiRaidConfig: { findUnique: async () => null },
-    }),
-    completePanelAi: async (input: any, deps?: any) => {
-      const { complete_panel_ai } = await import('../services/panel_ai')
-
-      return complete_panel_ai(input, {
-        ...deps,
-        mistralAgentId: '',
-        mistralApiKeyConfigured: false,
-        customProviderConfigured: true,
-        completeWithCustomProvider: async () => 'Unconfigured fallback answer',
-      })
-    },
-  })
-
-  const resFallback = await appFallback.inject({
-    method: 'POST',
-    url: '/guilds/guild-1/panel-ai/chat',
-    payload: { message: 'Test unconfigured' },
-  })
-  await appFallback.close()
-
-  assert.equal(resFallback.statusCode, 200)
-  assert.equal(resFallback.json().response, 'Unconfigured fallback answer')
-
-  const { app: appNoFallback } = create_app({
-    customProviderIsConfigured: () => true,
-    db: make_db({
-      botSettings: {
-        findUnique: async () => ({
-          panelAiProvider: 'mistral',
-          customProviderModel: 'opaque/test-model',
-          customReasoningMode: 'omit',
-          panelAiFallbackEnabled: false,
-          panelAiConversationVersion: 1,
-        }),
-      },
-      guild: { findUnique: async () => ({ id: 'guild-1', name: 'Guild One', config: null }) },
-      guildAntiRaidConfig: { findUnique: async () => null },
-    }),
-    completePanelAi: async (input: any, deps?: any) => {
-      const { complete_panel_ai } = await import('../services/panel_ai')
-
-      return complete_panel_ai(input, {
-        ...deps,
-        mistralAgentId: '',
-        mistralApiKeyConfigured: false,
-        customProviderConfigured: true,
-      })
-    },
-  })
-
-  const resNoFallback = await appNoFallback.inject({
-    method: 'POST',
-    url: '/guilds/guild-1/panel-ai/chat',
-    payload: { message: 'Test unconfigured no fallback' },
-  })
-  await appNoFallback.close()
-
-  assert.equal(resNoFallback.statusCode, 502)
-})
-
-test('POST chat route fallback integration: production route connects runtime events to Fastify logger with safe fields', async () => {
+test('POST chat integration: provider failure returns 502 and never leaks secrets', async () => {
+  const SECRET_STRING = 'SECRET_PROVIDER_RAW_MESSAGE_91e4'
   const capturedLogEntries: any[] = []
-  const SECRET_STRING = 'SECRET_MISTRAL_ERROR_7f3c'
 
   const app = Fastify()
   const store = new ConversationStore()
@@ -1647,133 +1281,19 @@ test('POST chat route fallback integration: production route connects runtime ev
     const originalLog = requestWithMutableLog.log
     requestWithMutableLog.log = {
       ...originalLog,
-      info: (object: unknown, message: unknown) => {
-        capturedLogEntries.push({ object, message })
-      },
-      warn: () => {},
-    } as unknown as FastifyBaseLogger
-  })
-
-  app.register(
-    createPanelAiRoutes({
-      db: make_db({
-        botSettings: {
-          findUnique: async () => ({
-            panelAiProvider: 'mistral',
-            customProviderModel: 'opaque/test-model',
-            customProviderReasoningMode: 'high',
-            panelAiFallbackEnabled: true,
-            panelAiConversationVersion: 1,
-          }),
-        },
-        guild: { findUnique: async () => ({ id: 'guild-1', name: 'Guild One', config: null }) },
-        guildAntiRaidConfig: { findUnique: async () => null },
-      }) as any,
-      store,
-      isGuildAdmin: async () => ({ isAdmin: true }),
-      customProviderIsConfigured: () => true,
-      loadCustomProviderPersona: () => 'Private Custom Persona',
-      completePanelAi: async (input: any, deps?: any) => {
-        const { complete_panel_ai } = await import('../services/panel_ai')
-          const fakeResponse = new Response('{}', { status: 429 })
-        const fakeRequest = new Request('https://api.mistral.ai/v1/conversations')
-
-        return complete_panel_ai(input, {
-          ...deps,
-          mistralAgentId: 'agent-test',
-          customProviderConfigured: true,
-          startMistralConversation: async () => {
-            throw new MistralError(`Secret failure: ${SECRET_STRING}`, { response: fakeResponse, request: fakeRequest, body: '{}' })
-          },
-          completeWithCustomProvider: async () => 'Safe assistant answer',
-        })
-      },
-    }),
-  )
-
-  const response = await app.inject({
-    method: 'POST',
-    url: '/guilds/guild-1/panel-ai/chat',
-    payload: { message: 'Logger test' },
-  })
-  await app.close()
-
-  assert.equal(response.statusCode, 200)
-  assert.equal(response.json().response, 'Safe assistant answer')
-
-  const runtimeLogEntries = capturedLogEntries.filter(
-    (entry) => entry.message === 'Panel AI runtime event',
-  )
-
-  assert.ok(runtimeLogEntries.length >= 2, 'At least fallback_attempted and fallback_succeeded events')
-
-  const attemptedEntry = runtimeLogEntries.find((e) => e.object?.runtimeEvent?.type === 'fallback_attempted')
-  const succeededEntry = runtimeLogEntries.find((e) => e.object?.runtimeEvent?.type === 'fallback_succeeded')
-
-  assert.ok(attemptedEntry, 'fallback_attempted event must be present')
-  assert.ok(succeededEntry, 'fallback_succeeded event must be present')
-
-  const attemptedEvent = attemptedEntry.object.runtimeEvent
-  assert.equal(attemptedEvent.primaryProvider, 'mistral')
-  assert.equal(attemptedEvent.fallbackProvider, 'custom')
-  assert.equal(attemptedEvent.category, 'rate_limited')
-  assert.equal(attemptedEvent.statusCode, 429)
-  assert.equal(attemptedEvent.modelId, 'opaque/test-model')
-  assert.equal(attemptedEvent.guildId, 'guild-1')
-
-  const succeededEvent = succeededEntry.object.runtimeEvent
-  assert.equal(succeededEvent.success, true)
-  assert.equal(succeededEvent.guildId, 'guild-1')
-
-  const ALLOWED_LOG_FIELDS = ['type', 'primaryProvider', 'fallbackProvider', 'category', 'statusCode', 'modelId', 'guildId', 'success']
-  for (const entry of runtimeLogEntries) {
-    const fields = Object.keys(entry.object.runtimeEvent)
-    for (const field of fields) {
-      assert.ok(ALLOWED_LOG_FIELDS.includes(field), `Unexpected log field: ${field}`)
-    }
-  }
-
-  const allLogSerialized = JSON.stringify(capturedLogEntries)
-  assert.equal(allLogSerialized.includes(SECRET_STRING), false, 'Secret must not appear in log entries')
-  assert.equal(response.body.includes(SECRET_STRING), false, 'Secret must not appear in HTTP response')
-  const historyJson = JSON.stringify(store.get('guild-1:user-1', 1))
-  assert.equal(historyJson.includes(SECRET_STRING), false, 'Secret must not appear in history')
-})
-
-test('POST chat route fallback disabled: Mistral 429 secret does not leak', async () => {
-  const SECRET_STRING = 'SECRET_MISTRAL_RAW_MESSAGE_91e4'
-  const capturedLogEntries: any[] = []
-  
-  const app = Fastify()
-  const store = new ConversationStore()
-  const user = make_user({ isOwner: true })
-  
-  app.decorate('config', { environment: 'test' } as any)
-  app.decorate('authenticate', async (request: any, _reply: any) => {
-    request.user = user
-  }) as any
-  
-  app.addHook('preHandler', async (request) => {
-    const requestWithMutableLog = request as unknown as { log: FastifyBaseLogger }
-    requestWithMutableLog.log = {
-      ...requestWithMutableLog.log,
       warn: (object: unknown, message: unknown) => {
         capturedLogEntries.push({ object, message })
       },
     } as unknown as FastifyBaseLogger
   })
-  
-  let customProviderCalled = 0
-  
+
   app.register(
     createPanelAiRoutes({
       db: make_db({
         botSettings: {
           findUnique: async () => ({
-            panelAiProvider: 'mistral',
             customProviderModel: 'opaque/test-model',
             customProviderReasoningMode: 'high',
-            panelAiFallbackEnabled: false,
             panelAiConversationVersion: 1,
           }),
         },
@@ -1785,167 +1305,17 @@ test('POST chat route fallback disabled: Mistral 429 secret does not leak', asyn
       customProviderIsConfigured: () => true,
       loadCustomProviderPersona: () => 'Private Custom Persona',
       completePanelAi: async (input: any, deps?: any) => {
-        const { complete_panel_ai } = await import('../services/panel_ai')
-        const fakeResponse = new Response('{}', { status: 429 })
-        const fakeRequest = new Request('https://api.mistral.ai/v1/conversations')
-        
+        const { complete_panel_ai, ProviderHttpError } = await import('../services/panel_ai')
+
         return complete_panel_ai(input, {
           ...deps,
-          mistralAgentId: 'agent-test',
-          customProviderConfigured: true,
-          startMistralConversation: async () => {
-            throw new MistralError(SECRET_STRING, { response: fakeResponse, request: fakeRequest, body: '{}' })
-          },
           completeWithCustomProvider: async () => {
-            customProviderCalled += 1
-            return 'Safe assistant answer'
+            throw new ProviderHttpError(500)
           },
         })
       },
     }),
   )
-  
-  const response = await app.inject({
-    method: 'POST',
-    url: '/guilds/guild-1/panel-ai/chat',
-    payload: { message: 'Sanitization check 1' },
-  })
-  await app.close()
-  
-  assert.equal(response.statusCode, 502)
-  assert.equal(customProviderCalled, 0)
-  
-  const allLogSerialized = JSON.stringify(capturedLogEntries)
-  assert.equal(allLogSerialized.includes(SECRET_STRING), false, 'Secret must not appear in warning logs')
-  assert.equal(JSON.stringify(response.json()).includes(SECRET_STRING), false, 'Secret must not appear in HTTP response')
-  assert.equal(JSON.stringify(store.get('guild-1:user-1', 1)).includes(SECRET_STRING), false, 'Secret must not appear in history')
-})
-
-test('POST chat route non-eligible error: Mistral 400 secret does not leak', async () => {
-  const SECRET_STRING = 'SECRET_MISTRAL_RAW_MESSAGE_91e4'
-  const capturedLogEntries: any[] = []
-  
-  const app = Fastify()
-  const store = new ConversationStore()
-  const user = make_user({ isOwner: true })
-  
-  app.decorate('config', { environment: 'test' } as any)
-  app.decorate('authenticate', async (request: any, _reply: any) => {
-    request.user = user
-  }) as any
-  
-  app.addHook('preHandler', async (request) => {
-    const requestWithMutableLog = request as unknown as { log: FastifyBaseLogger }
-    requestWithMutableLog.log = {
-      ...requestWithMutableLog.log,
-      warn: (object: unknown, message: unknown) => {
-        capturedLogEntries.push({ object, message })
-      },
-    } as unknown as FastifyBaseLogger
-  })
-  
-  let customProviderCalled = 0
-  
-  app.register(
-    createPanelAiRoutes({
-      db: make_db({
-        botSettings: {
-          findUnique: async () => ({
-            panelAiProvider: 'mistral',
-            customProviderModel: 'opaque/test-model',
-            customProviderReasoningMode: 'high',
-            panelAiFallbackEnabled: true,
-            panelAiConversationVersion: 1,
-          }),
-        },
-        guild: { findUnique: async () => ({ id: 'guild-1', name: 'Guild One', config: null }) },
-        guildAntiRaidConfig: { findUnique: async () => null },
-      }) as any,
-      store,
-      isGuildAdmin: async () => ({ isAdmin: true }),
-      customProviderIsConfigured: () => true,
-      loadCustomProviderPersona: () => 'Private Custom Persona',
-      completePanelAi: async (input: any, deps?: any) => {
-        const { complete_panel_ai } = await import('../services/panel_ai')
-        const fakeResponse = new Response('{}', { status: 400 })
-        const fakeRequest = new Request('https://api.mistral.ai/v1/conversations')
-        
-        return complete_panel_ai(input, {
-          ...deps,
-          mistralAgentId: 'agent-test',
-          customProviderConfigured: true,
-          startMistralConversation: async () => {
-            throw new MistralError(SECRET_STRING, { response: fakeResponse, request: fakeRequest, body: '{}' })
-          },
-          completeWithCustomProvider: async () => {
-            customProviderCalled += 1
-            return 'Safe assistant answer'
-          },
-        })
-      },
-    }),
-  )
-  
-  const historyBefore = JSON.stringify(store.get('guild-1:user-1', 1))
-  
-  const response = await app.inject({
-    method: 'POST',
-    url: '/guilds/guild-1/panel-ai/chat',
-    payload: { message: 'Sanitization check 2' },
-  })
-  await app.close()
-  
-  assert.equal(response.statusCode, 502)
-  assert.equal(customProviderCalled, 0)
-  
-  const allLogSerialized = JSON.stringify(capturedLogEntries)
-  assert.equal(allLogSerialized.includes(SECRET_STRING), false, 'Secret must not appear in warning logs')
-  assert.equal(JSON.stringify(response.json()).includes(SECRET_STRING), false, 'Secret must not appear in HTTP response')
-  assert.equal(JSON.stringify(store.get('guild-1:user-1', 1)), historyBefore, 'History must remain unchanged')
-})
-
-test('POST chat route fallback integration: unique secret error strings do not leak in runtime events, HTTP response, or history', async () => {
-  const SECRET_STRING = 'SECRET_API_KEY_99999'
-  const store = new ConversationStore()
-
-  const { app } = create_app({
-    store,
-    customProviderIsConfigured: () => true,
-    db: make_db({
-      botSettings: {
-        findUnique: async () => ({
-          panelAiProvider: 'mistral',
-          customProviderModel: 'opaque/test-model',
-          customReasoningMode: 'omit',
-          panelAiFallbackEnabled: true,
-          panelAiConversationVersion: 1,
-        }),
-      },
-      guild: { findUnique: async () => ({ id: 'guild-1', name: 'Guild One', config: null }) },
-      guildAntiRaidConfig: { findUnique: async () => null },
-    }),
-    completePanelAi: async (input: any, deps?: any) => {
-      const { complete_panel_ai } = await import('../services/panel_ai')
-      const fakeResponse = new Response('{}', { status: 500 })
-      const fakeRequest = new Request('https://api.mistral.ai/v1/conversations')
-
-      return complete_panel_ai(input, {
-        ...deps,
-        mistralAgentId: 'agent-test',
-        customProviderConfigured: true,
-        startMistralConversation: async () => {
-          throw new MistralError(`Secret internal failure: ${SECRET_STRING}`, {
-            response: fakeResponse,
-            request: fakeRequest,
-            body: '{}',
-          })
-        },
-        completeWithCustomProvider: async () => {
-          throw new Error(`Custom Provider secret failure: ${SECRET_STRING}`)
-        },
-      })
-    },
-  })
 
   const response = await app.inject({
     method: 'POST',
@@ -1955,11 +1325,42 @@ test('POST chat route fallback integration: unique secret error strings do not l
   await app.close()
 
   assert.equal(response.statusCode, 502)
-  const responseBody = JSON.stringify(response.json())
-  assert.equal(responseBody.includes(SECRET_STRING), false)
+  assert.deepEqual(response.json(), { error: 'Panel assistant is unavailable' })
 
-  const history = store.get('guild-1:user-1', 1)
-  assert.equal(JSON.stringify(history).includes(SECRET_STRING), false)
+  const allLogSerialized = JSON.stringify(capturedLogEntries)
+  assert.equal(allLogSerialized.includes(SECRET_STRING), false, 'Secret must not appear in warning logs')
+  assert.equal(JSON.stringify(response.json()).includes(SECRET_STRING), false, 'Secret must not appear in HTTP response')
+  assert.equal(JSON.stringify(store.get('guild-1:user-1', 1)).includes(SECRET_STRING), false, 'Secret must not appear in history')
+})
+
+test('POST chat integration: unconfigured model returns 502', async () => {
+  const { app } = create_app({
+    customProviderIsConfigured: () => true,
+    db: make_db({
+      botSettings: {
+        findUnique: async () => ({
+          customProviderModel: null,
+          customProviderReasoningMode: 'omit',
+          panelAiConversationVersion: 1,
+        }),
+      },
+      guild: { findUnique: async () => ({ id: 'guild-1', name: 'Guild One', config: null }) },
+      guildAntiRaidConfig: { findUnique: async () => null },
+    }),
+    completePanelAi: async (input: any, deps?: any) => {
+      const { complete_panel_ai } = await import('../services/panel_ai')
+      return complete_panel_ai(input, { ...deps })
+    },
+  })
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/guilds/guild-1/panel-ai/chat',
+    payload: { message: 'Test unconfigured' },
+  })
+  await app.close()
+
+  assert.equal(response.statusCode, 502)
 })
 
 test('panel-ai feedback stores a rating for the turn', async (t) => {

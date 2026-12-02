@@ -17,10 +17,7 @@ export function resolve_discord_ai_system_prompt_path(
 	env: NodeJS.ProcessEnv = process.env
 ): string | null {
 	const configured = env.DISCORD_AI_SYSTEM_PROMPT_PATH?.trim();
-	if (configured) return configured;
-
-	const legacy = env.MISTRAL_PROMPT_PATH?.trim();
-	return legacy || null;
+	return configured || null;
 }
 
 export async function load_discord_ai_system_prompt(): Promise<string> {
