@@ -4,6 +4,7 @@ import {
   SupportEntitlementStatus,
   SupportRoleSyncStatus,
   type DiscordDelivery,
+  type PrismaClient,
 } from '@yuebot/database'
 import { COLORS, EMOJIS } from '@yuebot/shared'
 import { getSendableChannel } from '../utils/discord'
@@ -69,13 +70,18 @@ export class DiscordDeliveryScheduler {
   private timer: NodeJS.Timeout | null = null
   private running = false
 
-  constructor(private readonly client: Client) {}
+  constructor(private readonly client: Client, private readonly db: Pick<PrismaClient, 'discordDelivery'> = prisma) {}
 
   start() {
     if (this.timer) return
-    this.timer = setInterval(() => void this.run_once(), INTERVAL_MS)
+    const tick = () => {
+      void this.run_once().catch(error => {
+        logger.warn({ err: safe_error_details(error) }, 'Discord delivery scheduler failed')
+      })
+    }
+    this.timer = setInterval(tick, INTERVAL_MS)
     this.timer.unref?.()
-    void this.run_once()
+    tick()
     logger.info('📨 Scheduler de entregas Discord iniciado')
   }
 
@@ -98,7 +104,7 @@ export class DiscordDeliveryScheduler {
     try {
       const now = new Date()
       const lease_cutoff = new Date(now.getTime() - CLAIM_LEASE_MS)
-      const due = await prisma.discordDelivery.findMany({
+      const due = await this.db.discordDelivery.findMany({
         where: {
           deliveredAt: null,
           failedAt: null,
@@ -111,7 +117,7 @@ export class DiscordDeliveryScheduler {
 
       for (const row of due) {
         const claimed_at = new Date()
-        const claimed = await prisma.discordDelivery.updateMany({
+        const claimed = await this.db.discordDelivery.updateMany({
           where: {
             id: row.id,
             deliveredAt: null,
@@ -126,7 +132,7 @@ export class DiscordDeliveryScheduler {
         const attempt = row.attempts + 1
         try {
           await this.deliver(row)
-          await prisma.discordDelivery.update({
+          await this.db.discordDelivery.update({
             where: { id: row.id },
             data: { deliveredAt: new Date(), claimedAt: null, lastError: null },
           })
@@ -140,7 +146,7 @@ export class DiscordDeliveryScheduler {
         } catch (error) {
           const terminal = is_terminal_discord_delivery_error(error) || attempt >= MAX_ATTEMPTS
           const message = error_message(error)
-          await prisma.discordDelivery.update({
+          await this.db.discordDelivery.update({
             where: { id: row.id },
             data: terminal
               ? { failedAt: new Date(), claimedAt: null, lastError: message }
