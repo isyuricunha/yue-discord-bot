@@ -5,6 +5,7 @@ import axios, { AxiosError } from 'axios'
 import { ExternalLink, Heart, Plus, RefreshCw, Save, Trash2, Unplug } from 'lucide-react'
 
 import { getApiUrl } from '../env'
+import { SupportGoal } from './components/SupportGoal'
 import { Badge, Button, Card, CardContent, EmptyState, ErrorState, FormField, Input, Select, Skeleton, Switch, Textarea } from '../components/ui'
 import { toast_error, toast_success } from '../store/toast'
 
@@ -508,6 +509,8 @@ export default function SupportPage() {
           </div>
         </CardContent>
       </Card>
+
+      {guildId && <SupportGoal key={guildId} guildId={guildId} plans={overview_query.data?.plans ?? []} />}
 
       {overview_query.data?.roleWarnings.length ? (
         <Card className="border-accent/25">

@@ -39,6 +39,7 @@ model Guild {
   suggestions                 Suggestion[]
   supportAuditEvents          SupportAuditEvent[]
   supportConfig               GuildSupportConfig?
+  supportGoal                 GuildSupportGoal?
   supportEntitlements         SupportEntitlement[]
   supportOAuthStates          SupportOAuthState[]
   supportPayments             SupportPayment[]
@@ -1601,4 +1602,27 @@ model SharedNobreMirror {
   @@unique([guildId,discordId])
   @@index([guildId,linked,expiresAt])
   @@map("shared_nobre_mirrors")
+}
+model GuildSupportGoal {
+  guildId            String   @id
+  enabled            Boolean  @default(false)
+  channelId          String?
+  title              String   @default("Meta de apoiadores")
+  description        String   @default("Juntos, vamos mais longe!")
+  supporterLabel     String   @default("Apoiadores")
+  target             Int      @default(50)
+  accentColor        String   @default("#A78BFA")
+  roleIds            String[] @default([])
+  buttonUrl          String?
+  pinMessage         Boolean  @default(false)
+  publishedChannelId String?
+  pendingNonce       String?
+  pinnedByGoal       Boolean  @default(false)
+  messageId          String?
+  renderHash         String?
+  lastError          String?
+  lastSyncedAt       DateTime?
+  guild              Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@map("guild_support_goals")
 }

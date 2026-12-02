@@ -29,3 +29,4 @@ if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
 
 // Export types
 export * from '@prisma/client';
+export * from './support_goal'

@@ -1,6 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import {
   supportConfigUpdateSchema,
+  supportGoalSchema,
+  defaultSupportGoal,
+  type SupportGoalInput,
   supportEntitlementListQuerySchema,
   supportEntitlementRevokeSchema,
   supportPaymentListQuerySchema,
@@ -10,6 +13,7 @@ import {
 } from '@yuebot/shared'
 import {
   LivePixConnectionStatus,
+  countSupportGoal,
   SupportEntitlementStatus,
   SupportPaymentStatus,
   SupportRoleSyncStatus,
@@ -18,6 +22,8 @@ import {
 import { validation_error_details } from '../utils/validation_error'
 import { safe_error_details } from '../utils/safe_error'
 import {
+  get_guild_channels,
+  get_bot_channel_permissions,
   remove_support_entitlement_role,
   sync_support_entitlement_role,
   validate_support_role,
@@ -214,7 +220,64 @@ async function build_role_warnings(guildId: string, roleIds: string[], request: 
   return warnings
 }
 
+function serialize_goal(goal: SupportGoalInput & {
+  messageId?: string | null; publishedChannelId?: string | null; lastError?: string | null; lastSyncedAt?: Date | null
+}) {
+  return {
+    enabled: goal.enabled, channelId: goal.channelId, title: goal.title, description: goal.description,
+    supporterLabel: goal.supporterLabel, target: goal.target, accentColor: goal.accentColor,
+    roleIds: goal.roleIds, buttonUrl: goal.buttonUrl, pinMessage: goal.pinMessage,
+    messageId: goal.messageId ?? null, publishedChannelId: goal.publishedChannelId ?? null,
+    lastError: goal.lastError ?? null, lastSyncedAt: goal.lastSyncedAt?.toISOString() ?? null,
+  }
+}
+
 export async function supportRoutes(fastify: FastifyInstance) {
+  fastify.get('/:guildId/support/goal', {
+    preHandler: [fastify.authenticate, requireGuildAdmin],
+  }, async (request, reply) => {
+    const { guildId } = request.params as { guildId: string }
+    const goal = await prisma.guildSupportGoal.findUnique({ where: { guildId } })
+    const settings = goal ?? defaultSupportGoal
+    const count = await countSupportGoal(prisma, guildId, settings.roleIds)
+    return reply.send({ success: true, goal: serialize_goal(settings), count })
+  })
+
+  fastify.put('/:guildId/support/goal', {
+    preHandler: [fastify.authenticate, requireGuildAdmin],
+  }, async (request, reply) => {
+    const { guildId } = request.params as { guildId: string }
+    const parsed = supportGoalSchema.safeParse(request.body)
+    if (!parsed.success) return reply.code(400).send({ error: 'Invalid goal settings', details: validation_error_details(fastify, parsed.error) })
+    const data = parsed.data
+    if (data.roleIds.length) {
+      const plans = await prisma.supportPlan.findMany({
+        where: { guildId, roleId: { in: data.roleIds } }, select: { roleId: true },
+      })
+      const known = new Set(plans.map(plan => plan.roleId))
+      if (data.roleIds.some(id => !known.has(id))) return reply.code(400).send({ error: 'Select only roles from this server’s support plans' })
+    }
+    if (data.enabled && data.channelId) {
+      try {
+        const { channels } = await get_guild_channels(guildId, request.log)
+        if (!channels.some(channel => channel.id === data.channelId && [0, 5].includes(channel.type))) {
+          return reply.code(400).send({ error: 'Select a text or announcement channel in this server' })
+        }
+        const { permissions } = await get_bot_channel_permissions(guildId, data.channelId, request.log)
+        if (!permissions.viewChannel || !permissions.sendMessages) {
+          return reply.code(400).send({ error: 'Yue needs permission to view the channel and send messages' })
+        }
+      } catch (error) {
+        request.log.warn({ err: safe_error_details(error), guildId }, 'Failed to validate support goal channel')
+        return reply.code(503).send({ error: 'Channel validation unavailable' })
+      }
+    }
+    const goal = await prisma.guildSupportGoal.upsert({
+      where: { guildId }, create: { guildId, ...data }, update: data,
+    })
+    return reply.send({ success: true, goal: serialize_goal(goal), count: await countSupportGoal(prisma, guildId, data.roleIds) })
+  })
+
   fastify.get('/:guildId/support', {
     preHandler: [fastify.authenticate, requireGuildAdmin],
   }, async (request, reply) => {

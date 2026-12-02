@@ -86,3 +86,18 @@ The Discord assistant and the panel assistant are optional and provider-agnostic
 ## Music
 
 Playback is Lavalink-backed through Kazagumo; nodes are configured via `LAVALINK_NODES`. The 24-hour DJ mode keeps a default playlist looping and restores it across restarts.
+## Support goals
+
+The dashboard Support page optionally publishes one permanent Discord Components V2 message per guild.
+The independent bot scheduler checks active goals every minute, edits only when the render changes,
+and verifies message existence every five minutes. It recovers deleted messages, pauses the old
+message when disabled or moved, and persists the message identity before optional pinning.
+The bot requires access to the chosen text/announcement channel, Send Messages, Read Message History,
+and permission to pin messages if enabled. Attach Files enables the graphical PNG progress bar;
+otherwise a native text bar is used. Only pins created by the goal are removed automatically.
+Failures are reported in the dashboard and retried. Discord nonce enforcement reduces duplicate
+creation during short transient retries; it is not an indefinite exactly-once guarantee.
+Counts are distinct Discord identities with valid native or linked shared benefits; role filters
+represent all plans granting the chosen role, including renewals. Manual roles and unlinked website
+accounts are not counted. No new LivePix calls or payments are created.
+The database migration is additive and goals default to disabled.

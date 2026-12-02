@@ -17,6 +17,7 @@ import { InventoryExpirationScheduler } from '../services/inventoryExpirationSch
 import { AniListWatchlistScheduler } from '../services/anilistWatchlistScheduler'
 import { PollExpirationScheduler } from '../services/pollExpirationScheduler'
 import { SupportScheduler } from '../services/support/supportScheduler'
+import { SupportGoalScheduler } from '../services/support/supportGoalScheduler'
 import { DiscordDeliveryScheduler } from '../services/discordDeliveryScheduler'
 import { RuntimeHeartbeatService } from '../services/runtimeHeartbeat.service'
 import { initModerationPersistenceService } from '../services/moderationPersistence.service'
@@ -148,6 +149,7 @@ export function createBotRuntime(): BotRuntime {
     await lifecycle.start_service('poll expiration scheduler', new PollExpirationScheduler(client))
     await lifecycle.start_service('free game scheduler', new FreeGameScheduler(client))
     await lifecycle.start_service('support scheduler', new SupportScheduler(client))
+    await lifecycle.start_service('support goal scheduler', new SupportGoalScheduler(client))
     await lifecycle.start_service('runtime heartbeat', new RuntimeHeartbeatService(client))
   }
 
