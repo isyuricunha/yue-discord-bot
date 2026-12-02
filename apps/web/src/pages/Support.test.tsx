@@ -44,7 +44,7 @@ test('loads the next support payment page without losing existing records', asyn
   vi.mocked(axios.get).mockImplementation(async (url, config) => {
     if (url.endsWith('/support')) return { data: { config: { enabled: false, title: 'Apoios', description: '', reminderEnabled: true, reminderDaysBefore: 3 }, plans: [], roleWarnings: [], connection: null } }
     if (url.endsWith('/support/goal')) return { data: { goal: defaultSupportGoal, count: 0 } }
-    if (url.endsWith('/payments')) return { data: config?.params?.cursor === 'first' ? { payments: [payment('second')], nextCursor: null } : { payments: [payment('first')], nextCursor: 'first' } }
+    if (url.endsWith('/payments')) return { data: (config?.params as { cursor?: string } | undefined)?.cursor === 'first' ? { payments: [payment('second')], nextCursor: null } : { payments: [payment('first')], nextCursor: 'first' } }
     return { data: { channels: [], roles: [], entitlements: [], nextCursor: null } }
   })
   mount()
