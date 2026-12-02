@@ -636,7 +636,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
                       >
                         <span>Descer</span>
                       </Button>
-                      <Button type="button" variant="ghost" size="sm" onClick={() => update_plan.mutate({ planId: plan.id, payload: { archived: true } })}>
+                      <Button type="button" variant="ghost" size="sm" aria-label={`Arquivar plano ${plan.name}`} onClick={() => update_plan.mutate({ planId: plan.id, payload: { archived: true } })}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>

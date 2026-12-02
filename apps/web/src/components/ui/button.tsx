@@ -55,12 +55,12 @@ export const Button = React.forwardRef<HTMLButtonElement, button_props>(
         )}
         disabled={disabled || isLoading}
         aria-disabled={disabled || isLoading}
-        aria-label={ariaLabel || (typeof children === 'string' ? children : 'Botão')}
+        aria-label={ariaLabel || undefined}
         tabIndex={disabled || isLoading ? -1 : 0}
         {...props}
       >
         {isLoading && (
-          <span className="absolute inset-0 flex items-center justify-center">
+          <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
             <span
               className={cn(
                 'h-5 w-5 animate-spin rounded-full border-[2.5px]',
