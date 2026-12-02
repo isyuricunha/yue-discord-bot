@@ -58,9 +58,9 @@ test('unlink reconciliation retries transient Discord failures even after the mi
   sharedNobreMirror:{
    findMany:async({where}:{where:{OR:Array<{linked?:boolean;roleManagedByBridge?:boolean}>}})=>{
     assert.deepEqual(where.OR,[{linked:true},{roleManagedByBridge:true}]);
-    return linked||managed?[{discordId}]:[];
+    return linked||managed?[{discordId,roleId}]:[];
    },
-   findUnique:async()=>({roleManagedByBridge:managed}),
+   findUnique:async()=>({roleManagedByBridge:managed,roleId}),
    update:async({data}:{data:{linked?:boolean;roleManagedByBridge?:boolean}})=>{
     if(data.linked!==undefined)linked=data.linked;
     if(data.roleManagedByBridge!==undefined)managed=data.roleManagedByBridge;
@@ -85,5 +85,39 @@ test('unlink reconciliation retries transient Discord failures even after the mi
   for(const [key,value] of Object.entries(before)){
    if(value===undefined)delete process.env[key];else process.env[key]=value;
   }
+ }
+});
+
+
+test('changing the configured role retires only the former bridge-owned role',async()=>{
+ const guildId='300000000000000001',discordId='200000000000000001',oldRole='400000000000000001',newRole='400000000000000002';
+ const env={VB_SHARED_NOBRE_ENABLED:'1',VB_SHARED_NOBRE_GUILD_ID:guildId,VB_SHARED_NOBRE_ROLE_ID:newRole,
+  VB_SHARED_NOBRE_TOKEN:'test-only-credential-'.repeat(3),VB_SHARED_NOBRE_ORIGIN:'https://example.invalid'};
+ const before=Object.fromEntries(Object.keys(env).map(key=>[key,process.env[key]]));
+ Object.assign(process.env,env);
+ const mirror={discordId,roleId:oldRole,roleManagedByBridge:true,linked:true};
+ // The newly configured role was manually assigned; it must not inherit old provenance.
+ const roles=new Set([oldRole,newRole]); const removed:string[]=[];
+ const db={sharedNobreMirror:{
+  findUnique:async()=>({...mirror}),
+  findMany:async()=>[{...mirror}],
+  update:async({data}:{data:Partial<typeof mirror>})=>Object.assign(mirror,data),
+  upsert:async({update}:{update:Partial<typeof mirror>})=>Object.assign(mirror,update),
+ },supportEntitlement:{findFirst:async()=>null},supportPayment:{findMany:async()=>[]}} as unknown as Pick<PrismaClient,'sharedNobreMirror'|'supportEntitlement'|'supportPayment'>;
+ const client={guilds:{fetch:async()=>({members:{fetch:async()=>({roles:{
+  cache:{has:(id:string)=>roles.has(id)},add:async(id:string)=>{roles.add(id)},
+  remove:async(id:string)=>{removed.push(id);roles.delete(id)}
+ }})}})}} as unknown as Client;
+ const link={discordId,linkedAt:new Date(0).toISOString(),legacySnapshotAt:new Date(0).toISOString(),expiresAt:new Date(Date.now()+86400000).toISOString()};
+ try{
+  await syncSharedNobre(client,db,async()=>({guildId,links:[link]}));
+  assert.deepEqual(removed,[oldRole]);
+  assert.equal(mirror.roleId,newRole);
+  assert.equal(mirror.roleManagedByBridge,false);
+  await syncSharedNobre(client,db,async()=>({guildId,links:[]}));
+  assert.deepEqual(removed,[oldRole]);
+  assert.equal(roles.has(newRole),true);
+ }finally{
+  for(const [key,value] of Object.entries(before)){if(value===undefined)delete process.env[key];else process.env[key]=value;}
  }
 });

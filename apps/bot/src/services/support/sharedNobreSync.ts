@@ -78,9 +78,9 @@ async function applyRole(client:Client,cfg:Config,discordId:string,shouldHave:bo
   return;
  }
  const mirror=await db.sharedNobreMirror.findUnique({where,select:{
-  roleManagedByBridge:true
+  roleManagedByBridge:true,roleId:true
  }});
- if(!mirror)return;
+ if(!mirror||mirror.roleId!==cfg.roleId)return;
  if(shouldHave){
   if(!member.roles.cache.has(cfg.roleId)){
    await member.roles.add(cfg.roleId,'Shared Nobre entitlement');
@@ -110,9 +110,9 @@ export async function hasSharedNobre(guildId:string,discordId:string,roleId:stri
  const cfg=config();
  if(!cfg||cfg.guildId!==guildId||cfg.roleId!==roleId)return false;
  const mirror=await prisma.sharedNobreMirror.findUnique({where:{
-  guildId_discordId:{guildId,discordId}},select:{linked:true,expiresAt:true}
+  guildId_discordId:{guildId,discordId}},select:{linked:true,expiresAt:true,roleId:true}
  });
- return isSharedMirrorActive(mirror);
+ return mirror?.roleId===roleId && isSharedMirrorActive(mirror);
 }
 export async function syncSharedNobre(client:Client,db:SharedNobreDb=prisma,request:typeof bridge=bridge){
  const cfg=config();
@@ -157,6 +157,14 @@ export async function syncSharedNobre(client:Client,db:SharedNobreDb=prisma,requ
    }
    const expires=link.expiresAt?new Date(link.expiresAt):null;
    if(expires&&!Number.isFinite(expires.getTime()))throw Error('shared_expiration_invalid');
+   const previous=await db.sharedNobreMirror.findUnique({where:{
+    guildId_discordId:{guildId:cfg.guildId,discordId:link.discordId}
+   },select:{roleId:true,roleManagedByBridge:true}});
+   // Retire only the previous bridge-owned role before changing its identity.
+   // A failed removal must retain its provenance for a future retry.
+   if(previous&&previous.roleId!==cfg.roleId&&previous.roleManagedByBridge){
+    await applyRole(client,{...cfg,roleId:previous.roleId},link.discordId,false,db);
+   }
    await db.sharedNobreMirror.upsert({where:{
     guildId_discordId:{guildId:cfg.guildId,discordId:link.discordId}
    },create:{guildId:cfg.guildId,discordId:link.discordId,
@@ -169,15 +177,15 @@ export async function syncSharedNobre(client:Client,db:SharedNobreDb=prisma,requ
   }
  }
  // Unlinking stops site-derived role access; native Discord benefits stay intact.
- const known=await db.sharedNobreMirror.findMany({where:{guildId:cfg.guildId,roleId:cfg.roleId,OR:[{linked:true},{roleManagedByBridge:true}]},
-  select:{discordId:true}});
+ const known=await db.sharedNobreMirror.findMany({where:{guildId:cfg.guildId,OR:[{linked:true},{roleManagedByBridge:true}]},
+  select:{discordId:true,roleId:true}});
  for(const mirror of known){
   if(seen.has(mirror.discordId))continue;
   try{
    await db.sharedNobreMirror.update({where:{guildId_discordId:{
     guildId:cfg.guildId,discordId:mirror.discordId
    }},data:{linked:false,expiresAt:null,lastCheckedAt:new Date()}});
-   await applyRole(client,cfg,mirror.discordId,false,db);
+   await applyRole(client,{...cfg,roleId:mirror.roleId},mirror.discordId,false,db);
   }catch(err){
    deferred++;
    logger.warn({err:safe_error_details(err)},'Shared Nobre unlink deferred');
