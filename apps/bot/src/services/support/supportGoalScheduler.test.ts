@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ChannelType, type Client, PermissionFlagsBits } from 'discord.js'
+import { ChannelType, DiscordAPIError, type Client, PermissionFlagsBits } from 'discord.js'
 import { type GuildSupportGoal, type PrismaClient } from '@yuebot/database'
 import { defaultSupportGoal } from '@yuebot/shared'
 import { SupportGoalScheduler } from './supportGoalScheduler'
@@ -15,6 +15,8 @@ test('publishes once, edits on count changes, preserves identity after restart, 
   let sends = 0
   let edits = 0
   let lastContent = ''
+  let deleted = false
+  let transient = false
   const message = {
     id: 'message', author: { id: 'bot' }, pinned: false,
     edit: async (payload: { components: Array<{ toJSON(): unknown }> }) => {
@@ -27,9 +29,13 @@ test('publishes once, edits on count changes, preserves identity after restart, 
   const channel = {
     id: 'channel', guildId: 'guild', type: ChannelType.GuildText,
     permissionsFor: () => ({ has: (permissions: bigint | bigint[]) => permissions !== PermissionFlagsBits.AttachFiles }),
-    messages: { fetch: async () => message },
+    messages: { fetch: async () => {
+      if (transient) throw Error('temporary network failure')
+      if (deleted) throw new DiscordAPIError({ message: 'Unknown Message', code: 10008 }, 10008, 404, 'GET', 'https://example.invalid', {})
+      return message
+    } },
     send: async (payload: { components: Array<{ toJSON(): unknown }> }) => {
-      sends++; lastContent = JSON.stringify(payload.components.map(c => c.toJSON()))
+      sends++; deleted = false; lastContent = JSON.stringify(payload.components.map(c => c.toJSON()))
       return message
     },
   }
@@ -43,11 +49,11 @@ test('publishes once, edits on count changes, preserves identity after restart, 
     sharedNobreMirror: { findMany: async () => [] },
   } as unknown as Pick<PrismaClient, 'guildSupportGoal' | 'supportEntitlement' | 'sharedNobreMirror'>
   const client = { user: { id: 'bot' }, channels: { fetch: async () => channel } } as unknown as Client
-  async function tick() {
+  async function tick(expectError = false) {
     const scheduler = new SupportGoalScheduler(client, db)
     scheduler.start()
     await scheduler.stop()
-    assert.equal(state.lastError, null)
+    assert.equal(Boolean(state.lastError), expectError)
   }
   await tick()
   assert.equal(sends, 1)
@@ -78,4 +84,14 @@ test('publishes once, edits on count changes, preserves identity after restart, 
   await tick()
   assert.equal(message.pinned, false)
   assert.equal(state.pinnedByGoal, false)
+  state.lastSyncedAt = new Date(0)
+  transient = true
+  await tick(true)
+  assert.equal(sends, 1)
+  assert.equal(state.messageId, 'message')
+  transient = false
+  deleted = true
+  await tick()
+  assert.equal(sends, 2)
+  assert.equal(state.lastError, null)
 })

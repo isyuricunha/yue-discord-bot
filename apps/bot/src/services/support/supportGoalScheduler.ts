@@ -33,7 +33,10 @@ export class SupportGoalScheduler {
   }
 
   private async channel(guildId: string, channelId: string) {
-    const channel = await this.client.channels.fetch(channelId)
+    const channel = await this.client.channels.fetch(channelId, { force: true }).catch(error => {
+      if (missing(error, 10003)) return null
+      throw error
+    })
     if (!channel) return null
     if ((channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement)
       || channel.guildId !== guildId) throw new Error('Goal channel unavailable or outside the server')
