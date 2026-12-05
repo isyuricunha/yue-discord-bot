@@ -6,7 +6,7 @@ export default function ExtrasModerationPage() {
     <div className="space-y-6">
       <BackLink />
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Moderação</div>
+        <h1 className="lumen-page-title">Moderação</h1>
         <div className="mt-1 text-sm text-muted-foreground">
           Como usar os comandos e como configurar logs e automações.
         </div>

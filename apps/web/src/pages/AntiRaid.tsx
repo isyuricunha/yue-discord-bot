@@ -173,14 +173,14 @@ export default function AntiRaidPage() {
     const roleMap = getRoleMap()
 
     return (
-        <div className="mx-auto w-full max-w-7xl space-y-6">
+        <div className="lumen-workspace lumen-rules mx-auto w-full max-w-7xl space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
                         <Shield className="h-5 w-5" />
                     </span>
                     <div>
-                        <div className="text-xl font-semibold tracking-tight">Anti-Raide</div>
+                        <h1 className="lumen-page-title text-foreground">Anti-Raide</h1>
                         <div className="text-sm text-muted-foreground">Proteção contra ataques de raide</div>
                     </div>
                 </div>
@@ -209,7 +209,7 @@ export default function AntiRaidPage() {
 
             <Card>
                 <CardContent className="space-y-3 p-6">
-                    <div className="text-sm font-semibold">O que significa cada ação?</div>
+                    <h2 id="lumen-antiraid-actions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">O que significa cada ação?</h2>
                     <div className="text-sm text-muted-foreground">
                         Quando um raide é detectado, o sistema ira aplicar a ação escolhida nos membros recentes.
                     </div>
@@ -231,7 +231,7 @@ export default function AntiRaidPage() {
                         <div className="flex items-center gap-3">
                             <AlertTriangle className="h-5 w-5 text-accent" />
                             <div>
-                                <div className="text-sm font-semibold">Proteção contra Raide</div>
+                                <h2 id="lumen-antiraid-protection" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Proteção contra Raide</h2>
                                 <div className="text-xs text-muted-foreground">
                                     Ative para proteger o servidor contra ataques de raide
                                 </div>
@@ -278,7 +278,7 @@ export default function AntiRaidPage() {
                         <CardContent className="space-y-4 p-6">
                             <div className="flex items-center gap-3">
                                 <Users className="h-5 w-5 text-accent" />
-                                <div className="text-sm font-semibold">Configurações de Detecção</div>
+                                <h2 id="lumen-antiraid-detection" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Configurações de Detecção</h2>
                             </div>
 
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -327,7 +327,7 @@ export default function AntiRaidPage() {
                         <CardContent className="space-y-4 p-6">
                             <div className="flex items-center gap-3">
                                 <Ban className="h-5 w-5 text-accent" />
-                                <div className="text-sm font-semibold">Ação quando detectado</div>
+                                <h2 id="lumen-antiraid-response" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ação quando detectado</h2>
                             </div>
 
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -384,7 +384,7 @@ export default function AntiRaidPage() {
                         <CardContent className="space-y-4 p-6">
                             <div className="flex items-center gap-3">
                                 <Bell className="h-5 w-5 text-accent" />
-                                <div className="text-sm font-semibold">Notificações</div>
+                                <h2 id="lumen-antiraid-notifications" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Notificações</h2>
                             </div>
 
                             <div className="text-sm text-muted-foreground">
@@ -410,7 +410,7 @@ export default function AntiRaidPage() {
                         <CardContent className="space-y-4 p-6">
                             <div className="flex items-center gap-3">
                                 <Users className="h-5 w-5 text-accent" />
-                                <div className="text-sm font-semibold">Isenções</div>
+                                <h2 id="lumen-antiraid-exceptions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Isenções</h2>
                             </div>
 
                             <div className="text-sm text-muted-foreground">
@@ -462,7 +462,7 @@ export default function AntiRaidPage() {
 
             <Card>
                 <CardContent className="space-y-3 p-6">
-                    <div className="text-sm font-semibold">Status Atual</div>
+                    <h2 id="lumen-antiraid-status" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Status Atual</h2>
                     {isLoading ? (
                         <div className="space-y-2">
                             <Skeleton className="h-8 w-full" />

@@ -65,6 +65,10 @@ export function AppShell() {
   }, [mobileNavOpen])
 
   const content_key = useMemo(() => location.pathname, [location.pathname])
+  const workspaceScroll = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (workspaceScroll.current) workspaceScroll.current.scrollTop = 0
+  }, [content_key])
   const activeGuildId = getPanelAssistantGuildId(location.pathname)
   const isAssistantPage = matchPath({ path: '/guild/:guildId/assistant', end: true }, location.pathname) !== null
   const drawerRouteIsVisible = Boolean(activeGuildId) && !isAssistantPage
@@ -88,7 +92,7 @@ export function AppShell() {
             <Sidebar mobileOpen={mobileNavOpen} onMobileClose={() => setMobileNavOpen(false)} />
 
             <div className="flex min-w-0 flex-1 flex-col" inert={mobileNavOpen}>
-              <div className="scrollbar-yue min-h-0 flex-1 overflow-y-auto">
+              <div ref={workspaceScroll} className="scrollbar-yue min-h-0 flex-1 overflow-y-auto">
               <Topbar
                 ellaDrawerOpen={visibleEllaDrawer}
                 onToggleEllaDrawer={() => setEllaDrawerOpen((open) => !open)}

@@ -1,3 +1,4 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -194,7 +195,7 @@ export default function ModerationPage() {
   })
 
   return (
-    <ModuleLayout maxWidth="4xl">
+    <ModuleLayout maxWidth="4xl" className="lumen-workspace lumen-rules">
       <PageHeader
         icon={BrainCircuit}
         title="Moderação"
@@ -222,10 +223,12 @@ export default function ModerationPage() {
         />
       )}
 
+      <SectionIndex sections={[{"id": "lumen-moderation-roles", "label": "Cargos"}, {"id": "lumen-moderation-ai", "label": "IA"}]} />
+
       <Card>
         <CardContent className="space-y-6 p-6">
           <div>
-            <div className="text-sm font-semibold">Cargos</div>
+            <h2 id="lumen-moderation-roles" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Cargos</h2>
             <div className="mt-4">
               <div className="text-sm font-medium">Cargos de mute</div>
               <div className="mt-2">
@@ -296,7 +299,7 @@ export default function ModerationPage() {
             <div className="flex items-center gap-3">
               <BrainCircuit className="h-5 w-5 text-accent" />
               <div>
-                <div className="text-sm font-semibold">Moderação por IA</div>
+                <h2 id="lumen-moderation-ai" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Moderação por IA</h2>
                 <div className="text-xs text-muted-foreground">Analisa texto e imagens automaticamente</div>
               </div>
             </div>

@@ -163,14 +163,14 @@ export default function CoinflipPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="lumen-workspace lumen-community mx-auto w-full max-w-5xl space-y-6">
       <div className="flex items-start flex-wrap justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <Dice5 className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Cara ou Coroa</div>
+            <h1 className="lumen-page-title text-foreground">Cara ou Coroa</h1>
             <div className="mt-1 text-sm text-muted-foreground">Crie apostas e aceite/recuse pelo painel</div>
           </div>
         </div>
@@ -194,7 +194,7 @@ export default function CoinflipPage() {
           <CardHeader className="space-y-1">
             <div className="flex items-center gap-2">
               <Swords className="h-4 w-4 text-accent" />
-              <div className="text-sm font-semibold">Criar aposta</div>
+              <h2 id="lumen-coinflip-create" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Criar aposta</h2>
             </div>
             <div className="text-xs text-muted-foreground">Aposta pendente até o oponente aceitar</div>
           </CardHeader>
@@ -268,7 +268,7 @@ export default function CoinflipPage() {
 
       <Card className="border-accent/20">
         <CardHeader className="space-y-1">
-          <div className="text-sm font-semibold">Apostas</div>
+          <h2 id="lumen-coinflip-bets" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Apostas</h2>
           <div className="text-xs text-muted-foreground">Últimas 50 (pendentes/recusadas/fechadas)</div>
         </CardHeader>
         <CardContent className="space-y-2">

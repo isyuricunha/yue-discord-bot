@@ -106,9 +106,9 @@ const metricsQuery = useQuery({
   const metrics = metricsQuery.data?.metrics
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="lumen-workspace lumen-insights mx-auto w-full max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Assistente do Painel</h1>
+        <h1 className="lumen-page-title">Assistente do Painel</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Runtime global, exclusivo do Owner. Alterações reiniciam as conversas ativas.
         </p>

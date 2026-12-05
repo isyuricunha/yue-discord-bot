@@ -1,18 +1,21 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { Card, CardContent, CardHeader } from '../components/ui'
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="lumen-workspace lumen-reading mx-auto w-full max-w-4xl space-y-6">
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Política de Privacidade</div>
+        <h1 className="lumen-page-title text-foreground">Política de Privacidade</h1>
         <div className="mt-1 text-sm text-muted-foreground">
           Transparência sobre dados coletados, uso e retenção.
         </div>
       </div>
 
+      <SectionIndex sections={[{"id": "lumen-privacy-summary", "label": "Resumo"}, {"id": "lumen-privacy-auth", "label": "Autenticação"}, {"id": "lumen-privacy-data", "label": "Dados"}, {"id": "lumen-privacy-purpose", "label": "Finalidades"}, {"id": "lumen-privacy-sharing", "label": "Compartilhamento"}, {"id": "lumen-privacy-retention", "label": "Retenção"}, {"id": "lumen-privacy-rights", "label": "Direitos"}, {"id": "lumen-privacy-contact", "label": "Contato"}, {"id": "lumen-privacy-security", "label": "Segurança"}, {"id": "lumen-privacy-updates", "label": "Atualizações"}]} />
+
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Resumo</div>
+          <h2 id="lumen-privacy-summary" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Resumo</h2>
           <div className="mt-1 text-sm text-muted-foreground">
             A Yue trata dados mínimos necessários para operar o bot e o painel.
           </div>
@@ -29,7 +32,7 @@ export default function PrivacyPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Autenticação (Discord OAuth)</div>
+          <h2 id="lumen-privacy-auth" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Autenticação (Discord OAuth)</h2>
           <div className="mt-1 text-sm text-muted-foreground">Como o login funciona.</div>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
@@ -48,7 +51,7 @@ export default function PrivacyPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Dados coletados</div>
+          <h2 id="lumen-privacy-data" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Dados coletados</h2>
           <div className="mt-1 text-sm text-muted-foreground">O que, como e quando coletamos.</div>
         </CardHeader>
         <CardContent className="space-y-4 text-sm text-muted-foreground">
@@ -85,7 +88,7 @@ export default function PrivacyPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Finalidades</div>
+          <h2 id="lumen-privacy-purpose" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Finalidades</h2>
         </CardHeader>
         <CardContent className="space-y-2 text-sm text-muted-foreground">
           <div>
@@ -108,7 +111,7 @@ export default function PrivacyPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Compartilhamento</div>
+          <h2 id="lumen-privacy-sharing" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Compartilhamento</h2>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <div>
@@ -125,7 +128,7 @@ export default function PrivacyPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Retenção e exclusão</div>
+          <h2 id="lumen-privacy-retention" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Retenção e exclusão</h2>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <div>
@@ -139,7 +142,7 @@ export default function PrivacyPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Seus direitos</div>
+          <h2 id="lumen-privacy-rights" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Seus direitos</h2>
           <div className="mt-1 text-sm text-muted-foreground">Direitos conforme LGPD e GDPR.</div>
         </CardHeader>
         <CardContent className="space-y-2 text-sm text-muted-foreground">
@@ -163,7 +166,7 @@ export default function PrivacyPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Contato</div>
+          <h2 id="lumen-privacy-contact" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Contato</h2>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <div>
@@ -174,7 +177,7 @@ export default function PrivacyPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Segurança</div>
+          <h2 id="lumen-privacy-security" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Segurança</h2>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <div>
@@ -188,7 +191,7 @@ export default function PrivacyPage() {
 
       <Card className="border-accent/20">
         <CardHeader>
-          <div className="text-base font-semibold">Atualizações</div>
+          <h2 id="lumen-privacy-updates" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Atualizações</h2>
         </CardHeader>
         <CardContent className="space-y-2 text-sm text-muted-foreground">
           <div>

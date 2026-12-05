@@ -491,7 +491,7 @@ export default function SetupWizardPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="lumen-workspace lumen-studio mx-auto w-full max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}`)} className="h-11 lg:h-10">
@@ -499,7 +499,7 @@ export default function SetupWizardPage() {
             <span className="hidden sm:inline">Voltar</span>
           </Button>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Setup Wizard</div>
+            <h1 className="lumen-page-title text-foreground">Setup Wizard</h1>
             <div className="text-sm text-muted-foreground">Configuração guiada da guild</div>
           </div>
         </div>

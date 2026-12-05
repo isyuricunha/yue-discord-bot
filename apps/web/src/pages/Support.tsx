@@ -1,3 +1,4 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -374,7 +375,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
 
   if (overview_query.isLoading || !config) {
     return (
-      <div className="mx-auto w-full max-w-7xl space-y-4">
+      <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-4">
         <Skeleton className="h-12 w-80" />
         <Skeleton className="h-64 w-full" />
         <Skeleton className="h-64 w-full" />
@@ -385,14 +386,14 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
   const connection = overview_query.data?.connection ?? null
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <Heart className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Apoios</div>
+            <h1 className="lumen-page-title text-foreground">Apoios</h1>
             <div className="text-sm text-muted-foreground">Planos, pagamentos LivePix e cargos temporários do servidor</div>
           </div>
         </div>
@@ -409,11 +410,19 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
         </div>
       </div>
 
+      <div className="lumen-support-summary" aria-label="Resumo de apoios">
+        <div><span>Configuração do módulo</span><strong>{config.enabled ? 'Habilitado' : 'Desabilitado'}</strong><small>Estado da configuração exibida</small></div>
+        <div><span>LivePix</span><strong>{connection?.status ?? 'Desconectado'}</strong><small>Conexão da conta</small></div>
+        <div><span>Planos cadastrados</span><strong>{overview_query.data?.plans.length ?? 0}</strong><small>Planos do servidor</small></div>
+      </div>
+
+      <SectionIndex sections={[{"id": "lumen-support-module", "label": "Configuração"}, {"id": "lumen-support-livepix", "label": "LivePix"}, {"id": "lumen-support-goal", "label": "Meta"}, {"id": "lumen-support-plans", "label": "Planos"}, {"id": "lumen-support-payments", "label": "Pagamentos"}, {"id": "lumen-support-entitlements", "label": "Benefícios"}]} />
+
       <Card>
         <CardContent className="space-y-5 p-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div>
-              <div className="text-sm font-semibold">Módulo</div>
+              <h2 id="lumen-support-module" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Módulo</h2>
               <div className="mt-1 text-xs text-muted-foreground">Apoios ficam desativados até que você habilite o módulo.</div>
             </div>
             <Switch checked={config.enabled} onCheckedChange={(enabled) => set_config({ ...config, enabled })} label="Apoios habilitado" />
@@ -454,7 +463,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
         <CardContent className="space-y-5 p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <div className="text-sm font-semibold">LivePix</div>
+              <h2 id="lumen-support-livepix" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">LivePix</h2>
               <div className="mt-1 text-xs text-muted-foreground">Credenciais nunca são exibidas nem enviadas ao navegador.</div>
             </div>
             <Badge variant={status_variant(connection?.status ?? 'DISCONNECTED')}>
@@ -513,7 +522,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
         </CardContent>
       </Card>
 
-      {guildId && <SupportGoal key={guildId} guildId={guildId} plans={overview_query.data?.plans ?? []} />}
+      <section id="lumen-support-goal" tabIndex={-1} aria-label="Meta de apoiadores" className="lumen-section-target">{guildId && <SupportGoal key={guildId} guildId={guildId} plans={overview_query.data?.plans ?? []} />}</section>
 
       {overview_query.data?.roleWarnings.length ? (
         <Card className="border-accent/25">
@@ -580,7 +589,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
         <CardContent className="space-y-4 p-6">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-sm font-semibold">Planos</div>
+              <h2 id="lumen-support-plans" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Planos</h2>
               <div className="mt-1 text-xs text-muted-foreground">Até 25 planos ativos aparecem no menu do Discord.</div>
             </div>
             <Badge variant="neutral">{active_plans.filter((plan) => plan.enabled).length}/25 ativos</Badge>
@@ -653,7 +662,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
           <CardContent className="space-y-4 p-6">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
-                <div className="text-sm font-semibold">Pagamentos recentes</div>
+                <h2 id="lumen-support-payments" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Pagamentos recentes</h2>
                 <div className="mt-1 text-xs text-muted-foreground">A listagem não expõe links de checkout.</div>
               </div>
               <Select value={payment_status} onValueChange={set_payment_status}>
@@ -708,7 +717,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
           <CardContent className="space-y-4 p-6">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
-                <div className="text-sm font-semibold">Apoios ativos e expirados</div>
+                <h2 id="lumen-support-entitlements" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Apoios ativos e expirados</h2>
                 <div className="mt-1 text-xs text-muted-foreground">Revogar remove o cargo sem apagar histórico de pagamento.</div>
               </div>
               <Select value={entitlement_status} onValueChange={set_entitlement_status}>

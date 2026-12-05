@@ -1,3 +1,4 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -460,14 +461,14 @@ export default function XpLevelsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-community mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <Sparkles className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Níveis por Experiência</div>
+            <h1 className="lumen-page-title text-foreground">Níveis por Experiência</h1>
             <div className="text-sm text-muted-foreground">Sistema de XP do servidor</div>
           </div>
         </div>
@@ -492,10 +493,12 @@ export default function XpLevelsPage() {
         />
       )}
 
+      <SectionIndex sections={[{"id": "lumen-xplevels-guide", "label": "Como funciona"}, {"id": "lumen-xplevels-local", "label": "Progresso local"}, {"id": "lumen-xplevels-global", "label": "Progresso global"}, {"id": "lumen-xplevels-chat", "label": "XP no chat"}, {"id": "lumen-xplevels-voice", "label": "XP por voz"}, {"id": "lumen-xplevels-messages", "label": "Mensagens"}, {"id": "lumen-xplevels-rewards", "label": "Recompensas"}, {"id": "lumen-xplevels-advanced", "label": "Regras"}]} />
+
       <Card>
         <CardContent className="space-y-4 p-6">
           <div>
-            <div className="text-sm font-semibold">Como o XP e os níveis funcionam</div>
+            <h2 id="lumen-xplevels-guide" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Como o XP e os níveis funcionam</h2>
             <div className="mt-1 text-sm text-muted-foreground">
               Em resumo: você ganha XP ao conversar, e o XP vira nível automaticamente.
             </div>
@@ -571,7 +574,7 @@ export default function XpLevelsPage() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="stagger-item lg:col-span-1">
           <CardContent className="space-y-3 p-6">
-            <div className="text-sm font-semibold">Seu progresso (local)</div>
+            <h2 id="lumen-xplevels-local" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Seu progresso (local)</h2>
             {!my_xp ? (
               <Skeleton className="h-20 w-full" />
             ) : (
@@ -599,7 +602,7 @@ export default function XpLevelsPage() {
 
         <Card className="stagger-item lg:col-span-1">
           <CardContent className="space-y-3 p-6">
-            <div className="text-sm font-semibold">Seu progresso (global)</div>
+            <h2 id="lumen-xplevels-global" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Seu progresso (global)</h2>
             {!my_global_xp ? (
               <Skeleton className="h-20 w-full" />
             ) : (
@@ -788,7 +791,7 @@ export default function XpLevelsPage() {
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/50 pb-4 mb-4">
             <div>
-              <div className="text-sm font-semibold">Ativar XP (Chat)</div>
+              <h2 id="lumen-xplevels-chat" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ativar XP (Chat)</h2>
               <div className="text-xs text-muted-foreground">Recompense usuários ativos com experiência ao conversar através de texto.</div>
             </div>
 
@@ -802,7 +805,7 @@ export default function XpLevelsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/50 pb-4 mb-4">
             <div>
-              <div className="text-sm font-semibold text-accent">Ativar Voice XP (Voz)</div>
+              <h2 id="lumen-xplevels-voice" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold text-accent">Ativar Voice XP (Voz)</h2>
               <div className="text-xs text-muted-foreground">Recompense usuários baseados no tempo em que estiverem conectados em canais de voz não-mutados.</div>
             </div>
 
@@ -847,7 +850,7 @@ export default function XpLevelsPage() {
 
       <Card>
         <CardContent className="space-y-4 p-6">
-          <div className="text-sm font-semibold">Mensagens ao subir de nível</div>
+          <h2 id="lumen-xplevels-messages" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Mensagens ao subir de nível</h2>
 
           {is_xp_loading || !config ? (
             <Skeleton className="h-24 w-full" />
@@ -1201,7 +1204,7 @@ export default function XpLevelsPage() {
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-sm font-semibold">Recompensas ao subir de nível</div>
+              <h2 id="lumen-xplevels-rewards" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Recompensas ao subir de nível</h2>
               <div className="mt-1 text-xs text-muted-foreground">Máximo de 15 cargos por experiência.</div>
             </div>
             <div className="text-xs text-muted-foreground">{rewards.length}/15</div>
@@ -1269,7 +1272,7 @@ export default function XpLevelsPage() {
 
       <Card>
         <CardContent className="space-y-4 p-6">
-          <div className="text-sm font-semibold">Regras (avançado)</div>
+          <h2 id="lumen-xplevels-advanced" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Regras (avançado)</h2>
           <div className="text-xs text-muted-foreground">Ajuste os parâmetros do ganho de XP conforme a sua preferência.</div>
 
           {is_xp_loading || !config ? (

@@ -1,7 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { cn } from '../lib/cn'
-import { Card, CardContent, CardHeader } from '../components/ui'
 
 type nav_item = {
   to: string
@@ -51,9 +50,9 @@ const items: nav_item[] = [
 
 function nav_link_class({ isActive }: { isActive: boolean }) {
   return cn(
-    'block rounded-xl border border-border/70 px-4 py-3 transition-colors',
+    'block border-b border-border/70 px-3 py-3 transition-colors',
     'hover:border-accent/50 hover:bg-surface/50',
-    isActive ? 'bg-surface/60 text-foreground' : 'bg-surface/30 text-muted-foreground'
+    isActive ? 'border-accent text-foreground' : 'text-muted-foreground'
   )
 }
 
@@ -93,24 +92,15 @@ function Breadcrumb() {
 }
 
 export default function ExtrasPage() {
-  const location = useLocation()
-  const isHome = location.pathname === '/extras'
-
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="lumen-workspace lumen-reading mx-auto w-full max-w-6xl space-y-6">
       <div>
         <Breadcrumb />
-        <div className="mt-2 text-2xl font-semibold tracking-tight">{isHome ? 'Extras' : ''}</div>
         <div className="mt-1 text-sm text-muted-foreground">Guias, FAQs e informações úteis sobre a Yue.</div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_1fr]">
-        <Card className="h-fit border-accent/20">
-          <CardHeader>
-            <div className="text-base font-semibold">Navegação</div>
-            <div className="mt-1 text-sm text-muted-foreground">Escolha um tópico para ler.</div>
-          </CardHeader>
-          <CardContent className="space-y-2">
+      <div className="space-y-6">
+          <nav className="lumen-extras-tabs" aria-label="Tópicos extras">
             {items.map((item) => (
               <NavLink key={item.to} to={item.to} className={nav_link_class} end={item.to === '/extras'}>
                 <div className="flex items-center gap-3">
@@ -122,8 +112,7 @@ export default function ExtrasPage() {
                 </div>
               </NavLink>
             ))}
-          </CardContent>
-        </Card>
+          </nav>
 
         <div className="min-w-0">
           <Outlet />

@@ -23,4 +23,12 @@ for (const file of walk(join(root,'src')).filter(f=>/\.(tsx?|css)$/.test(f))) {
 }
 assert.ok(css.includes('prefers-reduced-motion: reduce'))
 assert.ok(css.includes(':focus-visible'))
+for (const file of walk(join(root,'src/pages')).filter(f=>f.endsWith('.tsx'))) {
+  const source=readFileSync(file,'utf8')
+  const destinations=[...source.matchAll(/(?:["']id["']|\bid):\s*["'](lumen-[^"']+)["']/g)]
+  for (const [,id] of destinations) {
+    const count=source.split('id="'+id+'"').length-1
+    assert.equal(count,1,'Section destination must be unique: '+id+' in '+file)
+  }
+}
 console.log('Luminous design guard passed')

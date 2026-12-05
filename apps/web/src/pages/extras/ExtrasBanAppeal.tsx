@@ -6,7 +6,7 @@ export default function ExtrasBanAppealPage() {
     <div className="space-y-6">
       <BackLink />
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Apelo de ban</div>
+        <h1 className="lumen-page-title">Apelo de ban</h1>
         <div className="mt-1 text-sm text-muted-foreground">
           Informações e regras sobre pedidos de revisão relacionados ao uso da Yue.
         </div>

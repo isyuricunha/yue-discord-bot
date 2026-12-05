@@ -26,6 +26,16 @@ async function fixture(context, authenticated) {
     if (path === '/api/bot/stats') return route.fulfill({json:{servers:12,users:4321,version:'1.0.0'}})
     if (path === '/api/guilds') return route.fulfill({json:{guilds:[guild]}})
     if (path === '/api/guilds/10002/summary') return route.fulfill({json:{guild}})
+    if (path === '/api/guilds/10002/automod-config') return route.fulfill({json:{config:{wordFilterEnabled:true,bannedWords:[{word:'exemplo',action:'warn'}],capsEnabled:false,linkFilterEnabled:false,linkNoRoleEnabled:false,aiModerationEnabled:false}}})
+    if (path === '/api/guilds/10002/members') return route.fulfill({json:{success:true,total:2,page:1,limit:12,totalPages:1,members:[{id:'1',userId:'10011',username:'Membro Alfa',avatar:null,joinedAt:'2026-12-01T12:00:00Z',warnings:2,notes:'Nota de teste'},{id:'2',userId:'10012',username:'Membro Beta',avatar:null,joinedAt:'2026-12-01T12:00:00Z',warnings:0,notes:null}]}})
+    if (path === '/api/guilds/10002/support') return route.fulfill({json:{config:{enabled:false,title:'Apoios da comunidade',description:'',reminderEnabled:true,reminderDaysBefore:3},plans:[],roleWarnings:[],connection:null,livePixEnabled:false,ownerModeAllowed:false}})
+    if (path === '/api/guilds/10002/support/goal') return route.fulfill({json:{goal:{enabled:false,channelId:null,title:'Meta da comunidade',description:'Apoie os projetos gratuitos',supporterLabel:'Apoiadores',target:50,accentColor:'#e5ff8a',roleIds:[],buttonUrl:null,pinMessage:false},count:17}})
+    if (path === '/api/guilds/10002/support/payments') return route.fulfill({json:{payments:[],nextCursor:null}})
+    if (path === '/api/guilds/10002/support/entitlements') return route.fulfill({json:{entitlements:[],nextCursor:null}})
+    if (path === '/api/guilds/10002/channels') return route.fulfill({json:{channels:[]}})
+    if (path === '/api/guilds/10002/roles') return route.fulfill({json:{roles:[]}})
+    if (path === '/api/guilds/10002/settings-config') return route.fulfill({json:{success:true,config:{locale:'pt-BR',timezone:'America/Sao_Paulo',prefix:'!'}}})
+    if (path === '/api/guilds/10002/welcome-config') return route.fulfill({json:{success:true,config:{welcomeChannelId:null,leaveChannelId:null,welcomeMessage:'Olá!',leaveMessage:'Até logo!'}}})
     if (path.startsWith('/api/')) return route.fulfill({status:404,json:{error:'No fixture for endpoint'}})
     const candidate = resolve(dist, '.'+path)
     if (!candidate.startsWith(resolve(dist)+sep) && candidate !== resolve(dist)) return route.abort()
@@ -56,6 +66,16 @@ try {
       await page.locator('main').waitFor()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Public shell overflow '+label)
       await page.screenshot({path:resolve(out,'public-'+label+'.png')})
+      await page.goto(base+'/docs')
+      await page.getByRole('heading',{name:'Documentação da Yue'}).waitFor()
+      await page.getByRole('navigation',{name:'Seções da documentação'}).getByRole('link',{name:'Guias'}).click()
+      await page.waitForURL('**/docs/guias')
+      await page.screenshot({path:resolve(out,'docs-'+label+'.png')})
+      await page.goto(base+'/extras')
+      await page.getByRole('navigation',{name:'Tópicos extras'}).waitFor()
+      await page.getByRole('heading',{name:'Extras',exact:true}).waitFor()
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Extras overflow '+label)
+      await page.screenshot({path:resolve(out,'extras-'+label+'.png')})
       assert.deepEqual(errors,[])
       console.log('PASS public login, privacy, tokens, reduced motion '+label)
     } finally { await context.close() }
@@ -64,8 +84,10 @@ try {
     try {
       await fixture(authContext,true)
       const page = await authContext.newPage()
+      page.setDefaultTimeout(10000)
       const errors=[]
       page.on('pageerror',e=>errors.push(e.message))
+      page.on('dialog', dialog=>dialog.accept())
       await page.goto(base)
       await page.getByRole('button',{name:'Abrir configurações do servidor Comunidade de teste'}).waitFor()
       const trigger=page.getByRole('button',{name:'Abrir menu de navegação'})
@@ -88,10 +110,50 @@ try {
       await trigger.click()
       await atlas.getByRole('link',{name:'Apoios',exact:true}).waitFor()
       assert.equal(await atlas.getByRole('link',{name:'Apoios',exact:true}).getAttribute('href'),'/guild/10002/support')
+      await atlas.getByRole('textbox',{name:'Filtrar módulos'}).fill('moderacao')
+      assert.ok(await atlas.getByRole('link',{name:'Moderação',exact:true}).isVisible())
+      assert.equal(await atlas.getByRole('link',{name:'Apoios',exact:true}).count(),0)
+      await atlas.getByRole('textbox',{name:'Filtrar módulos'}).fill('sem resultado 123')
+      await atlas.getByText('Nenhum módulo encontrado.').waitFor()
+      await atlas.getByRole('textbox',{name:'Filtrar módulos'}).fill('')
       await page.screenshot({path:resolve(out,'guild-atlas-'+label+'.png')})
       await page.keyboard.press('Escape')
       await atlas.waitFor({state:'hidden'})
       assert.equal(new URL(page.url()).pathname,'/guild/10002','Escape must not navigate away from guild')
+      for (const [route,heading,ready] of [
+        ['automod','AutoMod','exemplo'], ['members','Membros','Membro Alfa'], ['support','Apoios','Apoios da comunidade'],
+        ['settings','Configurações','Português (Brasil)'], ['welcome','Boas-vindas','Mensagens'],
+      ]) {
+        await page.goto(base+'/guild/10002/'+route)
+        await page.getByRole('heading',{name:heading,exact:true}).waitFor()
+        if (route==='members') await page.getByText(ready,{exact:true}).waitFor()
+        if (route==='settings') await page.getByRole('button',{name:'Idioma'}).waitFor()
+        if (route==='welcome') {
+          await page.getByText('Olá!',{exact:true}).waitFor()
+          await page.getByRole('button',{name:'Visualizar mensagem'}).click()
+          await page.getByRole('heading',{name:'Visualização'}).waitFor()
+          assert.ok(await page.locator('.lumen-preview-pane').isVisible())
+        }
+        if (route==='automod') {
+          await page.getByText(ready,{exact:true}).waitFor()
+          const index=page.getByRole('navigation',{name:'Seções desta página'})
+          const input=page.getByPlaceholder('Digite uma palavra...')
+          await input.fill('rascunho')
+          await index.getByRole('button',{name:'CAPS',exact:true}).click()
+          assert.ok(await page.locator('#lumen-automod-caps').evaluate(el=>el===document.activeElement))
+          assert.equal(await input.inputValue(),'rascunho')
+          await page.evaluate(()=>document.querySelector('.scrollbar-yue').scrollTop=0)
+        }
+        if (route==='support') {
+          await page.getByRole('progressbar',{name:'Progresso da meta'}).waitFor()
+          assert.equal(await page.getByRole('progressbar',{name:'Progresso da meta'}).getAttribute('aria-valuenow'),'34')
+          await page.getByRole('navigation',{name:'Seções desta página'}).getByRole('button',{name:'Pagamentos',exact:true}).click()
+          assert.ok(await page.locator('#lumen-support-payments').evaluate(el=>el===document.activeElement))
+          await page.evaluate(()=>document.querySelector('.scrollbar-yue').scrollTop=0)
+        }
+        assert.ok(await page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Main overflow '+route+' '+label)
+        await page.screenshot({path:resolve(out,route+'-'+label+'.png')})
+      }
       assert.deepEqual(errors,[])
       console.log('PASS authenticated fixture dashboard, atlas, Escape and focus '+label)
     } finally { await authContext.close() }

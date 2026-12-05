@@ -127,7 +127,7 @@ export default function GiveawayEntryEditPage() {
   }, [data?.tokenExpiresAt])
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="lumen-workspace lumen-studio mx-auto w-full max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(-1)} className="h-11 lg:h-10">
@@ -136,7 +136,7 @@ export default function GiveawayEntryEditPage() {
           </Button>
 
           <div>
-            <div className="text-xl font-semibold tracking-tight">Editar escolhas do sorteio</div>
+            <h1 className="lumen-page-title text-foreground">Editar escolhas do sorteio</h1>
             <div className="text-sm text-muted-foreground">Link temporário</div>
           </div>
         </div>

@@ -63,7 +63,7 @@ export default function MembersPage() {
   const has_filters = searchTerm.trim().length > 0 || warningFilter !== 'all'
 
   return (
-    <ModuleLayout>
+    <ModuleLayout className="lumen-workspace lumen-ledger">
       <PageHeader
         icon={User}
         title="Membros"
@@ -131,7 +131,7 @@ export default function MembersPage() {
       </Card>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="lumen-directory">
           {Array.from({ length: 9 }).map((_, index) => (
             <Card key={index} className="overflow-hidden">
               <CardContent className="p-5">
@@ -153,11 +153,11 @@ export default function MembersPage() {
         />
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="lumen-directory">
             {members.map((member) => (
-              <Card key={member.id} className="group transition-colors hover:border-accent/50">
-                <CardContent className="p-5">
-                  <div className="flex items-start gap-4">
+              <Card key={member.id} className="lumen-directory-entry group transition-colors hover:border-accent/50">
+                <CardContent className="lumen-directory-content p-5">
+                  <div className="flex min-w-0 items-start gap-4">
                     {member.avatar ? (
                       <img
                         src={`https://cdn.discordapp.com/avatars/${member.userId}/${member.avatar}.png`}
@@ -179,7 +179,7 @@ export default function MembersPage() {
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between gap-3">
+                  <div className="lumen-directory-actions flex flex-wrap items-center justify-between gap-3">
                     <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-surface/50 px-3 py-1 text-xs">
                       <AlertTriangle className="h-4 w-4 text-accent" />
                       <span className="font-semibold">{member.warnings}</span>
@@ -193,7 +193,7 @@ export default function MembersPage() {
                   </div>
 
                   {member.notes && (
-                    <div className="mt-4 rounded-xl border border-border/70 bg-surface/40 px-4 py-3 text-sm text-muted-foreground">
+                    <div className="lumen-directory-note rounded-xl border border-border/70 bg-surface/40 px-4 py-3 text-sm text-muted-foreground">
                       <span className="font-semibold text-foreground">Notas:</span> {member.notes}
                     </div>
                   )}

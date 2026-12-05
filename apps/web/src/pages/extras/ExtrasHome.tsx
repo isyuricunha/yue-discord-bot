@@ -40,7 +40,7 @@ export default function ExtrasHomePage() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Extras</div>
+        <h1 className="lumen-page-title">Extras</h1>
         <div className="mt-1 text-sm text-muted-foreground">
           Conteúdo público com guias e FAQs sobre a Yue.
         </div>

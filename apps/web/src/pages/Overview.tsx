@@ -82,7 +82,7 @@ export default function OverviewPage() {
   const is_error = isGuildError || isStatsError
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-insights mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}`)} className="h-11 lg:h-10">
@@ -102,9 +102,9 @@ export default function OverviewPage() {
               <div className="h-11 w-11 rounded-full border border-border/70 bg-surface/60" />
             )}
             <div className="min-w-0">
-              <div className="truncate text-xl font-semibold tracking-tight">
-                {is_loading ? <Skeleton className="h-6 w-52" /> : guild?.name || 'Guild'}
-              </div>
+              <h1 className="lumen-page-title">
+                {is_loading ? <span>Carregando servidor…</span> : guild?.name || 'Guild'}
+              </h1>
               <div className="mt-1 text-sm text-muted-foreground">Visão geral</div>
             </div>
           </div>
@@ -129,7 +129,7 @@ export default function OverviewPage() {
 
       <Card>
         <CardContent className="p-6">
-          <div className="text-sm font-medium">Ações rápidas</div>
+          <h2 className="lumen-section-heading">Ações rápidas</h2>
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
             <button
               onClick={() => navigate(`/guild/${guildId}/automod`)}
@@ -192,7 +192,7 @@ export default function OverviewPage() {
                 <div className="text-sm text-muted-foreground">Total de membros</div>
                 <Users className="h-4 w-4 text-muted-foreground" />
               </div>
-              <div className="mt-2 text-2xl font-semibold">{stats?.totalMembers?.toLocaleString() || '0'}</div>
+              <div className="mt-2 lumen-stat-value">{stats?.totalMembers?.toLocaleString() || '0'}</div>
             </CardContent>
           </Card>
 
@@ -202,7 +202,7 @@ export default function OverviewPage() {
                 <div className="text-sm text-muted-foreground">Ações (7 dias)</div>
                 <Shield className="h-4 w-4 text-muted-foreground" />
               </div>
-              <div className="mt-2 text-2xl font-semibold">{stats?.moderationActions7d || '0'}</div>
+              <div className="mt-2 lumen-stat-value">{stats?.moderationActions7d || '0'}</div>
             </CardContent>
           </Card>
 
@@ -212,7 +212,7 @@ export default function OverviewPage() {
                 <div className="text-sm text-muted-foreground">Sorteios ativos</div>
                 <Trophy className="h-4 w-4 text-muted-foreground" />
               </div>
-              <div className="mt-2 text-2xl font-semibold">{stats?.activeGiveaways || '0'}</div>
+              <div className="mt-2 lumen-stat-value">{stats?.activeGiveaways || '0'}</div>
             </CardContent>
           </Card>
 
@@ -222,7 +222,7 @@ export default function OverviewPage() {
                 <div className="text-sm text-muted-foreground">Palavras bloqueadas</div>
                 <AlertCircle className="h-4 w-4 text-muted-foreground" />
               </div>
-              <div className="mt-2 text-2xl font-semibold">{stats?.bannedWords || '0'}</div>
+              <div className="mt-2 lumen-stat-value">{stats?.bannedWords || '0'}</div>
             </CardContent>
           </Card>
         </div>
@@ -278,7 +278,7 @@ export default function OverviewPage() {
 
       <Card>
         <CardContent className="p-6">
-          <div className="text-sm font-medium">Ações recentes</div>
+          <h2 className="lumen-section-heading">Ações recentes</h2>
 
           {!stats?.recentActions || stats.recentActions.length === 0 ? (
             <div className="mt-4">

@@ -25,7 +25,7 @@ export default function ExtrasPlaceholdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Placeholders & variáveis</div>
+        <h1 className="lumen-page-title">Placeholders & variáveis</h1>
         <div className="mt-1 text-sm text-muted-foreground">
           Use placeholders para deixar mensagens dinâmicas (ex: mencionar o usuário, mostrar nível, etc.).
         </div>

@@ -1,3 +1,4 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -231,7 +232,7 @@ export default function AutoModPage() {
   }
 
   return (
-    <ModuleLayout>
+    <ModuleLayout className="lumen-workspace lumen-rules">
       <PageHeader
         icon={Shield}
         title="AutoMod"
@@ -259,9 +260,17 @@ export default function AutoModPage() {
         />
       )}
 
+      {!isLoading && !isError && <div className="lumen-rule-strip" aria-label="Filtros configurados">
+        <div><span>Palavras</span><strong>{config.wordFilterEnabled ? 'Ativo' : 'Inativo'}</strong></div>
+        <div><span>CAPS</span><strong>{config.capsEnabled ? 'Ativo' : 'Inativo'}</strong></div>
+        <div><span>Palavras cadastradas</span><strong>{(config.bannedWords || []).length}</strong></div>
+      </div>}
+
+      <SectionIndex sections={[{"id": "lumen-automod-actions", "label": "Ações"}, {"id": "lumen-automod-words", "label": "Palavras"}, {"id": "lumen-automod-caps", "label": "CAPS"}, {"id": "lumen-automod-links", "label": "Links"}, {"id": "lumen-automod-ai", "label": "IA"}]} />
+
       <Card>
         <CardContent className="space-y-3 p-6">
-          <div className="text-sm font-semibold">O que significa cada ação?</div>
+          <h2 id="lumen-automod-actions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">O que significa cada ação?</h2>
           <div className="text-sm text-muted-foreground">
             Em todas as ações abaixo, o AutoMod <span className="font-semibold text-foreground">sempre deleta a mensagem</span> primeiro.
             Depois, ele aplica a punição escolhida.
@@ -284,7 +293,7 @@ export default function AutoModPage() {
             <div className="flex items-center gap-3">
               <AlertTriangle className="h-5 w-5 text-accent" />
               <div>
-                <div className="text-sm font-semibold">Filtro de palavras</div>
+                <h2 id="lumen-automod-words" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Filtro de palavras</h2>
                 <div className="text-xs text-muted-foreground">Punir mensagens contendo palavras proibidas</div>
               </div>
             </div>
@@ -355,7 +364,7 @@ export default function AutoModPage() {
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">🔠</span>
               <div>
-                <div className="text-sm font-semibold">Anti-CAPS</div>
+                <h2 id="lumen-automod-caps" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Anti-CAPS</h2>
                 <div className="text-xs text-muted-foreground">Punir mensagens com excesso de letras maiúsculas</div>
               </div>
             </div>
@@ -427,7 +436,7 @@ export default function AutoModPage() {
           <div className="flex items-center gap-3">
             <LinkIcon className="h-5 w-5 text-accent" />
             <div>
-              <div className="text-sm font-semibold">Proteção de links</div>
+              <h2 id="lumen-automod-links" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Proteção de links</h2>
               <div className="text-xs text-muted-foreground">
                 Detecta links localmente, sem consultar serviços externos.
               </div>
@@ -673,7 +682,7 @@ export default function AutoModPage() {
               <div className="flex items-center gap-3">
                 <Bell className="h-5 w-5 text-accent" />
                 <div>
-                  <div className="text-sm font-semibold">Aviso no canal</div>
+                  <h2 id="lumen-automod-channel" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Aviso no canal</h2>
                   <div className="text-xs text-muted-foreground">
                     Publica um aviso mencionando o usuário depois de remover a mensagem.
                   </div>
@@ -697,7 +706,7 @@ export default function AutoModPage() {
             <div className="flex items-center gap-3">
               <BrainCircuit className="h-5 w-5 text-accent" />
               <div>
-                <div className="text-sm font-semibold">Moderação por IA</div>
+                <h2 id="lumen-automod-ai" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Moderação por IA</h2>
                 <div className="text-xs text-muted-foreground">
                   Analisa texto e imagens automaticamente e remove conteúdo impróprio.
                 </div>

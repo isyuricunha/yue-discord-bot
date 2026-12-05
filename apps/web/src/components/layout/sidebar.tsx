@@ -161,13 +161,20 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: sidebar_props) {
     ]
     : []
 
+  const [filter, setFilter] = React.useState('')
   const closeRef = React.useRef<HTMLButtonElement>(null)
   React.useEffect(() => {
     if (mobileOpen) closeRef.current?.focus()
+    else setFilter('')
   }, [mobileOpen])
   if (!mobileOpen) return null
 
+  const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR')
+  const query = normalize(filter.trim())
   const sections = [{ title: 'Seu espaço', items: base }, ...guild_sections]
+    .map(section => ({ ...section, items: section.items.filter(item => !query || normalize(item.label + ' ' + section.title).includes(query)) }))
+    .filter(section => section.items.length > 0)
+  const showExtras = !query || 'extras'.includes(query)
   return (
     <nav id="sidebar" className="lumen-atlas" aria-label="Atlas de módulos">
       <div className="mx-auto w-full max-w-7xl">
@@ -178,6 +185,11 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: sidebar_props) {
           </div>
           <button ref={closeRef} type="button" onClick={onMobileClose} className="grid h-11 w-11 place-items-center rounded-full border border-border" aria-label="Fechar menu de navegação"><X className="h-5 w-5" /></button>
         </div>
+        <div className="lumen-atlas-search">
+          <input aria-label="Filtrar módulos" value={filter} onChange={event => setFilter(event.target.value)} placeholder="Encontre um módulo…" />
+          <span className="text-xs text-muted-foreground" aria-live="polite">{sections.reduce((total, section) => total + section.items.length, 0) + Number(showExtras)} módulos</span>
+        </div>
+        {sections.length === 0 && !showExtras && <p role="status" className="py-8 text-muted-foreground">Nenhum módulo encontrado.</p>}
         <div className="lumen-atlas-grid">
           {sections.map((section) => (
             <section key={section.title} className="lumen-atlas-section">
@@ -187,9 +199,10 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: sidebar_props) {
                   {item.icon}<span>{item.label}</span>
                 </NavLink>
               ))}
-              {section.title === 'Seu espaço' && <a href="/extras" target="_blank" rel="noopener noreferrer" className="lumen-atlas-link" aria-label="Open Extras in a new tab"><ExternalLink className="h-4 w-4" />Extras</a>}
+              {section.title === 'Seu espaço' && showExtras && <a href="/extras" target="_blank" rel="noopener noreferrer" className="lumen-atlas-link" aria-label="Open Extras in a new tab"><ExternalLink className="h-4 w-4" />Extras</a>}
             </section>
           ))}
+          {showExtras && !sections.some(section => section.title === 'Seu espaço') && <section className="lumen-atlas-section"><a href="/extras" target="_blank" rel="noopener noreferrer" className="lumen-atlas-link" aria-label="Open Extras in a new tab"><ExternalLink className="h-4 w-4" />Extras</a></section>}
         </div>
       </div>
     </nav>

@@ -155,7 +155,7 @@ export default function GiveawayDetailsPage() {
   })
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-community mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/giveaways`)} className="h-11 lg:h-10">
@@ -164,7 +164,7 @@ export default function GiveawayDetailsPage() {
           </Button>
 
           <div>
-            <div className="text-xl font-semibold tracking-tight">Sorteio</div>
+            <h1 className="lumen-page-title text-foreground">Sorteio</h1>
             <div className="text-sm text-muted-foreground">Detalhes</div>
           </div>
         </div>

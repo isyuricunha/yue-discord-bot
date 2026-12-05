@@ -1,3 +1,4 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { useState } from 'react'
 import { Command, Edit3, MessageSquare, Plus, Save, Trash2, X } from 'lucide-react'
 import { useParams } from 'react-router-dom'
@@ -132,24 +133,26 @@ export default function CustomCommandsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-studio mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <Command className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Comandos Customizados</div>
+            <h1 className="lumen-page-title text-foreground">Comandos Customizados</h1>
             <div className="text-sm text-muted-foreground">Crie atalhos e respostas automáticas interagindo com a Yue</div>
           </div>
         </div>
       </div>
 
+      <SectionIndex sections={[{"id": "lumen-customcommands-create", "label": "Criar"}, {"id": "lumen-customcommands-active", "label": "Comandos ativos"}]} />
+
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
         <Card className="stagger-item border-accent/20 lg:col-span-2 h-fit">
           <CardContent className="space-y-4 p-6">
             <div>
-              <div className="text-sm font-semibold">Novo Comando</div>
+              <h2 id="lumen-customcommands-create" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Novo Comando</h2>
               <div className="mt-1 text-xs text-muted-foreground">O bot responderá exatamente com esse texto.</div>
             </div>
 
@@ -193,7 +196,7 @@ export default function CustomCommandsPage() {
         <Card className="stagger-item border-accent/20 lg:col-span-3">
           <CardContent className="space-y-4 p-6">
             <div>
-              <div className="text-sm font-semibold">Comandos Ativos</div>
+              <h2 id="lumen-customcommands-active" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Comandos Ativos</h2>
               <div className="mt-1 text-xs text-muted-foreground">Lista de respostas automáticas configuradas neste servidor.</div>
             </div>
 

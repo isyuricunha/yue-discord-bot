@@ -122,7 +122,7 @@ export default function MusicPage() {
       <div className="mx-auto max-w-5xl space-y-6 p-5">
       <div className="flex items-center gap-3">
         <ListMusic className="h-6 w-6 text-accent" />
-        <h1 className="text-2xl font-bold tracking-tight">Player de Música</h1>
+        <h1 className="lumen-page-title">Player de Música</h1>
       </div>
 
       <div className="grid gap-6 md:grid-cols-12">

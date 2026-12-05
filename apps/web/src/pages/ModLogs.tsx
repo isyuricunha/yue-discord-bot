@@ -239,7 +239,7 @@ export default function ModLogsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/overview`)} className="h-11 lg:h-10">
@@ -247,7 +247,7 @@ export default function ModLogsPage() {
             <span className="hidden sm:inline">Voltar</span>
           </Button>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Logs de moderação</div>
+            <h1 className="lumen-page-title text-foreground">Logs de moderação</h1>
             <div className="mt-1 text-sm text-muted-foreground">Histórico de ações de moderação</div>
           </div>
         </div>
@@ -284,7 +284,7 @@ export default function ModLogsPage() {
         <CardContent className="space-y-6 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0">
-              <div className="text-sm font-semibold">Configuração</div>
+              <h2 id="lumen-modlogs-configuration" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Configuração</h2>
               <div className="mt-1 text-xs text-muted-foreground">Configure onde o bot enviará os logs e o template padrão.</div>
             </div>
 
