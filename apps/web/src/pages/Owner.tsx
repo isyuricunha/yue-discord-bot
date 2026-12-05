@@ -1,7 +1,7 @@
 import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { Ban, Crown, ExternalLink, LogOut, RefreshCw, Search, Send, Settings, Shield, Sparkles, Users } from 'lucide-react'
 
@@ -716,8 +716,8 @@ export default function OwnerPage() {
       </Card>
         </>) },
         { id: "guilds", label: "Servidores", description: "Consulte e gerencie os servidores da instalação.", content: (<>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative w-full sm:max-w-md">
+      <div className="lunar-owner-filters">
+        <div className="lunar-owner-search relative min-w-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
@@ -728,8 +728,8 @@ export default function OwnerPage() {
           />
         </div>
 
-        <div className="w-full sm:w-56">
-          <Select value={sort} onValueChange={(value) => setSort(value as typeof sort)}>
+        <div className="min-w-0">
+          <Select aria-label="Ordenar servidores" value={sort} onValueChange={(value) => setSort(value as typeof sort)}>
             <option value="name_asc">Nome (A-Z)</option>
             <option value="name_desc">Nome (Z-A)</option>
             <option value="added_desc">Mais recentes</option>
@@ -737,33 +737,36 @@ export default function OwnerPage() {
           </Select>
         </div>
 
-        <div className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:grid-cols-2">
+        <label className="lunar-owner-date">
+          <span>Adicionado a partir de</span>
           <Input
             type="date"
             value={added_from}
             onChange={(e) => setAddedFrom(e.target.value)}
             aria-label="Filtrar por data de instalação (início)"
           />
+        </label>
+        <label className="lunar-owner-date">
+          <span>Adicionado até</span>
           <Input
             type="date"
             value={added_to}
             onChange={(e) => setAddedTo(e.target.value)}
             aria-label="Filtrar por data de instalação (fim)"
           />
-        </div>
-
-        <div className="text-sm text-muted-foreground">
+        </label>
+      </div>
+      <div className="text-sm text-muted-foreground" aria-live="polite">
           {isLoading ? 'Carregando…' : `${filtered.length} servidor(es)`}
-        </div>
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="lunar-owner-guild-grid">
           {Array.from({ length: 9 }).map((_, i) => (
             <Card key={i} className="overflow-hidden">
               <CardContent className="p-5">
                 <div className="flex items-center gap-4">
-                  <Skeleton className="h-14 w-14 rounded-2xl" />
+                  <Skeleton className="h-14 w-14 shrink-0 rounded-2xl" />
                   <div className="min-w-0 flex-1">
                     <Skeleton className="h-4 w-3/4" />
                     <Skeleton className="mt-2 h-3 w-1/2" />
@@ -774,12 +777,11 @@ export default function OwnerPage() {
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="lunar-owner-guild-grid">
           {filtered.map((g) => (
             <Card
               key={g.id}
-              className="group cursor-pointer transition-colors hover:border-accent/50"
-              onClick={() => navigate(`/guild/${g.id}`)}
+              className="lunar-owner-guild-card group"
             >
               <CardContent className="p-5">
                 <div className="flex items-center gap-4">
@@ -790,28 +792,30 @@ export default function OwnerPage() {
                       className="h-14 w-14 rounded-2xl"
                     />
                   ) : (
-                    <div className="grid h-14 w-14 place-items-center rounded-2xl border border-border/80 bg-surface/70 text-lg font-semibold">
+                    <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-border/80 bg-surface/70 text-lg font-semibold">
                       <span className="text-accent">{g.name.charAt(0)}</span>
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-base font-semibold tracking-tight group-hover:text-foreground">
+                    <Link to={`/guild/${g.id}`} className="lunar-owner-guild-name block text-base font-semibold tracking-tight hover:text-accent">
                       {g.name}
-                    </div>
-                    <div className="mt-1 truncate text-xs text-muted-foreground">{g.id}</div>
+                    </Link>
+                    <div className="mt-1 break-all text-xs text-muted-foreground">{g.id}</div>
                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      {g.ownerId ? <span className="truncate" title={g.ownerId}>Owner: @...{g.ownerId.slice(-5)}</span> : null}
+                      {g.ownerId ? <span className="truncate" title={g.ownerId}>Responsável: @...{g.ownerId.slice(-5)}</span> : null}
                       {format_added_at(g.addedAt) ? <span>Adicionado: {format_added_at(g.addedAt)}</span> : null}
                       {blocked_set.has(g.id) && <span className="font-semibold text-danger">Bloqueado</span>}
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="lunar-owner-action-group">
+                  <div className="lunar-owner-action-heading">Acessar módulos</div>
+                  <div className="lunar-owner-actions" role="group" aria-label={`Módulos de ${g.name}`}>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -824,7 +828,7 @@ export default function OwnerPage() {
                   </Button>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -837,7 +841,7 @@ export default function OwnerPage() {
                   </Button>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -850,7 +854,7 @@ export default function OwnerPage() {
                   </Button>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -861,9 +865,14 @@ export default function OwnerPage() {
                     <Settings className="h-4 w-4" />
                     Configurações
                   </Button>
+                  </div>
+                </div>
+                <div className="lunar-owner-action-group">
+                  <div className="lunar-owner-action-heading">Gerenciar servidor</div>
+                  <div className="lunar-owner-actions" role="group" aria-label={`Gerenciar ${g.name}`}>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -878,8 +887,8 @@ export default function OwnerPage() {
 
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
-                    variant={blocked_set.has(g.id) ? 'outline' : 'outline'}
+                    size="sm" className="lunar-owner-action"
+                    variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
                       event.stopPropagation()
@@ -894,7 +903,7 @@ export default function OwnerPage() {
 
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -908,7 +917,7 @@ export default function OwnerPage() {
                   </Button>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="ghost"
                     onClick={(event) => {
                       event.preventDefault()
@@ -926,6 +935,7 @@ export default function OwnerPage() {
                     <Crown className="h-4 w-4" />
                     Copiar ID
                   </Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>

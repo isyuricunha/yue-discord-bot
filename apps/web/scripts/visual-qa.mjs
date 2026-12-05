@@ -13,7 +13,9 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url))
 const out = process.env.VISUAL_QA_OUT || fileURLToPath(new URL('../e2e-output/visual-qa/', import.meta.url))
 mkdirSync(out, { recursive: true })
 const user = { userId: '10001', username: 'Luminous QA', discriminator: '0', avatar: null, guilds: ['10002'], isOwner: true }
-const guild = { id: '10002', name: 'Comunidade de teste', icon: null, owner: true }
+const guild = { id: '10002', name: 'Comunidade de teste', icon: null, owner: true, ownerId:'10001', addedAt:'2026-11-01T12:00:00Z' }
+const populatedGuilds = [guild,...['Comunidade com nome bastante longo','Servidor de testes B','Grupo de amigos','Servidor internacional'].map((name,i)=>({id:String(900000000000000003n+BigInt(i)),name,icon:null,owner:true,ownerId:String(900000000000000020n+BigInt(i)),addedAt:'2026-11-02T12:00:00Z'}))]
+
 const mime = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.woff2':'font/woff2', '.json':'application/json', '.webmanifest':'application/manifest+json' }
 
 async function fixture(context, authenticated) {
@@ -25,7 +27,7 @@ async function fixture(context, authenticated) {
     if (path === '/env.js') return route.fulfill({ contentType:'application/javascript', body:'window.__ENV__ = {apiUrl: "https://luminous.test", discordClientId: "10000"}' })
     if (path === '/api/auth/me') return route.fulfill(authenticated ? {json:user} : {status:401,json:{error:'Unauthorized'}})
     if (path === '/api/bot/stats') return route.fulfill({json:{servers:12,users:4321,version:'1.0.0'}})
-    if (path === '/api/guilds') return route.fulfill({json:{guilds:[guild]}})
+    if (path === '/api/guilds') return route.fulfill({json:{guilds:populatedGuilds}})
     if (path === '/api/guilds/10002/summary') return route.fulfill({json:{guild}})
     if (path === '/api/guilds/10002/stats') return route.fulfill({json:{totalMembers:3742,moderationActions7d:47,moderationActions30d:88,activeGiveaways:3,totalGiveaways:12,bannedWords:5,recentActions:[{id:'a',action:'warn',userId:'10011',moderatorId:'10001',reason:'Regra de teste',createdAt:'2026-12-04T12:00:00Z',userName:'Membro Alfa'},{id:'b',action:'ban',userId:'10012',moderatorId:'10001',reason:null,createdAt:'2026-12-04T12:10:00Z',userName:'Membro Beta'}],actionsByType:{warn:28,ban:3,kick:5,mute:11},chartData:[3,5,4,8,6,12,14].map((n,i)=>({date:'0'+(i+1)+'/12',newMembers:n,moderationActions:i,economy:0}))}})
 
@@ -83,7 +85,7 @@ async function fixture(context, authenticated) {
       '/api/badges':{badges:[]},
       '/api/fanarts':{fanArts:[],total:0},
       '/api/fanarts/pending':{fanArts:[],total:0},
-      '/api/owner/guilds/blocked':{blockedGuildIds:[]},
+      '/api/owner/guilds/blocked':{blockedGuildIds:['900000000000000004']},
       '/api/owner/diagnostics':{guilds:[],internalBotApi:{status:'up'}},
       '/api/owner/bot/presence':{presence:{status:'online',activities:[]}},
       '/api/owner/bot/app-description':{appDescription:null},
@@ -101,7 +103,7 @@ async function fixture(context, authenticated) {
 const opts = process.env.CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROMIUM_EXECUTABLE} : {}
 const browser = await chromium.launch({headless:true,...opts})
 try {
-  for (const [width,height,label] of [[1440,900,'desktop'],[768,900,'tablet'],[375,812,'mobile']]) {
+  for (const [width,height,label] of [[1440,900,'desktop'],[768,900,'tablet'],[375,812,'mobile'],[1304,768,'compact-desktop']]) {
     if (process.env.VISUAL_QA_VIEWPORT && process.env.VISUAL_QA_VIEWPORT !== label) continue
     const context = await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'})
     try {
@@ -260,6 +262,35 @@ try {
           const panelId=await tab.getAttribute('aria-controls')
           assert.ok(await page.locator('[id='+JSON.stringify(panelId)+']').isVisible(),path)
           assert.ok(await page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Tab overflow '+path+' '+label+' '+i)
+        }
+        if(route==='/owner'){
+          await page.getByRole('tab',{name:'Servidores',exact:true}).click()
+          await page.getByText('5 servidor(es)',{exact:true}).waitFor()
+          const cards=page.locator('main .lumen-card').filter({has:page.getByRole('button',{name:'Copiar ID',exact:true})})
+          assert.equal(await cards.count(),5)
+          for(const card of await cards.all()){
+            const checks=await card.evaluate(el=>{
+              const rect=el.getBoundingClientRect()
+              const buttons=[...el.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().width>0)
+              return {count:buttons.length,failures:buttons.flatMap((b,i)=>{
+                const r=b.getBoundingClientRect()
+                const content=b.firstElementChild?.getBoundingClientRect()
+                const overlaps=buttons.some((other,j)=>{if(i===j)return false;const o=other.getBoundingClientRect();return Math.min(r.right,o.right)-Math.max(r.left,o.left)>1&&Math.min(r.bottom,o.bottom)-Math.max(r.top,o.top)>1})
+                return r.left<rect.left-1||r.right>rect.right+1||r.width<40||overlaps||(content&&(content.left<r.left-1||content.right>r.right+1))?[b.textContent.trim()]:[]
+              })}
+            })
+            assert.equal(checks.count,8)
+            assert.deepEqual(checks.failures,[],'Owner card action overflow '+label)
+          }
+          await page.screenshot({path:resolve(out,'owner-populated-'+label+'.png')})
+          await cards.first().screenshot({path:resolve(out,'owner-card-'+label+'.png')})
+          const search=page.getByRole('textbox',{name:'Buscar guild por nome, ID ou ownerId'})
+          await search.fill('Servidor internacional')
+          await page.getByText('1 servidor(es)',{exact:true}).waitFor()
+          assert.equal(await cards.count(),1)
+          await search.clear()
+          await page.getByText('5 servidor(es)',{exact:true}).waitFor()
+          assert.equal(await cards.count(),5)
         }
         if(count) await tabs.first().click()
         assert.equal(new URL(page.url()).pathname,path,'Unexpected redirect')
