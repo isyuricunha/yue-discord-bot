@@ -131,49 +131,6 @@ async function find_giveaway_by_identifier(input: { guildId: string; identifier:
   })
 }
 
-function assignPrizes(winners: any[], availableItems: string[]): any[] {
-  const assignedPrizes = new Set<string>()
-  const results: any[] = []
-
-  for (const winner of winners) {
-    const choices = (winner.choices as string[]) || []
-    let assignedPrize: string | null = null
-    let prizeIndex: number | null = null
-
-    // Tentar atribuir a primeira escolha disponível
-    for (const choice of choices) {
-      if (!assignedPrizes.has(choice)) {
-        assignedPrize = choice
-        prizeIndex = availableItems.indexOf(choice)
-        assignedPrizes.add(choice)
-        break
-      }
-    }
-
-    // Se não conseguiu pelas preferências, pegar qualquer item disponível
-    if (!assignedPrize) {
-      for (let i = 0; i < availableItems.length; i++) {
-        const item = availableItems[i]
-        if (!assignedPrizes.has(item)) {
-          assignedPrize = item
-          prizeIndex = i
-          assignedPrizes.add(item)
-          break
-        }
-      }
-    }
-
-    results.push({
-      userId: winner.userId,
-      username: winner.username,
-      prize: assignedPrize,
-      prizeIndex,
-    })
-  }
-
-  return results
-}
-
 export async function execute(interaction: ChatInputCommandInteraction) {
   const subcommand = interaction.options.getSubcommand()
   
@@ -354,144 +311,15 @@ async function handleEnd(interaction: ChatInputCommandInteraction) {
   try {
     const giveaway = await find_giveaway_by_identifier({ guildId, identifier })
 
-    const giveaway_with_entries = giveaway
-      ? await prisma.giveaway.findUnique({
-          where: { id: giveaway.id },
-          include: { entries: true },
-        })
-      : null
-
-    const resolved_giveaway = giveaway_with_entries
-
-    if (!resolved_giveaway) {
-      return interaction.editReply('❌ Sorteio não encontrado!')
-    }
-
-    const giveawayId = resolved_giveaway.id
-
-    if (resolved_giveaway.ended) {
-      return interaction.editReply('❌ Este sorteio já foi finalizado!')
-    }
-
-    // Selecionar vencedores
-    const eligibleEntries = resolved_giveaway.entries.filter(e => !e.disqualified)
-
-    if (eligibleEntries.length === 0) {
-      await prisma.giveaway.update({
-        where: { id: giveawayId },
-        data: { ended: true },
-      })
-      return interaction.editReply('❌ Nenhum participante elegível!')
-    }
-
-    // Sortear vencedores
-    const winnerCount = Math.min(resolved_giveaway.maxWinners, eligibleEntries.length)
-    const selectedWinners = draw_giveaway_winners(eligibleEntries, winnerCount)
-
-    // Distribuir prêmios se for lista
-    let winnersData: any[] = []
-    if (resolved_giveaway.format === 'list' && resolved_giveaway.availableItems) {
-      winnersData = assignPrizes(selectedWinners, resolved_giveaway.availableItems as string[])
-    } else {
-      winnersData = selectedWinners.map(w => ({
-        userId: w.userId,
-        username: w.username,
-        prize: null,
-        prizeIndex: null,
-      }))
-    }
-
-    // Salvar no banco
-    await prisma.$transaction([
-      ...winnersData.map(w => 
-        prisma.giveawayWinner.create({
-          data: {
-            giveawayId,
-            userId: w.userId,
-            username: w.username,
-            prize: w.prize,
-            prizeIndex: w.prizeIndex,
-          },
-        })
-      ),
-      prisma.giveaway.update({
-        where: { id: giveawayId },
-        data: { ended: true },
-      }),
-    ])
-
-    // Anunciar
-    let winnerMentions = ''
-    if (resolved_giveaway.format === 'list' && winnersData[0]?.prize) {
-      winnerMentions = winnersData.map(w => `<@${w.userId}>: **${w.prize}**`).join('\n')
-    } else {
-      winnerMentions = winnersData.map(w => `<@${w.userId}>`).join(', ')
-    }
-
-    const rawChannel = await interaction.client.channels.fetch(resolved_giveaway.channelId)
-    const channel = getSendableChannel(rawChannel)
-    if (channel) {
-      const embed = new EmbedBuilder()
-        .setTitle(`🎊 Sorteio Finalizado: ${resolved_giveaway.title}`)
-        .setDescription(`**Vencedores:**\n${winnerMentions}`)
-        .setColor(0x10B981)
-        .setTimestamp()
-      
-      await channel.send({ embeds: [embed] })
-    }
-    
-    // Enviar DM para vencedores
-    const guild = await interaction.guild?.fetch().catch(() => null)
-    const serverName = guild?.name || 'Servidor desconhecido'
-    
-    for (const winner of winnersData) {
-      try {
-        const user = await interaction.client.users.fetch(winner.userId)
-        
-        const winnerEmbed = new EmbedBuilder()
-          .setColor(0x9333ea)
-          .setTitle('🎉 Parabéns! Você ganhou um sorteio!')
-          .setDescription(`Você foi selecionado como vencedor no sorteio: **${resolved_giveaway.title}**`)
-          .addFields(
-            { name: '🎁 Sorteio', value: resolved_giveaway.title, inline: true },
-            { name: '🏠 Servidor', value: serverName, inline: true },
-            ...(winner.prize
-              ? [{ name: '🎯 Prêmio', value: winner.prize, inline: false } as any]
-              : []
-            ),
-            {
-              name: '📅 Data',
-              value: new Date().toLocaleString('pt-BR', {
-                timeZone: 'America/Sao_Paulo',
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
-              }),
-              inline: true
-            }
-          )
-          .setFooter({ text: 'Obrigado por participar! 🎉' })
-          .setTimestamp()
-        
-        await user.send({ embeds: [winnerEmbed] })
-        
-        // Marcar como notificado
-        await prisma.giveawayWinner.updateMany({
-          where: {
-            giveawayId: resolved_giveaway.id,
-            userId: winner.userId
-          },
-          data: { notified: true }
-        })
-      } catch (error) {
-        // Usuário pode ter DM desativado - não é um erro crítico
-        logger.warn({ err: safe_error_details(error), winnerId: winner.userId }, 'Não foi possível enviar DM para vencedor (provavelmente tem DM desativado)')
-      }
-    }
-    
-    await interaction.editReply(`✅ Sorteio finalizado! ${winnersData.length} vencedor(es) selecionado(s).`)
+    if (!giveaway) return interaction.editReply('❌ Sorteio não encontrado!')
+    const requested = await prisma.giveaway.updateMany({
+      where: { id: giveaway.id, guildId, ended: false, cancelled: false, updatedAt: giveaway.updatedAt },
+      data: { endsAt: new Date(), suspended: false },
+    })
+    if (!requested.count) return interaction.editReply('❌ Sorteio alterado ou já finalizado. Consulte o estado atual.')
+    // The same scheduler handles both manual and scheduled finalization, with
+    // role weights, prize inventory and durable result delivery.
+    await interaction.editReply('✅ Finalização solicitada. A Yue irá apurar e anunciar os vencedores em instantes.')
   } catch (error: any) {
     await interaction.editReply(`❌ Erro: ${error.message}`)
   }
