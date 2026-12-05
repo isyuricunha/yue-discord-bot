@@ -317,3 +317,26 @@ test('role grant refuses a revoked snapshot after Discord lookup and does not ac
   assert.equal(await prisma.supportPayment.count({where:{guildId,status:'FULFILLED',roleSyncStatus:'SYNCED'}}),0)
  })
 })
+
+
+test('a previously delivered removal can be rearmed when a racing grant leaves an inactive benefit unsynced', {skip:!enabled},async()=>{
+ await fixture(async(guildId,payments)=>{
+  const grant=await fulfill(payments[0]!.id,payments[0]!.providerId)
+  const id=grant.entitlementId
+  await prisma.supportEntitlement.update({where:{id},data:{startsAt:new Date(0),expiresAt:new Date(1000)}})
+  await supportService.run_expiration_batch({} as Client)
+  const where={guildId,kind:'support_role_remove'}
+  const delivery=await prisma.discordDelivery.findFirstOrThrow({where})
+  await prisma.discordDelivery.update({where:{id:delivery.id},data:{deliveredAt:new Date(),attempts:1}})
+  await prisma.supportEntitlement.update({where:{id},data:{roleSyncStatus:'SYNCED'}})
+  await supportService.run_expiration_batch({} as Client)
+  assert.ok((await prisma.discordDelivery.findUniqueOrThrow({where:{id:delivery.id}})).deliveredAt)
+  await prisma.supportEntitlement.update({where:{id},data:{roleSyncStatus:'PENDING'}})
+  await Promise.all([supportService.run_expiration_batch({} as Client),supportService.run_expiration_batch({} as Client)])
+  const saved=await prisma.discordDelivery.findUniqueOrThrow({where:{id:delivery.id}})
+  assert.equal(saved.deliveredAt,null)
+  assert.equal(saved.attempts,0)
+  assert.equal(await prisma.discordDelivery.count({where}),1)
+  assert.equal(await prisma.supportAuditEvent.count({where:{guildId,action:'support.entitlement_expired'}}),1)
+ })
+})

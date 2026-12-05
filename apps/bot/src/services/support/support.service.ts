@@ -569,8 +569,20 @@ class SupportService {
         }
         // Reopen exhausted removals only after an hour; do not spin on an
         // unavailable guild or missing permissions. Reconciliation is idempotent.
-        const reopened = await reopen_discord_delivery(tx, delivery, new Date(now.getTime() - 3600000))
-        if (!reopened) await enqueue_discord_delivery(tx, delivery)
+        // A stale Discord grant may have landed after a previous removal was
+        // acknowledged. A non-synced inactive entitlement is a new obligation
+        // to enforce absence, even when the expiry-specific removal is delivered.
+        const rearmed = await tx.discordDelivery.updateMany({
+          where: { dedupeKey: delivery.dedupeKey, kind: 'support_role_remove', deliveredAt: { not: null } },
+          data: {
+            deliveredAt: null, failedAt: null, claimedAt: null,
+            attempts: 0, lastError: null, availableAt: now,
+          },
+        })
+        if (!rearmed.count) {
+          const reopened = await reopen_discord_delivery(tx, delivery, new Date(now.getTime() - 3600000))
+          if (!reopened) await enqueue_discord_delivery(tx, delivery)
+        }
         if (entitlement.status === SupportEntitlementStatus.ACTIVE) {
           await tx.supportAuditEvent.create({
             data: {
