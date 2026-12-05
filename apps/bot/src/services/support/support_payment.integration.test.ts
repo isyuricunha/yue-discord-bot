@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { prisma } from '@yuebot/database'
-import { PermissionFlagsBits, type Client } from 'discord.js'
+import { DiscordAPIError, PermissionFlagsBits, type Client } from 'discord.js'
 import { supportService } from './support.service'
 import { DiscordDeliveryScheduler } from '../discordDeliveryScheduler'
 
@@ -338,5 +338,23 @@ test('a previously delivered removal can be rearmed when a racing grant leaves a
   assert.equal(saved.attempts,0)
   assert.equal(await prisma.discordDelivery.count({where}),1)
   assert.equal(await prisma.supportAuditEvent.count({where:{guildId,action:'support.entitlement_expired'}}),1)
+ })
+})
+
+
+test('confirmed member absence cannot mark a concurrently renewed entitlement as synchronized', {skip:!enabled},async()=>{
+ await fixture(async(guildId,payments)=>{
+  const grant=await fulfill(payments[0]!.id,payments[0]!.providerId)
+  const id=grant.entitlementId
+  await prisma.supportEntitlement.update({where:{id},data:{status:'EXPIRED',startsAt:new Date(0),expiresAt:new Date(1000)}})
+  const client={guilds:{fetch:async()=>({members:{fetch:async()=>{
+    await fulfill(payments[1]!.id,payments[1]!.providerId)
+    throw new DiscordAPIError({message:'Unknown Member',code:10007},10007,404,'GET','https://example.invalid',{})
+  }}})}} as unknown as Client
+  assert.equal((await supportService.remove_entitlement_role(client,id)).status,'failed')
+  const saved=await prisma.supportEntitlement.findUniqueOrThrow({where:{id}})
+  assert.equal(saved.guildId,guildId)
+  assert.equal(saved.status,'ACTIVE')
+  assert.equal(saved.roleSyncStatus,'PENDING')
  })
 })

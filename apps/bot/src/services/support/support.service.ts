@@ -476,11 +476,11 @@ class SupportService {
       return { success: true, status: 'failed' }
     }
     if (!member) {
-      await prisma.supportEntitlement.update({
-        where: { id: entitlement.id },
+      const acknowledged = await prisma.supportEntitlement.updateMany({
+        where: { id: entitlement.id, status: entitlement.status, expiresAt: entitlement.expiresAt },
         data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED, lastRoleSyncAt: new Date() },
       })
-      return { success: true, status: 'removed' }
+      return { success: true, status: acknowledged.count ? 'removed' : 'failed' }
     }
 
     try {
