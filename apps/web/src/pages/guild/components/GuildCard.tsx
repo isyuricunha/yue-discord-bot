@@ -13,7 +13,7 @@ export function GuildCard({ guild, isLoading = false }: GuildCardProps) {
         : null
 
     return (
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+        <div className="lumen-page-header flex flex-col gap-5 sm:flex-row sm:items-center">
             {isLoading ? (
                 <Skeleton className="h-20 w-20 rounded-3xl" />
             ) : guildIconUrl ? (
@@ -41,7 +41,7 @@ export function GuildCard({ guild, isLoading = false }: GuildCardProps) {
                     {isLoading ? (
                         <Skeleton className="h-7 w-56" />
                     ) : (
-                        <h1 className="truncate text-2xl font-bold tracking-tight text-foreground">
+                        <h1 className="lumen-page-title text-foreground">
                             {guild.name}
                         </h1>
                     )}

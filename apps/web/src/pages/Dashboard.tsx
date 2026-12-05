@@ -54,7 +54,7 @@ export default function DashboardPage() {
         <div className="mx-auto w-full max-w-7xl space-y-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <div className="text-2xl font-semibold tracking-tight">Seus servidores</div>
+              <div className="lumen-page-title">Seus servidores</div>
               <div className="mt-1 text-sm text-muted-foreground">
                 {user?.isOwner
                   ? 'Você está em modo owner - acesso total aos servidores onde o bot está instalado.'
@@ -80,7 +80,7 @@ export default function DashboardPage() {
         {/* Header de boas-vindas */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <div className="text-2xl font-semibold tracking-tight">
+            <div className="lumen-page-title">
               {greeting}, {user?.username ?? 'Administrador'}
             </div>
             <div className="mt-1 text-sm text-muted-foreground">
@@ -119,14 +119,14 @@ export default function DashboardPage() {
               onClick={() => inviteUrl ? window.open(inviteUrl, '_blank') : undefined}
             >
               <Plus className="h-4 w-4 sm:mr-2" />
-              <span className="hidden sm:inline">Adicionar servidor</span>
+              <span>Adicionar servidor</span>
             </Button>
           </div>
         </div>
 
         {/* Stats do bot */}
         <div
-          className="grid grid-cols-2 gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid grid-cols-2 gap-6 border-b border-border pb-6"
           role="region"
           aria-label="Estatísticas do bot"
           aria-live="polite"
@@ -152,7 +152,7 @@ export default function DashboardPage() {
         ) : (
           <>
             {filteredGuilds && filteredGuilds.length > 0 ? (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {filteredGuilds.map((guild: Guild) => (
                   <GuildCard key={guild.id} guild={guild} className="stagger-item" />
                 ))}

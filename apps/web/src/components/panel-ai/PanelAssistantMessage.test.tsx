@@ -43,7 +43,8 @@ describe('PanelAssistantMessage', () => {
   test('renders thinking indicator', () => {
     const { container } = renderMessage(<PanelAssistantMessage role="thinking" content="" />)
     expect(screen.getByText(/Ella está pensando/i)).toBeTruthy()
-    expect(container.querySelectorAll('.yu-dot-matrix > span')).toHaveLength(9)
+    expect(screen.getByRole('status', { name: 'Pensando' })).toBeInTheDocument()
+    expect(container.querySelectorAll('.lumen-pulse > span[aria-hidden="true"]')).toHaveLength(3)
   })
 
   test('renders error with retry button', () => {

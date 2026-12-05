@@ -1,136 +1,99 @@
 /**
- * YuTheme v2 visual QA for the yue web panel (test:visual).
- *
- * Boots `vite preview` on the built dist (or reuses a running preview when
- * PORT is set), then asserts computed YuTheme tokens, Dark surfaces, no
- * horizontal overflow at 1440/768/375, reduced-motion behavior, and captures
- * screenshots of the public shell + login as artifacts.
- *
- * Run: pnpm test:visual   (from apps/web; builds first, then boots preview)
- * Needs: a local Chromium for playwright-core (this machine has one).
+ * Browser visual QA with hermetic API fixtures. No live Discord, database,
+ * API or HTTP listener is required. Test the actual Vite production output.
  */
 import { chromium } from 'playwright-core'
-import { spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, statSync } from 'node:fs'
+import { resolve, extname, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import assert from 'node:assert/strict'
 
-const PORT = Number(process.env.PORT || 5199)
-const BASE = `http://127.0.0.1:${PORT}`
-const OUT = new URL('../e2e-output/visual-qa/', import.meta.url).pathname
-mkdirSync(OUT, { recursive: true })
+const base = 'https://luminous.test'
+const dist = fileURLToPath(new URL('../dist/', import.meta.url))
+const out = process.env.VISUAL_QA_OUT || fileURLToPath(new URL('../e2e-output/visual-qa/', import.meta.url))
+mkdirSync(out, { recursive: true })
+const user = { userId: '10001', username: 'Luminous QA', discriminator: '0', avatar: null, guilds: ['10002'], isOwner: true }
+const guild = { id: '10002', name: 'Comunidade de teste', icon: null, owner: true }
+const mime = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml', '.woff2':'font/woff2', '.json':'application/json', '.webmanifest':'application/manifest+json' }
 
-const TOKENS = {
-  '--yu-bg-canvas': '#17191c',
-  '--yu-bg-window': '#0f1113',
-  '--yu-bg-titlebar': '#1c2023',
-  '--yu-bg-input': '#1c2023',
-  '--yu-bg-popover': '#22272b',
-  '--yu-bg-chip': '#242a2f',
-  '--yu-text-primary': '#e8e4dc',
-  '--yu-text-secondary': '#adb5b8',
-  '--yu-accent': '#46c2b3',
-  '--yu-accent-glow': 'rgba(70, 194, 179, 0.10)',
-  '--yu-border-default': '#3c4248',
-  '--yu-radius-window': '14px',
-  '--yu-radius-lg': '12px',
-}
-
-const norm = (v) => {
-  const s = String(v ?? '').toLowerCase().replace(/\s+/g, '')
-  const short = s.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/)
-  if (short) return `#${short[1]}${short[1]}${short[2]}${short[2]}${short[3]}${short[3]}`
-  const rgba = s.match(/^rgba?\((\d+),(\d+),(\d+)(?:,([\d.]+))?\)$/)
-  if (rgba) {
-    const a = rgba[4] === undefined ? 255 : Math.round(parseFloat(rgba[4]) * 255)
-    const h = (n) => Number(n).toString(16).padStart(2, '0')
-    return `#${h(rgba[1])}${h(rgba[2])}${h(rgba[3])}${h(a)}`
-  }
-  return s
-}
-
-const results = []
-const check = (name, ok, detail = '') =>
-  results.push(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` (${detail})` : ''}`)
-
-let preview = null
-async function bootPreview() {
-  if (process.env.PORT) return // reuse an externally hosted preview
-  preview = spawn('pnpm', ['preview', '--port', String(PORT), '--strictPort'], {
-    cwd: new URL('..', import.meta.url).pathname,
-    stdio: 'ignore',
+async function fixture(context, authenticated) {
+  await context.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (url.origin !== base) return route.abort()
+    const path = url.pathname
+    if (path === '/env.js') return route.fulfill({ contentType:'application/javascript', body:'window.__ENV__ = {apiUrl: "https://luminous.test", discordClientId: "10000"}' })
+    if (path === '/api/auth/me') return route.fulfill(authenticated ? {json:user} : {status:401,json:{error:'Unauthorized'}})
+    if (path === '/api/bot/stats') return route.fulfill({json:{servers:12,users:4321,version:'1.0.0'}})
+    if (path === '/api/guilds') return route.fulfill({json:{guilds:[guild]}})
+    if (path === '/api/guilds/10002/summary') return route.fulfill({json:{guild}})
+    if (path.startsWith('/api/')) return route.fulfill({status:404,json:{error:'No fixture for endpoint'}})
+    const candidate = resolve(dist, '.'+path)
+    if (!candidate.startsWith(resolve(dist)+sep) && candidate !== resolve(dist)) return route.abort()
+    const file = existsSync(candidate) && statSync(candidate).isFile() ? candidate : resolve(dist,'index.html')
+    return route.fulfill({path:file,contentType:mime[extname(file)]||'application/octet-stream'})
   })
-  for (let i = 0; i < 40; i++) {
-    try {
-      const r = await fetch(BASE)
-      if (r.ok) return
-    } catch { /* preview not ready yet; retry */ }
-    await new Promise((r) => setTimeout(r, 500))
-  }
-  throw new Error('preview did not become ready')
 }
-
+const opts = process.env.CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROMIUM_EXECUTABLE} : {}
+const browser = await chromium.launch({headless:true,...opts})
 try {
-  await bootPreview()
-  const browser = await chromium.launch({ headless: true })
-  for (const [w, h, label] of [
-    [1440, 900, 'desktop'],
-    [768, 900, 'tablet'],
-    [375, 812, 'mobile'],
-  ]) {
-    const ctx = await browser.newContext({ viewport: { width: w, height: h } })
-    const page = await ctx.newPage()
-    const errors = []
-    page.on('pageerror', (e) => errors.push(String(e)))
-    await page.goto(`${BASE}/login`, { waitUntil: 'networkidle', timeout: 30000 }).catch(() => {})
-    await page.waitForTimeout(900)
-    await page.screenshot({ path: `${OUT}/login-${label}.png` })
+  for (const [width,height,label] of [[1440,900,'desktop'],[768,900,'tablet'],[375,812,'mobile']]) {
+    const context = await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'})
+    try {
+      await fixture(context,false)
+      const page = await context.newPage()
+      const errors = []
+      page.on('pageerror', error => errors.push(error.message))
+      await page.goto(base+'/login')
+      await page.getByRole('button',{name:'Entrar com Discord para acessar o painel de controle'}).waitFor()
+      await page.getByText('4.3K',{exact:true}).waitFor({timeout:10000})
+      const overflow = await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)
+      assert.ok(overflow<=0, 'Login overflow '+label+': '+overflow)
+      const tokens=await page.evaluate(()=>{const css=getComputedStyle(document.documentElement); return [css.getPropertyValue('--lumen-bg-canvas').trim(),css.getPropertyValue('--lumen-accent').trim()]})
+      assert.deepEqual(tokens,['#101019','#e5ff8a'])
+      assert.equal(await page.locator('.lumen-ambient').evaluate(el=>getComputedStyle(el,'::before').animationName),'none')
+      await page.screenshot({path:resolve(out,'login-'+label+'.png')})
+      await page.goto(base+'/privacidade')
+      await page.locator('main').waitFor()
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Public shell overflow '+label)
+      await page.screenshot({path:resolve(out,'public-'+label+'.png')})
+      assert.deepEqual(errors,[])
+      console.log('PASS public login, privacy, tokens, reduced motion '+label)
+    } finally { await context.close() }
 
-    await page.goto(`${BASE}/privacidade`, { waitUntil: 'networkidle', timeout: 30000 }).catch(() => {})
-    await page.waitForTimeout(900)
-    await page.screenshot({ path: `${OUT}/shell-${label}.png` })
-    const shellBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-    check(`shell body bg Dark @${label}`, shellBg === 'rgb(23, 25, 28)', `got ${shellBg}`)
-
-    const got = await page.evaluate((names) => {
-      const s = getComputedStyle(document.documentElement)
-      return Object.fromEntries(names.map((n) => [n, s.getPropertyValue(n).trim()]))
-    }, Object.keys(TOKENS))
-    for (const [k, want] of Object.entries(TOKENS)) {
-      const g = got[k] ?? ''
-      check(`token ${k} @${label}`, norm(g) === norm(want), `got ${g || '(empty)'}`)
-    }
-
-    const ovf = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    )
-    check(`no horizontal overflow @${label}`, ovf <= 0, `delta ${ovf}px`)
-
-    const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
-    check(`body bg Dark @${label}`, bg === 'rgb(23, 25, 28)', `got ${bg}`)
-
-    check(`no page errors @${label}`, errors.length === 0, errors.join(' | ').slice(0, 160))
-    await ctx.close()
+    const authContext = await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'})
+    try {
+      await fixture(authContext,true)
+      const page = await authContext.newPage()
+      const errors=[]
+      page.on('pageerror',e=>errors.push(e.message))
+      await page.goto(base)
+      await page.getByRole('button',{name:'Abrir configurações do servidor Comunidade de teste'}).waitFor()
+      const trigger=page.getByRole('button',{name:'Abrir menu de navegação'})
+      assert.ok(await trigger.isVisible())
+      await page.screenshot({path:resolve(out,'dashboard-'+label+'.png')})
+      await trigger.click()
+      const atlas=page.getByRole('navigation',{name:'Atlas de módulos'})
+      await atlas.waitFor()
+      assert.ok(await atlas.getByRole('link',{name:'Admin'}).isVisible())
+      assert.ok(await atlas.getByRole('link',{name:'Economia'}).isVisible())
+      assert.ok(await page.locator('[inert]').count()>0)
+      await page.screenshot({path:resolve(out,'atlas-'+label+'.png')})
+      await page.keyboard.press('Escape')
+      await atlas.waitFor({state:'hidden'})
+      assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Focus was not restored '+label)
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Dashboard overflow '+label)
+      await page.getByRole('button',{name:'Abrir configurações do servidor Comunidade de teste'}).click()
+      await page.getByRole('heading',{name:'Comunidade de teste'}).waitFor()
+      await page.screenshot({path:resolve(out,'guild-'+label+'.png')})
+      await trigger.click()
+      await atlas.getByRole('link',{name:'Apoios',exact:true}).waitFor()
+      assert.equal(await atlas.getByRole('link',{name:'Apoios',exact:true}).getAttribute('href'),'/guild/10002/support')
+      await page.screenshot({path:resolve(out,'guild-atlas-'+label+'.png')})
+      await page.keyboard.press('Escape')
+      await atlas.waitFor({state:'hidden'})
+      assert.equal(new URL(page.url()).pathname,'/guild/10002','Escape must not navigate away from guild')
+      assert.deepEqual(errors,[])
+      console.log('PASS authenticated fixture dashboard, atlas, Escape and focus '+label)
+    } finally { await authContext.close() }
   }
-
-  {
-    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
-    const page = await ctx.newPage()
-    await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.goto(`${BASE}/login`, { waitUntil: 'networkidle', timeout: 30000 }).catch(() => {})
-    await page.waitForTimeout(600)
-    await page.screenshot({ path: `${OUT}/login-reduced-motion.png` })
-    const anim = await page.evaluate(() => {
-      const a = getComputedStyle(document.body).animationName
-      return a && a !== 'none' ? a : ''
-    })
-    check('reduced motion: no body animation', anim === '', anim)
-    await ctx.close()
-  }
-  await browser.close()
-} finally {
-  preview?.kill()
-}
-
-console.log(results.join('\n'))
-const fails = results.filter((r) => r.startsWith('FAIL')).length
-console.log(`\n${results.length - fails}/${results.length} checks passed`)
-process.exit(fails ? 1 : 0)
+} finally { await browser.close() }

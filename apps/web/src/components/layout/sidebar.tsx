@@ -1,17 +1,7 @@
-/**
- * Sidebar principal de navegação
- *
- * @param {Object} props - Props do componente
- * @param {boolean} props.collapsed - Estado de colapso
- * @param {function} props.onToggle - Callback para alternar estado
- * @returns {JSX.Element} Sidebar renderizada
- */
 import * as React from 'react'
-import { NavLink, useParams } from 'react-router-dom'
+import { NavLink, useLocation, useParams } from 'react-router-dom'
 import {
   LayoutDashboard,
-  ChevronsLeft,
-  ChevronsRight,
   Crown,
   Award,
   Image as ImageIcon,
@@ -45,7 +35,6 @@ import {
   X,
 } from 'lucide-react'
 
-import { cn } from '../../lib/cn'
 import { useAuthStore } from '../../store/auth'
 
 type nav_item = {
@@ -63,32 +52,14 @@ function sort_by_label_ptbr(items: nav_item[]) {
   return items.slice().sort((a, b) => a.label.localeCompare(b.label, 'pt-BR', { sensitivity: 'base' }))
 }
 
-function nav_link_class({ isActive }: { isActive: boolean }) {
-  return cn(
-    // 44px minimum touch target on mobile, compact 36px rail on desktop.
-    'group flex h-11 lg:h-9 items-center gap-3 rounded-xl border px-2 text-sm transition-colors outline-none',
-    'hover:border-border/80 hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/35',
-    isActive ? 'border-accent/35 bg-accent/10 text-foreground shadow-innerBorder' : 'border-transparent text-muted-foreground'
-  )
-}
-
-function nav_link_class_static() {
-  return cn(
-    'group flex h-11 lg:h-9 items-center gap-3 rounded-xl border border-transparent px-2 text-sm transition-colors outline-none',
-    'hover:border-border/80 hover:bg-surface-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent/35',
-    'text-muted-foreground cursor-pointer'
-  )
-}
-
 type sidebar_props = {
-  collapsed: boolean
-  onToggle: () => void
   mobileOpen?: boolean
   onMobileClose?: () => void
 }
-
-export function Sidebar({ collapsed, onToggle, mobileOpen = false, onMobileClose }: sidebar_props) {
-  const { guildId } = useParams()
+export function Sidebar({ mobileOpen = false, onMobileClose }: sidebar_props) {
+  const params = useParams()
+  const location = useLocation()
+  const guildId = params.guildId ?? location.pathname.match(/^\/guild\/([^/]+)/)?.[1]
   const { user } = useAuthStore()
 
   const base_items: nav_item[] = [
@@ -190,139 +161,37 @@ export function Sidebar({ collapsed, onToggle, mobileOpen = false, onMobileClose
     ]
     : []
 
-  // Desktop rail width. On mobile the drawer uses its own width, applied after
-  // this value so tailwind-merge keeps the mobile one at small viewports.
-  const width = collapsed ? 'lg:w-[72px]' : 'lg:w-[260px]'
+  const closeRef = React.useRef<HTMLButtonElement>(null)
+  React.useEffect(() => {
+    if (mobileOpen) closeRef.current?.focus()
+  }, [mobileOpen])
+  if (!mobileOpen) return null
 
+  const sections = [{ title: 'Seu espaço', items: base }, ...guild_sections]
   return (
-    <aside
-      id="sidebar"
-      className={cn(
-        'h-screen shrink-0 overflow-hidden border-r border-border/80 bg-sidebar',
-        'transition-[width,transform] duration-200 ease-out motion-reduce:transition-none',
-        // Mobile: off-canvas drawer above the content. Below lg the 260px rail
-        // would otherwise take ~69% of a 375px viewport and clip the main
-        // column, which is why it slides instead of taking layout space.
-        'fixed inset-y-0 left-0 z-50 w-[min(85vw,17rem)]',
-        'lg:relative lg:z-auto lg:translate-x-0',
-        width,
-        mobileOpen ? 'translate-x-0 shadow-floating' : '-translate-x-full'
-      )}
-      role="navigation"
-      aria-label="Barra lateral principal de navegação"
-      aria-expanded={!collapsed}
-    >
-      <div className="flex h-full flex-col">
-        <div className={cn('flex h-14 items-center justify-between px-4', collapsed && 'justify-center')}>
-          {!collapsed && (
-            <div className="flex items-center gap-3">
-              <div className="grid h-9 w-9 place-items-center rounded-2xl bg-surface-raised border border-border/80 shadow-innerBorder">
-                <img src="/icon-192.png" alt="Yue logo - Control panel" className="h-5 w-5 rounded" />
-              </div>
-              <div className="leading-tight">
-                <div className="text-sm font-semibold">Yue</div>
-                <div className="font-mono text-[11px] text-muted-foreground">Painel de Controle</div>
-              </div>
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={onToggle}
-            className={cn(
-              // Collapsing is a desktop affordance: on mobile the drawer is
-              // either open or closed, so the rail width control is hidden.
-              'hidden lg:inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border/80 bg-surface-raised text-muted-foreground shadow-innerBorder',
-              'hover:bg-surface-hover hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35'
-            )}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!collapsed}
-            aria-controls="sidebar-content"
-          >
-            {collapsed ? <ChevronsRight className="h-4 w-4" /> : <ChevronsLeft className="h-4 w-4" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={onMobileClose}
-            className={cn(
-              'inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border/80 bg-surface-raised text-muted-foreground shadow-innerBorder lg:hidden',
-              'hover:bg-surface-hover hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35'
-            )}
-            aria-label="Fechar menu de navegação"
-          >
-            <X className="h-4 w-4" />
-          </button>
+    <nav id="sidebar" className="lumen-atlas" aria-label="Atlas de módulos">
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="mb-8 flex items-start justify-between gap-4">
+          <div>
+            <p className="mb-2 text-xs font-mono uppercase tracking-widest text-accent">Yue / Atlas</p>
+            <h2 className="lumen-page-title">Para onde vamos?</h2>
+          </div>
+          <button ref={closeRef} type="button" onClick={onMobileClose} className="grid h-11 w-11 place-items-center rounded-full border border-border" aria-label="Fechar menu de navegação"><X className="h-5 w-5" /></button>
         </div>
-
-        <nav id="sidebar-content" className={cn('scrollbar-yue min-h-0 flex-1 space-y-1 overflow-y-auto px-3', collapsed && 'px-2')}>
-          {base.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={nav_link_class}
-              onClick={onMobileClose}
-              end
-              title={collapsed ? item.label : undefined}
-            >
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-surface/50 border border-border/70">
-                {item.icon}
-              </span>
-              {!collapsed && <span className="truncate">{item.label}</span>}
-            </NavLink>
-          ))}
-
-          <a
-            href="/extras"
-            target="_blank"
-            rel="noreferrer"
-            className={nav_link_class_static()}
-            aria-label="Open Extras in a new tab"
-            title={collapsed ? 'Extras' : undefined}
-          >
-            <span className="grid h-7 w-7 place-items-center rounded-lg bg-surface/50 border border-border/70">
-              <ExternalLink className="h-4 w-4" />
-            </span>
-            {!collapsed && <span className="truncate">Extras</span>}
-          </a>
-
-          {guild_sections.map((section) => (
-            <React.Fragment key={section.title}>
-              {section.items.length > 0 && !collapsed && (
-                <div className="px-2 pt-4 font-mono text-[11px] uppercase tracking-wide text-muted-foreground" role="group" aria-label={section.title}>
-                  {section.title}
-                </div>
-              )}
-
+        <div className="lumen-atlas-grid">
+          {sections.map((section) => (
+            <section key={section.title} className="lumen-atlas-section">
+              <h3 className="mb-3 px-2 text-xs font-mono uppercase tracking-widest text-muted-foreground">{section.title}</h3>
               {section.items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={nav_link_class}
-                  onClick={onMobileClose}
-                  title={collapsed ? item.label : undefined}
-                >
-                  <span className="grid h-7 w-7 place-items-center rounded-lg bg-surface/50 border border-border/70">
-                    {item.icon}
-                  </span>
-                  {!collapsed && <span className="truncate">{item.label}</span>}
+                <NavLink key={item.to} to={item.to} end className="lumen-atlas-link" onClick={onMobileClose}>
+                  {item.icon}<span>{item.label}</span>
                 </NavLink>
               ))}
-            </React.Fragment>
+              {section.title === 'Seu espaço' && <a href="/extras" target="_blank" rel="noopener noreferrer" className="lumen-atlas-link" aria-label="Open Extras in a new tab"><ExternalLink className="h-4 w-4" />Extras</a>}
+            </section>
           ))}
-        </nav>
-
-        <div className={cn('px-4 py-4', collapsed && 'px-2')}>
-          <div className={cn('rounded-2xl border border-border/80 bg-surface p-3 shadow-innerBorder', collapsed && 'p-2')}>
-            <div className={cn('font-mono text-[11px] text-muted-foreground', collapsed && 'hidden')}>Status</div>
-            <div className={cn('mt-1 flex items-center gap-2', collapsed && 'justify-center')}
-            >
-              <span className="h-2 w-2 rounded-full bg-success shadow-[var(--cursor-green-glow)]" />
-              {!collapsed && <span className="text-xs">Online</span>}
-            </div>
-          </div>
         </div>
       </div>
-    </aside>
+    </nav>
   )
 }

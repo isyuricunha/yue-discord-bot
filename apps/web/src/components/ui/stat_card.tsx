@@ -4,7 +4,6 @@
 import * as React from 'react'
 
 import { cn } from '../../lib/cn'
-import { Card } from './card'
 
 type stat_card_props = {
     icon: React.ReactNode
@@ -22,25 +21,25 @@ export function StatCard({
     className,
 }: stat_card_props) {
     return (
-        <Card
+        <div
             className={cn(
-                'p-4 text-center transition-colors duration-150 hover:border-accent/30',
+                'lumen-stat',
                 className
             )}
         >
-            <div className="flex flex-col items-center gap-2">
+            <div className="flex flex-col items-start gap-3">
                 <div className="text-accent/80" aria-hidden="true">
                     {icon}
                 </div>
-                <div className="text-2xl font-bold text-foreground">
+                <div className="lumen-stat-value text-foreground">
                     {isLoading ? (
-                        <span className="cursor-text-shimmer font-mono">---</span>
+                        <span className="lumen-text-shimmer font-mono">---</span>
                     ) : (
                         value
                     )}
                 </div>
                 <div className="text-xs text-muted-foreground">{label}</div>
             </div>
-        </Card>
+        </div>
     )
 }

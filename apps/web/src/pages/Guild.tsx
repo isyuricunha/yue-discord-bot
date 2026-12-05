@@ -62,7 +62,7 @@ export default function GuildPage() {
   return (
     <>
       <Seo />
-      <div className="mx-auto w-full max-w-7xl space-y-8">
+      <div className="mx-auto w-full max-w-7xl space-y-10">
         <GuildCard guild={guild} />
 
         {categoryOrder.map((category) => {
@@ -77,7 +77,7 @@ export default function GuildPage() {
                 </h2>
                 <div className="h-px flex-1 bg-gradient-to-r from-border/60 to-transparent" />
               </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-8 md:grid-cols-2">
                 {items.map((item) => (
                   <GuildModuleCard key={item.to} item={item} />
                 ))}

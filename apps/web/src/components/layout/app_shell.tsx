@@ -6,9 +6,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { matchPath, Outlet, useLocation } from 'react-router-dom'
 
-import { cn } from '../../lib/cn'
 import { ToastViewport } from '../ui'
-import { Starfield } from '../ui/Starfield'
+import { AmbientLight } from '../ui/AmbientLight'
 import { Seo } from '../seo/seo'
 import { Sidebar } from './sidebar'
 import { Topbar } from './topbar'
@@ -16,8 +15,6 @@ import { useKeyboardShortcuts } from '../../hooks/use_keyboard'
 import { RouteLoading } from './route_loading'
 import { getPanelAssistantGuildId, PanelAssistantProvider } from '../panel-ai/PanelAssistantProvider'
 import { useCommandPaletteStore } from '../../store/command_palette'
-
-const STORAGE_KEY = 'yuebot-sidebar-collapsed'
 
 const CommandPalette = lazy(() =>
   import('../command_palette').then(({ CommandPalette }) => ({ default: CommandPalette })),
@@ -28,28 +25,29 @@ const PanelAssistantDrawer = lazy(() =>
 
 export function AppShell() {
   const location = useLocation()
-  const [collapsed, setCollapsed] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [ellaDrawerOpen, setEllaDrawerOpen] = useState(false)
   const commandPaletteOpen = useCommandPaletteStore((state) => state.isOpen)
   const ellaTriggerRef = useRef<HTMLButtonElement>(null)
   const mobileNavTriggerRef = useRef<HTMLButtonElement>(null)
 
-  useKeyboardShortcuts()
+  useKeyboardShortcuts(!mobileNavOpen)
 
+  const wasNavOpen = useRef(false)
   useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved === '1') setCollapsed(true)
-  }, [])
+    if (wasNavOpen.current && !mobileNavOpen) mobileNavTriggerRef.current?.focus()
+    wasNavOpen.current = mobileNavOpen
+  }, [mobileNavOpen])
 
-  // Closes the mobile drawer on Escape and returns focus to its trigger.
+  // Closes the navigation atlas on Escape and returns focus to its trigger.
   useEffect(() => {
     if (!mobileNavOpen) return
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
       setMobileNavOpen(false)
-      mobileNavTriggerRef.current?.focus()
     }
 
     document.addEventListener('keydown', onKeyDown)
@@ -66,14 +64,6 @@ export function AppShell() {
     }
   }, [mobileNavOpen])
 
-  const toggle = () => {
-    setCollapsed((prev) => {
-      const next = !prev
-      localStorage.setItem(STORAGE_KEY, next ? '1' : '0')
-      return next
-    })
-  }
-
   const content_key = useMemo(() => location.pathname, [location.pathname])
   const activeGuildId = getPanelAssistantGuildId(location.pathname)
   const isAssistantPage = matchPath({ path: '/guild/:guildId/assistant', end: true }, location.pathname) !== null
@@ -86,46 +76,31 @@ export function AppShell() {
 
   return (
     <PanelAssistantProvider>
-      <div data-theme="yudark" className="h-screen overflow-hidden bg-canvas text-foreground">
+      <div data-theme="luminous" className="h-screen overflow-hidden bg-canvas text-foreground">
         <Seo />
 
         <div className="relative flex h-full overflow-hidden">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
-            <Starfield />
+            <AmbientLight />
           </div>
 
           <div className="relative z-10 flex h-full min-w-0 flex-1">
-            {/* Backdrop lives inside this stacking context so the Sidebar's
-                z-50 stays above it. Outside this container the Sidebar's
-                ancestor z-10 would cap it below the z-40 backdrop, making
-                taps land on the backdrop instead of the nav links. */}
-            {mobileNavOpen && (
-              <button
-                type="button"
-                aria-label="Fechar menu de navegação"
-                onClick={() => setMobileNavOpen(false)}
-                className="fixed inset-0 z-40 bg-black/40 lg:hidden"
-              />
-            )}
+            <Sidebar mobileOpen={mobileNavOpen} onMobileClose={() => setMobileNavOpen(false)} />
 
-            <Sidebar
-              collapsed={collapsed}
-              onToggle={toggle}
-              mobileOpen={mobileNavOpen}
-              onMobileClose={() => setMobileNavOpen(false)}
-            />
-
-            <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex min-w-0 flex-1 flex-col" inert={mobileNavOpen}>
               <div className="scrollbar-yue min-h-0 flex-1 overflow-y-auto">
               <Topbar
                 ellaDrawerOpen={visibleEllaDrawer}
                 onToggleEllaDrawer={() => setEllaDrawerOpen((open) => !open)}
                 ellaTriggerRef={ellaTriggerRef}
-                onOpenMobileNav={() => setMobileNavOpen(true)}
+                onOpenMobileNav={() => {
+                  setEllaDrawerOpen(false)
+                  setMobileNavOpen(true)
+                }}
                 mobileNavOpen={mobileNavOpen}
                 mobileNavTriggerRef={mobileNavTriggerRef}
               />
-              <main id="main-content" className={cn('px-4 py-5 sm:px-5', 'yu-rise')} key={content_key} tabIndex={-1}>
+              <main id="main-content" className="lumen-main lumen-rise" key={content_key} tabIndex={-1}>
                 <Suspense fallback={<RouteLoading />}>
                   <Outlet />
                 </Suspense>

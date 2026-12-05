@@ -81,7 +81,7 @@ export function AuditLogItem({ log, membersMap, rolesMap, channelsMap }: { log: 
         </Badge>
         {isTarget && (
           <div className="absolute left-0 top-full pt-1.5 hidden group-hover:block z-50">
-            <div className="cursor-floating flex flex-row gap-1.5 p-1.5">
+            <div className="lumen-floating flex flex-row gap-1.5 p-1.5">
               <button 
                 onClick={() => modMutation.mutate({ action: 'timeout', targetId: userId })}
                 disabled={modMutation.isPending}

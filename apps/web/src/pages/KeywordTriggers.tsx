@@ -460,7 +460,7 @@ export default function KeywordTriggersPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-trigger-title"
-            className="cursor-floating mx-4 w-full max-w-2xl"
+            className="lumen-floating mx-4 w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-border/50 px-6 py-4">

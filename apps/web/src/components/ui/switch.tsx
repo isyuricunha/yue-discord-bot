@@ -43,7 +43,7 @@ export function Switch({ checked, onCheckedChange, disabled = false, className, 
       <span
         className={cn(
           'inline-block h-[26px] w-[26px] translate-x-[3px] rounded-full bg-muted-foreground shadow-sm transition-transform duration-150 lg:h-[18px] lg:w-[18px] lg:translate-x-[2px]',
-          checked && 'translate-x-[23px] bg-success shadow-[var(--cursor-green-glow)] lg:translate-x-[31px]'
+          checked && 'translate-x-[23px] bg-success shadow-[var(--lumen-success-glow-shadow)] lg:translate-x-[31px]'
         )}
       />
     </button>

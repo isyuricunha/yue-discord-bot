@@ -139,8 +139,8 @@ export function Topbar({
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-border/80 bg-window">
-      <div className="flex h-12 items-center justify-between gap-4 px-4 sm:px-5">
+    <header className="sticky top-0 z-20 lumen-topbar">
+      <div className="flex min-h-16 items-center justify-between gap-2 px-4 sm:px-6">
         {/* Left: mobile nav trigger + Breadcrumbs */}
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <button
@@ -148,14 +148,14 @@ export function Topbar({
             ref={mobileNavTriggerRef}
             onClick={onOpenMobileNav}
             className={cn(
-              'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-surface-raised text-muted-foreground lg:hidden',
+              'inline-flex h-11 w-11 lg:w-auto lg:px-4 gap-2 shrink-0 items-center justify-center rounded-button border border-border/80 bg-surface-raised text-muted-foreground',
               'hover:bg-surface-hover hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35'
             )}
             aria-label="Abrir menu de navegação"
             aria-controls="sidebar"
             aria-expanded={mobileNavOpen}
           >
-            <Menu className="h-4 w-4" />
+            <Menu className="h-5 w-5" /><span className="hidden lg:inline">Atlas</span>
           </button>
           <nav aria-label="Breadcrumb navigation" className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden font-mono text-xs text-muted-foreground">
             {breadcrumbs.map((crumb, idx) => {
