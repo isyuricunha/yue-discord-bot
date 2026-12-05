@@ -111,7 +111,7 @@ export const inventarioCommand: Command = {
       const embed = new EmbedBuilder()
         .setColor(COLORS.INFO)
         .setTitle('🎒 Inventário')
-        .setDescription(lines.join('\n'))
+        .setDescription(lines.join('\n').slice(0, 4096))
         .setFooter({ text: rows.length > 15 ? `Mostrando 15 de ${rows.length}` : `${rows.length} item(ns)` })
 
       await interaction.editReply({ embeds: [embed] })
@@ -147,8 +147,8 @@ export const inventarioCommand: Command = {
         })
 
         embedFields.push({
-          name: `${guildIcon ? '' : '🌐'} ${inventory.guildName}`,
-          value: `Itens: **${itemCount}**\n${topItems.join('\n')}${inventory.items.length > 5 ? `\n*+${inventory.items.length - 5} mais...*` : ''}`,
+          name: `${guildIcon ? '' : '🌐'} ${inventory.guildName}`.slice(0, 256),
+          value: `Itens: **${itemCount}**\n${topItems.join('\n')}${inventory.items.length > 5 ? `\n*+${inventory.items.length - 5} mais...*` : ''}`.slice(0, 1024),
           inline: true,
         })
       }
@@ -158,12 +158,22 @@ export const inventarioCommand: Command = {
         return
       }
 
+      // Discord allows at most 25 fields and 6000 aggregate embed characters.
+      // Reserve space for title, description and footer; keep the exact total.
+      const visibleFields: typeof embedFields = []
+      let fieldCharacters = 0
+      for (const field of embedFields) {
+        const length = field.name.length + field.value.length
+        if (visibleFields.length === 25 || fieldCharacters + length > 5500) break
+        visibleFields.push(field)
+        fieldCharacters += length
+      }
       const embed = new EmbedBuilder()
         .setColor(COLORS.INFO)
         .setTitle('🎒 Inventário Global')
         .setDescription(`Total de itens: **${totalItems}** em ${allInventories.filter((i) => count_total_items(i.items) > 0).length} servidor(es)`)
-        .setFields(embedFields)
-        .setFooter({ text: 'Use /inventario listar em um servidor específico para ver todos os itens' })
+        .setFields(visibleFields)
+        .setFooter({ text: `Mostrando ${visibleFields.length} de ${embedFields.length} grupos. Use /inventario listar para consultar cada servidor.` })
 
       await interaction.editReply({ embeds: [embed] })
       return
