@@ -623,7 +623,7 @@ class SupportService {
               id: entitlement.id,
               guildId: config.guildId,
               status: SupportEntitlementStatus.ACTIVE,
-              expiresAt: { gt: now, lte: window_end },
+              expiresAt: { equals: entitlement.expiresAt, gt: now, lte: window_end },
               lastReminderAt: null,
             },
             data: { lastReminderAt: now },

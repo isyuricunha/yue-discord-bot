@@ -247,3 +247,27 @@ test('role removal rechecks renewal after member lookup and leaves racing renewe
   assert.equal(saved.lastRoleSyncAt,null)
  })
 })
+
+
+test('a reminder scan cannot claim a different renewal expiry from its original snapshot', {skip:!enabled},async()=>{
+ await fixture(async(guildId,payments)=>{
+  await prisma.guildSupportConfig.create({data:{guildId,enabled:true,reminderEnabled:true,reminderDaysBefore:3}})
+  const grant=await fulfill(payments[0]!.id,payments[0]!.providerId)
+  const first=new Date(Date.now()+3600000),second=new Date(Date.now()+7200000)
+  await prisma.supportEntitlement.update({where:{id:grant.entitlementId},data:{expiresAt:first}})
+  const original=prisma.supportEntitlement.findMany
+  const snapshot=await original.call(prisma.supportEntitlement,{where:{id:grant.entitlementId}})
+  try{
+   ;(prisma.supportEntitlement as any).findMany=async()=>{
+     await prisma.supportEntitlement.update({where:{id:grant.entitlementId},data:{expiresAt:second}})
+     return snapshot
+   }
+   await supportService.run_reminder_batch({} as Client)
+   assert.equal((await prisma.supportEntitlement.findUniqueOrThrow({where:{id:grant.entitlementId}})).lastReminderAt,null)
+   assert.equal(await prisma.discordDelivery.count({where:{guildId,kind:'support_reminder_dm'}}),0)
+  }finally{prisma.supportEntitlement.findMany=original}
+  await supportService.run_reminder_batch({} as Client)
+  const row=await prisma.discordDelivery.findFirstOrThrow({where:{guildId,kind:'support_reminder_dm'}})
+  assert.equal((row.payload as {expiresAt:string}).expiresAt,second.toISOString())
+ })
+})
