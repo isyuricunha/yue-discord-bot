@@ -352,12 +352,11 @@ class SupportService {
       return await this.remove_entitlement_role(client, entitlement_id)
     }
 
+    if (entitlement.revokedAt || entitlement.startsAt > new Date()) return { success: true, status: 'failed' }
     if (entitlement.expiresAt.getTime() <= Date.now()) {
-      await prisma.supportEntitlement.update({
-        where: { id: entitlement.id },
-        data: { status: SupportEntitlementStatus.EXPIRED, roleSyncStatus: SupportRoleSyncStatus.PENDING },
-      })
-      return await this.remove_entitlement_role(client, entitlement_id)
+      // Let the expiration scheduler persist both the audit and durable
+      // removal. A stale grant request must not expire a renewed benefit.
+      return { success: true, status: 'failed' }
     }
 
     const guild = await client.guilds.fetch(entitlement.guildId).catch(() => null)
@@ -389,11 +388,28 @@ class SupportService {
     }
 
     try {
+      const now = new Date()
+      const expected = {
+        id: entitlement.id, status: SupportEntitlementStatus.ACTIVE,
+        startsAt: { lte: now }, expiresAt: { equals: entitlement.expiresAt, gt: now }, revokedAt: null,
+      }
+      if (!await prisma.supportEntitlement.findFirst({ where: expected })) {
+        return { success: true, status: 'failed' }
+      }
       await member.roles.add(entitlement.roleId, 'Yue support entitlement')
-      await prisma.supportEntitlement.update({
-        where: { id: entitlement.id },
+      const acknowledged = await prisma.supportEntitlement.updateMany({
+        where: { ...expected, expiresAt: { equals: entitlement.expiresAt, gt: new Date() } },
         data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED, lastRoleSyncAt: new Date() },
       })
+      if (!acknowledged.count) {
+        // A grant that changed while Discord was accepting the request must
+        // be reconciled, rather than marking its replacement synchronized.
+        await prisma.supportEntitlement.updateMany({
+          where: { id: entitlement.id },
+          data: { roleSyncStatus: SupportRoleSyncStatus.PENDING, lastRoleSyncAt: null },
+        })
+        return { success: true, status: 'failed' }
+      }
       await prisma.supportPayment.updateMany({
         where: {
           guildId: entitlement.guildId,

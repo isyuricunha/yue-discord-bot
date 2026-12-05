@@ -289,3 +289,31 @@ test('support deliveries validate recipient scope and ignore expired confirmatio
   assert.equal(calls,0)
  })
 })
+
+
+test('role grant refuses a revoked snapshot after Discord lookup and does not acknowledge a changed benefit', {skip:!enabled},async()=>{
+ await fixture(async(guildId,payments)=>{
+  const grant=await fulfill(payments[0]!.id,payments[0]!.providerId)
+  const id=grant.entitlementId
+  let adds=0, revokeBeforeAdd=true
+  const revoke=()=>prisma.supportEntitlement.update({where:{id},data:{status:'REVOKED',revokedAt:new Date(),roleSyncStatus:'PENDING'}})
+  const guild={
+   roles:{everyone:{id:guildId},fetch:async()=>({id:'support-role',position:1,managed:false})},
+   members:{fetch:async()=>{
+    if(revokeBeforeAdd)await revoke()
+    return {roles:{add:async()=>{adds++;await revoke()}}}
+   },fetchMe:async()=>({permissions:{has:()=>true},roles:{highest:{position:10}}})}
+  }
+  const client={guilds:{fetch:async()=>guild}} as unknown as Client
+  assert.equal((await supportService.sync_entitlement_role(client,id)).status,'failed')
+  assert.equal(adds,0)
+  await prisma.supportEntitlement.update({where:{id},data:{status:'ACTIVE',revokedAt:null}})
+  revokeBeforeAdd=false
+  assert.equal((await supportService.sync_entitlement_role(client,id)).status,'failed')
+  assert.equal(adds,1)
+  const saved=await prisma.supportEntitlement.findUniqueOrThrow({where:{id}})
+  assert.equal(saved.status,'REVOKED')
+  assert.equal(saved.roleSyncStatus,'PENDING')
+  assert.equal(await prisma.supportPayment.count({where:{guildId,status:'FULFILLED',roleSyncStatus:'SYNCED'}}),0)
+ })
+})
