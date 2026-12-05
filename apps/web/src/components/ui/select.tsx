@@ -66,6 +66,8 @@ type select_props = {
   name?: string
   id?: string
   'aria-label'?: string
+  'aria-describedby'?: string
+  'aria-invalid'?: React.AriaAttributes['aria-invalid']
 }
 
 export const Select = React.forwardRef<HTMLButtonElement, select_props>(
@@ -81,6 +83,8 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
       name,
       id,
       'aria-label': ariaLabel,
+      'aria-describedby': ariaDescribedBy,
+      'aria-invalid': ariaInvalid,
     },
     ref
   ) => {
@@ -326,6 +330,8 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
           ref={resolved_button_ref}
           type="button"
           aria-label={ariaLabel}
+          aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid}
           aria-haspopup="listbox"
           aria-expanded={open}
           disabled={disabled}
