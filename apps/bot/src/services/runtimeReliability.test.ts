@@ -213,6 +213,7 @@ test('core runtime retry and idempotency guards', async (t) => {
   await t.test('inventory expiration stays pending when Discord role removal fails', async () => {
     const original_find_many = (prisma.inventoryItem as any).findMany
     const original_update_many = (prisma.inventoryItem as any).updateMany
+    const original_find_first = (prisma.inventoryItem as any).findFirst
 
     let claimed = false
     let handled = false
@@ -244,6 +245,7 @@ test('core runtime retry and idempotency guards', async (t) => {
     }
 
     try {
+      ;(prisma.inventoryItem as any).findFirst = async () => null
       ;(prisma.inventoryItem as any).findMany = async () => (handled ? [] : [item])
       ;(prisma.inventoryItem as any).updateMany = async ({ data }: any) => {
         if (data.expiredHandledAt instanceof Date) {
@@ -280,6 +282,7 @@ test('core runtime retry and idempotency guards', async (t) => {
       assert.equal(claimed, false)
       assert.equal(remove_calls, 2)
     } finally {
+      ;(prisma.inventoryItem as any).findFirst = original_find_first
       ;(prisma.inventoryItem as any).findMany = original_find_many
       ;(prisma.inventoryItem as any).updateMany = original_update_many
     }
