@@ -220,7 +220,7 @@ export class DiscordDeliveryScheduler {
     }
 
     if (row.kind === 'giveaway_message_edit') {
-      await this.deliver_giveaway_message_edit(required_string(payload.giveawayId, 'giveaway_id'))
+      await this.deliver_giveaway_message_edit(row, required_string(payload.giveawayId, 'giveaway_id'))
       return
     }
 
@@ -290,31 +290,34 @@ export class DiscordDeliveryScheduler {
     await this.send_channel_message(row, giveaway.channelId, { embeds: [embed] })
   }
 
-  private async deliver_giveaway_message_edit(giveaway_id: string) {
+  private async deliver_giveaway_message_edit(row: DiscordDelivery, giveaway_id: string) {
     const giveaway = await prisma.giveaway.findUnique({
       where: { id: giveaway_id },
-      include: { winners: { select: { id: true } }, entries: { select: { id: true } } },
+      include: { _count: { select: { winners: true, entries: true } } },
     })
-    if (!giveaway?.messageId) return
+    if (!giveaway?.messageId || !giveaway.ended || giveaway.cancelled) return
+    if (row.guildId !== giveaway.guildId) throw new TerminalDeliveryError('giveaway_delivery_scope_mismatch')
 
-    const channel = await this.client.channels.fetch(giveaway.channelId).catch(() => null)
+    const channel = await this.client.channels.fetch(giveaway.channelId, { force: true })
     const sendable = getSendableChannel(channel)
     if (!sendable) throw new TerminalDeliveryError('channel_not_sendable')
-    const message = await (sendable as any).messages.fetch(giveaway.messageId)
+    if (!channel || !('guildId' in channel) || channel.guildId !== giveaway.guildId) throw new TerminalDeliveryError('channel_guild_mismatch')
+    const message = await sendable.messages.fetch({ message: giveaway.messageId, force: true })
+    if (message.author.id !== this.client.user?.id) throw new TerminalDeliveryError('giveaway_message_not_owned')
     const oldEmbed = message.embeds?.[0]
     if (!oldEmbed) return
 
     const embed = new EmbedBuilder()
-      .setTitle(`🏁 ${oldEmbed.title || giveaway.title}`)
+       .setTitle(`🏁 ${giveaway.title}`.slice(0,256))
       .setDescription(oldEmbed.description || giveaway.description)
       .addFields(
-        { name: '🏆 Vencedores', value: String(giveaway.winners.length), inline: true },
-        { name: '⏰ Finalizado', value: `<t:${Math.floor(Date.now() / 1000)}:R>`, inline: true },
-        { name: '📋 Participantes', value: String(giveaway.entries.length), inline: true },
+        { name: '🏆 Vencedores', value: String(giveaway._count.winners), inline: true },
+        { name: '⏰ Finalizado', value: `<t:${Math.floor(giveaway.endsAt.getTime() / 1000)}:R>`, inline: true },
+        { name: '📋 Participantes', value: String(giveaway._count.entries), inline: true },
       )
       .setColor(0xEF4444)
       .setFooter({ text: 'Sorteio finalizado!' })
-      .setTimestamp()
+      .setTimestamp(giveaway.endsAt)
 
     await message.edit({ embeds: [embed] })
   }

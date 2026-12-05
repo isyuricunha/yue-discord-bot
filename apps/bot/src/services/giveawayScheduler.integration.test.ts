@@ -25,3 +25,29 @@ test('stale giveaway finalizers cannot close suspended, cancelled, extended or e
     await prisma.guild.delete({where:{id:guildId}})
   }
 })
+
+
+test('giveaway message retry keeps stable rendering and does not discard transient lookups', {skip:process.env.RUN_DATABASE_INTEGRATION!=='1'},async()=>{
+ const guildId=randomUUID()
+ await prisma.guild.create({data:{id:guildId,name:'Giveaway edit test',ownerId:'owner'}})
+ try{
+  const row=await prisma.giveaway.create({data:{guildId,title:'Test',description:'Description',channelId:'channel',messageId:'message',creatorId:'owner',maxWinners:1,endsAt:new Date(1000),ended:true}})
+  const {DiscordDeliveryScheduler}=await import('./discordDeliveryScheduler')
+  const rendered:unknown[]=[]
+  let fail=true
+  const message={author:{id:'bot'},embeds:[{title:'🏁 Test',description:'Description'}],edit:async(p:any)=>{rendered.push(p.embeds[0].toJSON())}}
+  const client={user:{id:'bot'},channels:{fetch:async()=>{
+    if(fail)throw Error('temporary lookup failure')
+    return {guildId,send:async()=>{},messages:{fetch:async()=>message}}
+  }}}
+  const scheduler=new DiscordDeliveryScheduler(client as any) as any
+  const delivery={id:'delivery',guildId,kind:'giveaway_message_edit',payload:{giveawayId:row.id}}
+  await assert.rejects(scheduler.deliver(delivery),/temporary lookup failure/)
+  fail=false
+  await scheduler.deliver(delivery)
+  await scheduler.deliver(delivery)
+  assert.deepEqual(rendered[0],rendered[1])
+  assert.equal((rendered[0] as {title:string}).title,'🏁 Test')
+  assert.equal(rendered.length,2)
+ }finally{await prisma.guild.delete({where:{id:guildId}})}
+})
