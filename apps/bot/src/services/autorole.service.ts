@@ -119,7 +119,7 @@ class AutoroleService {
 
     let member
     try {
-      member = await guild.members.fetch(user_id)
+      member = await guild.members.fetch({ user: user_id, force: true })
       logger.debug({ guildId: guild.id, userId: user_id }, 'Membro recuperado com sucesso')
     } catch (error) {
       logger.warn({ guildId: guild.id, userId: user_id, error }, 'Falha ao buscar membro do guild')
@@ -143,7 +143,11 @@ class AutoroleService {
 
     try {
       logger.info({ guildId: guild.id, userId: user_id, roleIds: role_ids }, 'Adicionando cargos ao membro')
-      await member.roles.add(role_ids, 'autorole')
+      // A multi-role add uses a complete role-set update in discord.js.
+      // Single-role PUTs preserve independently assigned concurrent roles.
+      for (const roleId of new Set(role_ids)) {
+        if (!member.roles.cache.has(roleId)) await member.roles.add(roleId, 'autorole')
+      }
       logger.info({ guildId: guild.id, userId: user_id, roleIds: role_ids }, 'Cargos adicionados com sucesso')
     } catch (error) {
       logger.error({ guildId: guild.id, userId: user_id, error }, 'Falha ao adicionar cargos')
