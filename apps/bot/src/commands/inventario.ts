@@ -303,14 +303,7 @@ export const inventarioCommand: Command = {
       }
 
       if (picked.kind === 'waifu_reroll_ticket') {
-        const res = await inventoryService.consume_simple({ userId: interaction.user.id, guildId: interaction.guildId, inventoryItemId: item_id })
-        if (!res.success) {
-          const err = 'error' in res ? res.error : 'not_found'
-          await interaction.editReply({ content: `${EMOJIS.ERROR} Não foi possível usar este item (${err}).` })
-          return
-        }
-
-        await interaction.editReply({ content: `${EMOJIS.SUCCESS} Ticket consumido. Use /reroll agora.` })
+        await interaction.editReply({ content: `${EMOJIS.INFO} Use /reroll para utilizar seu ticket automaticamente. Ele será consumido somente durante o reroll.` })
         return
       }
 
