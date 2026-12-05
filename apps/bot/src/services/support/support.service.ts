@@ -551,6 +551,35 @@ class SupportService {
     }
   }
 
+  async run_role_reconciliation_batch(client: Client) {
+    const now = new Date()
+    const cutoff = new Date(now.getTime() - 5 * 60_000)
+    const due = {
+      status: SupportEntitlementStatus.ACTIVE,
+      startsAt: { lte: now },
+      expiresAt: { gt: now },
+      revokedAt: null,
+      roleSyncStatus: { not: SupportRoleSyncStatus.SYNCED },
+      OR: [{ lastRoleSyncAt: null }, { lastRoleSyncAt: { lte: cutoff } }],
+    }
+    const rows = await prisma.supportEntitlement.findMany({
+      where: due, select: { id: true },
+      orderBy: [{ lastRoleSyncAt: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }],
+      take: 25,
+    })
+    for (const row of rows) {
+      const claim = await prisma.supportEntitlement.updateMany({
+        where: { id: row.id, ...due }, data: { lastRoleSyncAt: now },
+      })
+      if (!claim.count) continue
+      try {
+        await this.sync_entitlement_role(client, row.id)
+      } catch (error) {
+        logger.warn({ err: safe_error_details(error), entitlementId: row.id }, 'Support role reconciliation failed')
+      }
+    }
+  }
+
   async run_reminder_batch(_client: Client) {
     const configs = await prisma.guildSupportConfig.findMany({
       where: { enabled: true, reminderEnabled: true },

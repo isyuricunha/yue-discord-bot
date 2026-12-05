@@ -10,7 +10,7 @@ export class SupportScheduler {
 
   constructor(
     private readonly client: Client,
-    private readonly service: Pick<typeof supportService, 'run_expiration_batch' | 'run_reminder_batch'> = supportService,
+    private readonly service: Pick<typeof supportService, 'run_expiration_batch' | 'run_reminder_batch' | 'run_role_reconciliation_batch'> = supportService,
     private readonly reconcile = syncSharedNobre,
   ) {}
 
@@ -40,6 +40,7 @@ export class SupportScheduler {
         catch(error){logger.warn({err:safe_error_details(error)},'Shared Nobre synchronization unavailable')}
       }
       await this.service.run_expiration_batch(this.client)
+      await this.service.run_role_reconciliation_batch(this.client)
       await this.service.run_reminder_batch(this.client)
 
   }

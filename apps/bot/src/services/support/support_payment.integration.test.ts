@@ -198,3 +198,23 @@ test('concurrent expiration scans commit one audit event and one durable removal
   assert.equal((await prisma.supportEntitlement.findUniqueOrThrow({where:{id:grant.entitlementId}})).status,'EXPIRED')
  })
 })
+
+
+test('active unsynced paid benefits recover automatically after Discord outage without extending validity', {skip:!enabled},async()=>{
+ await fixture(async(guildId,payments)=>{
+  const grant=await fulfill(payments[0]!.id,payments[0]!.providerId)
+  let adds=0
+  const guild={
+    roles:{everyone:{id:guildId},fetch:async()=>({id:'support-role',position:1,managed:false})},
+    members:{fetch:async()=>({roles:{add:async()=>{adds++}}}),
+      fetchMe:async()=>({permissions:{has:()=>true},roles:{highest:{position:10}}})}
+  }
+  const client={guilds:{fetch:async()=>guild}} as unknown as Client
+  await Promise.all([supportService.run_role_reconciliation_batch(client),supportService.run_role_reconciliation_batch(client)])
+  const entitlement=await prisma.supportEntitlement.findUniqueOrThrow({where:{id:grant.entitlementId}})
+  assert.equal(adds,1)
+  assert.equal(entitlement.roleSyncStatus,'SYNCED')
+  assert.equal(entitlement.expiresAt.getTime(),grant.expiresAt.getTime())
+  assert.equal(await prisma.supportPayment.count({where:{guildId,status:'FULFILLED',roleSyncStatus:'SYNCED'}}),1)
+ })
+})

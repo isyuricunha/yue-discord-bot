@@ -11,6 +11,7 @@ test('support scheduler drains an active batch before shutdown completes', async
   let reminders = 0
   const scheduler = new SupportScheduler({} as Client, {
     run_expiration_batch: async () => { entered(); await gate },
+    run_role_reconciliation_batch: async () => {},
     run_reminder_batch: async () => { reminders++ },
   }, async () => {})
   scheduler.start()
