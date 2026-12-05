@@ -224,7 +224,7 @@ export default function ModerationPage() {
       )}
 
       <WorkspaceTabs label="Moderação" panels={[
-        { id: "roles", label: "Cargos de moderação", description: "Defina quem pode executar ações de moderação.", content: (<>
+        { id: "roles", label: "Cargos de moderação", description: "Defina os cargos sincronizados com o estado de timeout dos membros.", content: (<>
       <Card>
         <CardContent className="space-y-6 p-6">
           <div>

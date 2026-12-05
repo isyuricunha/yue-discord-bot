@@ -125,33 +125,33 @@ export default function MusicPage() {
         <h1 className="lumen-page-title">Player de Música</h1>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-12">
+      <div className="lunar-player-grid">
         {/* Now Playing Widget */}
-        <div className="md:col-span-7">
+        <div className="min-w-0">
           <div className="lumen-card lunar-now-playing overflow-hidden">
             {current ? (
               <div className="p-6">
-                <div className="flex flex-col md:flex-row gap-6 items-center md:items-start">
+                <div className="lunar-track-layout">
                   {current.thumbnail ? (
                     <img 
                       src={current.thumbnail} 
                       alt="Thumbnail" 
-                      className="h-48 w-48 rounded-xl object-cover shadow-md border border-border/50"
+                      className="h-48 w-48 max-w-full shrink-0 rounded-xl object-cover shadow-md border border-border/50"
                     />
                   ) : (
-                    <div className="flex h-48 w-48 items-center justify-center rounded-xl bg-background/50 border border-border/50">
+                    <div className="flex h-48 w-48 max-w-full shrink-0 items-center justify-center rounded-xl bg-background/50 border border-border/50">
                       <MusicIcon className="h-16 w-16 text-muted-foreground/50" />
                     </div>
                   )}
                   
-                  <div className="flex-1 space-y-4 text-center md:text-left w-full">
+                  <div className="min-w-0 flex-1 space-y-4 text-center md:text-left w-full">
                     <div>
                       <h2 className="line-clamp-2 text-xl font-bold leading-tight" title={current.title}>
                         <a href={current.uri} target="_blank" rel="noreferrer" className="hover:underline">
                           {current.title}
                         </a>
                       </h2>
-                      <p className="text-muted-foreground mt-1">{current.author}</p>
+                      <p className="text-muted-foreground mt-1 break-words">{current.author}</p>
                     </div>
 
                     {/* Progress Bar */}
@@ -206,9 +206,10 @@ export default function MusicPage() {
 
                 {/* Volume Slider */}
                 <div className="mt-8 flex items-center gap-4 rounded-xl bg-background/30 p-4 border border-border/40">
-                  <Volume2 className="h-5 w-5 text-muted-foreground" />
+                  <Volume2 className="h-5 w-5 shrink-0 text-muted-foreground" />
                   <input
                     type="range"
+                    aria-label="Volume"
                     min="1"
                     max="150"
                     value={localVolume}
@@ -216,12 +217,12 @@ export default function MusicPage() {
                     onMouseUp={handleVolumeCommit}
                     onTouchEnd={handleVolumeCommit}
                      onKeyUp={event => { if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End","PageUp","PageDown"].includes(event.key)) handleVolumeCommit() }}
-                    className="h-2 w-full flex-1 appearance-none rounded-full bg-surface/80 outline-none
+                    className="h-2 min-w-0 w-full flex-1 appearance-none rounded-full bg-surface/80 outline-none
                       [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 
                       [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full 
                       [&::-webkit-slider-thumb]:bg-accent [&::-webkit-slider-thumb]:cursor-pointer"
                   />
-                  <span className="w-8 text-right text-xs font-medium text-muted-foreground bg-surface/50 px-2 py-1 rounded-md">
+                  <span className="shrink-0 min-w-[3rem] text-right text-xs font-medium text-muted-foreground bg-surface/50 px-2 py-1 rounded-md">
                     {localVolume}%
                   </span>
                 </div>
@@ -236,7 +237,7 @@ export default function MusicPage() {
         </div>
 
         {/* Queue List */}
-        <div className="md:col-span-5">
+        <div className="min-w-0">
           <div className="lumen-card lunar-queue flex h-[500px] flex-col overflow-hidden">
             <div className="border-b border-border/50 bg-surface/50 px-5 py-4 flex justify-between items-center">
               <h3 className="font-semibold">Fila de Reprodução</h3>

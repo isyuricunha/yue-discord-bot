@@ -1,7 +1,7 @@
 import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { Ban, Crown, ExternalLink, LogOut, RefreshCw, Search, Send, Settings, Shield, Sparkles, Users } from 'lucide-react'
 
@@ -247,20 +247,23 @@ export default function OwnerPage() {
     },
   })
 
-  const previewAnnouncementMutation = useMutation({
-    mutationFn: async () => {
-      const payload = {
+  const [announcement_preview_key, set_announcement_preview_key] = useState<string | null>(null)
+  const announcement_payload = {
         content: announcement_content.trim(),
         imageUrl: announcement_image_url.trim() || undefined,
         query: query || undefined,
         addedFrom: added_from || undefined,
         addedTo: added_to || undefined,
         releaseTag: announcement_release_tag ?? undefined,
-      }
+  }
+  const announcement_preview_current = Boolean(announcement_preview_id) && announcement_preview_key === JSON.stringify(announcement_payload)
+  const previewAnnouncementMutation = useMutation({
+    mutationFn: async (payload: typeof announcement_payload) => {
       const response = await axios.post(`${API_URL}/api/owner/announcements/preview`, payload)
       return response.data as { success: boolean; previewId: string; preview: any }
     },
-    onSuccess: (data) => {
+    onSuccess: (data, payload) => {
+      set_announcement_preview_key(JSON.stringify(payload))
       set_announcement_preview_id(data.previewId)
       set_announcement_preview(data.preview)
       set_announcement_result(null)
@@ -274,7 +277,7 @@ export default function OwnerPage() {
 
   const executeAnnouncementMutation = useMutation({
     mutationFn: async () => {
-      if (!announcement_preview_id) throw new Error('Preview não encontrado')
+      if (!announcement_preview_id || !announcement_preview_current || announcement_confirm !== 'CONFIRMAR') throw new Error('Gere uma prévia atual e confirme o envio.')
       const expected_sendable = typeof announcement_preview?.sendable === 'number' ? announcement_preview.sendable : 0
       const payload = {
         previewId: announcement_preview_id,
@@ -622,7 +625,7 @@ export default function OwnerPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => previewAnnouncementMutation.mutate()}
+                onClick={() => previewAnnouncementMutation.mutate(announcement_payload)}
                 isLoading={previewAnnouncementMutation.isPending}
                 disabled={!announcement_content.trim()}
               >
@@ -632,12 +635,24 @@ export default function OwnerPage() {
                 type="button"
                 onClick={() => executeAnnouncementMutation.mutate()}
                 isLoading={executeAnnouncementMutation.isPending}
-                disabled={!announcement_preview_id || announcement_confirm !== 'CONFIRMAR'}
+                disabled={!announcement_preview_current || announcement_confirm !== 'CONFIRMAR' || previewAnnouncementMutation.isPending}
               >
                 <Send className="h-4 w-4" />
                 Enviar
               </Button>
             </div>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-border/70 bg-surface/40 p-4">
+            <h3 className="text-sm font-semibold">Destinatários do anúncio</h3>
+            <div className="grid grid-cols-1 gap-3">
+              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nome, ID ou responsável" aria-label="Buscar destinatários do anúncio" />
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="lunar-owner-date"><span>Adicionado a partir de</span><Input type="date" value={added_from} onChange={(e) => setAddedFrom(e.target.value)} aria-label="Destinatários adicionados a partir de" /></label>
+                <label className="lunar-owner-date"><span>Adicionado até</span><Input type="date" value={added_to} onChange={(e) => setAddedTo(e.target.value)} aria-label="Destinatários adicionados até" /></label>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground" aria-live="polite">{isLoading ? 'Carregando servidores…' : `${filtered.length} servidor(es) no filtro local. A prévia confirma os destinatários elegíveis.`}</p>
           </div>
 
           <Textarea
@@ -686,11 +701,15 @@ export default function OwnerPage() {
               aria-label="Confirmação de envio do anúncio"
             />
             <div className="text-sm text-muted-foreground">
-              Usa os filtros acima (busca e datas) para selecionar os alvos.
+              A confirmação é válida apenas para a prévia atual.
             </div>
           </div>
 
-          {announcement_preview && (
+          {announcement_preview_id && !announcement_preview_current && (
+            <p role="status" className="text-sm text-muted-foreground">Prévia desatualizada. Gere uma nova prévia antes de enviar.</p>
+          )}
+
+          {announcement_preview && announcement_preview_current && (
             <div className="rounded-2xl border border-border/80 bg-surface/40 p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>{announcement_preview.total ?? 0} total</Badge>
@@ -716,8 +735,8 @@ export default function OwnerPage() {
       </Card>
         </>) },
         { id: "guilds", label: "Servidores", description: "Consulte e gerencie os servidores da instalação.", content: (<>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative w-full sm:max-w-md">
+      <div className="lunar-owner-filters">
+        <div className="lunar-owner-search relative min-w-0">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={query}
@@ -728,8 +747,8 @@ export default function OwnerPage() {
           />
         </div>
 
-        <div className="w-full sm:w-56">
-          <Select value={sort} onValueChange={(value) => setSort(value as typeof sort)}>
+        <div className="min-w-0">
+          <Select aria-label="Ordenar servidores" value={sort} onValueChange={(value) => setSort(value as typeof sort)}>
             <option value="name_asc">Nome (A-Z)</option>
             <option value="name_desc">Nome (Z-A)</option>
             <option value="added_desc">Mais recentes</option>
@@ -737,33 +756,36 @@ export default function OwnerPage() {
           </Select>
         </div>
 
-        <div className="grid w-full grid-cols-1 gap-2 sm:w-auto sm:grid-cols-2">
+        <label className="lunar-owner-date">
+          <span>Adicionado a partir de</span>
           <Input
             type="date"
             value={added_from}
             onChange={(e) => setAddedFrom(e.target.value)}
             aria-label="Filtrar por data de instalação (início)"
           />
+        </label>
+        <label className="lunar-owner-date">
+          <span>Adicionado até</span>
           <Input
             type="date"
             value={added_to}
             onChange={(e) => setAddedTo(e.target.value)}
             aria-label="Filtrar por data de instalação (fim)"
           />
-        </div>
-
-        <div className="text-sm text-muted-foreground">
+        </label>
+      </div>
+      <div className="text-sm text-muted-foreground" aria-live="polite">
           {isLoading ? 'Carregando…' : `${filtered.length} servidor(es)`}
-        </div>
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="lunar-owner-guild-grid">
           {Array.from({ length: 9 }).map((_, i) => (
             <Card key={i} className="overflow-hidden">
               <CardContent className="p-5">
                 <div className="flex items-center gap-4">
-                  <Skeleton className="h-14 w-14 rounded-2xl" />
+                  <Skeleton className="h-14 w-14 shrink-0 rounded-2xl" />
                   <div className="min-w-0 flex-1">
                     <Skeleton className="h-4 w-3/4" />
                     <Skeleton className="mt-2 h-3 w-1/2" />
@@ -774,12 +796,11 @@ export default function OwnerPage() {
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="lunar-owner-guild-grid">
           {filtered.map((g) => (
             <Card
               key={g.id}
-              className="group cursor-pointer transition-colors hover:border-accent/50"
-              onClick={() => navigate(`/guild/${g.id}`)}
+              className="lunar-owner-guild-card group"
             >
               <CardContent className="p-5">
                 <div className="flex items-center gap-4">
@@ -790,28 +811,30 @@ export default function OwnerPage() {
                       className="h-14 w-14 rounded-2xl"
                     />
                   ) : (
-                    <div className="grid h-14 w-14 place-items-center rounded-2xl border border-border/80 bg-surface/70 text-lg font-semibold">
+                    <div className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-border/80 bg-surface/70 text-lg font-semibold">
                       <span className="text-accent">{g.name.charAt(0)}</span>
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-base font-semibold tracking-tight group-hover:text-foreground">
+                    <Link to={`/guild/${g.id}`} className="lunar-owner-guild-name block text-base font-semibold tracking-tight hover:text-accent">
                       {g.name}
-                    </div>
-                    <div className="mt-1 truncate text-xs text-muted-foreground">{g.id}</div>
+                    </Link>
+                    <div className="mt-1 break-all text-xs text-muted-foreground">{g.id}</div>
                     <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      {g.ownerId ? <span className="truncate" title={g.ownerId}>Owner: @...{g.ownerId.slice(-5)}</span> : null}
+                      {g.ownerId ? <span className="truncate" title={g.ownerId}>Responsável: @...{g.ownerId.slice(-5)}</span> : null}
                       {format_added_at(g.addedAt) ? <span>Adicionado: {format_added_at(g.addedAt)}</span> : null}
                       {blocked_set.has(g.id) && <span className="font-semibold text-danger">Bloqueado</span>}
                     </div>
                   </div>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="lunar-owner-action-group">
+                  <div className="lunar-owner-action-heading">Acessar módulos</div>
+                  <div className="lunar-owner-actions" role="group" aria-label={`Módulos de ${g.name}`}>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -824,7 +847,7 @@ export default function OwnerPage() {
                   </Button>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -837,7 +860,7 @@ export default function OwnerPage() {
                   </Button>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -850,7 +873,7 @@ export default function OwnerPage() {
                   </Button>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -861,9 +884,14 @@ export default function OwnerPage() {
                     <Settings className="h-4 w-4" />
                     Configurações
                   </Button>
+                  </div>
+                </div>
+                <div className="lunar-owner-action-group">
+                  <div className="lunar-owner-action-heading">Gerenciar servidor</div>
+                  <div className="lunar-owner-actions" role="group" aria-label={`Gerenciar ${g.name}`}>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -878,8 +906,8 @@ export default function OwnerPage() {
 
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
-                    variant={blocked_set.has(g.id) ? 'outline' : 'outline'}
+                    size="sm" className="lunar-owner-action"
+                    variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
                       event.stopPropagation()
@@ -894,7 +922,7 @@ export default function OwnerPage() {
 
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="outline"
                     onClick={(event) => {
                       event.preventDefault()
@@ -908,7 +936,7 @@ export default function OwnerPage() {
                   </Button>
                   <Button
                     type="button"
-                    size="sm" className="h-11 lg:h-9"
+                    size="sm" className="lunar-owner-action"
                     variant="ghost"
                     onClick={(event) => {
                       event.preventDefault()
@@ -926,6 +954,7 @@ export default function OwnerPage() {
                     <Crown className="h-4 w-4" />
                     Copiar ID
                   </Button>
+                  </div>
                 </div>
               </CardContent>
             </Card>

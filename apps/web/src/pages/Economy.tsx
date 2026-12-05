@@ -118,7 +118,7 @@ export default function EconomyPage() {
           <div className="mt-1 text-sm text-muted-foreground">Saldo e transações (luazinhas)</div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           <Button
             variant="outline"
             size="sm"
@@ -132,7 +132,7 @@ export default function EconomyPage() {
             Atualizar
           </Button>
 
-          <Card className="lunar-wallet border-accent/20 min-w-[220px]">
+          <Card className="lunar-wallet border-accent/20 min-w-0 max-w-full">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
@@ -140,7 +140,7 @@ export default function EconomyPage() {
                 </span>
                 <div>
                   <div className="text-xs text-muted-foreground">Seu saldo</div>
-                  <div className="text-lg font-semibold">
+                  <div className="text-lg font-semibold break-words">
                     {is_me_loading ? <Skeleton className="h-5 w-24" /> : `${balance_label} luazinhas`}
                   </div>
                 </div>
@@ -246,13 +246,13 @@ export default function EconomyPage() {
             <div className="space-y-2">
               {tx_data.transactions.map((tx) => (
                 <div key={tx.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border/70 bg-surface/40 px-3 py-2">
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0 flex-1 basis-[200px]">
                     <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent">
                        <ArrowRightLeft className="w-5 h-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-sm font-semibold uppercase">{tx.type}</div>
-                      <div className="text-xs text-muted-foreground truncate">
+                      <div className="text-xs text-muted-foreground break-words">
                         {tx.fromUserId ? `De: @...${tx.fromUserId.slice(-5)}` : ''}
                         {tx.fromUserId && tx.toUserId ? ' → ' : ''}
                         {tx.toUserId ? `Para: @...${tx.toUserId.slice(-5)}` : ''}

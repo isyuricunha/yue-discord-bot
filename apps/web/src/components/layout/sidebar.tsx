@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import { NavLink, Link, useLocation, useParams } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -201,7 +202,7 @@ export function Sidebar({ persistent = false, mobileOpen = false, onMobileClose 
     .filter(section => section.items.length > 0)
   const showExtras = !query || 'extras'.includes(query)
   return (
-    <>{rail}<nav id="sidebar" className="lumen-atlas" aria-label="Atlas de módulos">
+    <>{rail}{createPortal(<nav id="sidebar" className="lumen-atlas" aria-label="Atlas de módulos">
       <div className="mx-auto w-full max-w-7xl">
         <div className="mb-8 flex items-start justify-between gap-4">
           <div>
@@ -230,7 +231,7 @@ export function Sidebar({ persistent = false, mobileOpen = false, onMobileClose 
           {showExtras && !sections.some(section => section.title === 'Seu espaço') && <section className="lumen-atlas-section"><a href="/extras" target="_blank" rel="noopener noreferrer" className="lumen-atlas-link" aria-label="Open Extras in a new tab"><ExternalLink className="h-4 w-4" />Extras</a></section>}
         </div>
       </div>
-    </nav></>
+    </nav>, document.body)}</>
   )
 }
 

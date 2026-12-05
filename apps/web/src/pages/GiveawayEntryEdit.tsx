@@ -123,7 +123,7 @@ export default function GiveawayEntryEditPage() {
     if (!value) return ''
     const date = new Date(value)
     if (Number.isNaN(date.getTime())) return ''
-    return `<t:${Math.floor(date.getTime() / 1000)}:R>`
+    return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date)
   }, [data?.tokenExpiresAt])
 
   return (
@@ -178,7 +178,7 @@ export default function GiveawayEntryEditPage() {
               <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-surface/60 px-3 py-1">
                   <Clock className="h-3.5 w-3.5" />
-                  Expira {expires_label || 'em breve'}
+                  Expira {expires_label ? 'em ' + expires_label : 'em breve'}
                 </span>
                 <span className="inline-flex items-center rounded-full border border-border/70 bg-surface/60 px-3 py-1">
                   Termina <span className="ml-1">{new Date(giveaway.endsAt).toLocaleString('pt-BR')}</span>
