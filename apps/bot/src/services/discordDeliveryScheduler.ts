@@ -37,8 +37,12 @@ export function discord_delivery_retry_delay_ms(attempt: number): number {
 }
 
 function error_message(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error)
-  return message.slice(0, 1_000)
+  // Persist diagnostic codes, never arbitrary upstream messages, which may
+  // contain user content, credentials, request URLs or provider response bodies.
+  const code = error_code(error)
+  if (/^[0-9]{1,10}$/.test(code) || /^[A-Z][A-Z0-9_]{1,63}$/.test(code)) return `discord_delivery_error:${code}`
+  if (error instanceof TerminalDeliveryError && /^[a-z_]{1,100}$/.test(error.message)) return error.message
+  return 'discord_delivery_failed'
 }
 
 function payload_of(row: DiscordDelivery): Record<string, unknown> {
@@ -163,8 +167,7 @@ export class DiscordDeliveryScheduler {
           const log_data = {
             ...delivery_log_data(row, attempt),
             terminal,
-            errorCode: error_code(error) || undefined,
-            err: safe_error_details(error),
+            errorCode: message,
           }
           if (terminal) logger.error(log_data, '❌ Entrega Discord falhou permanentemente')
           else logger.warn(log_data, '⚠️ Entrega Discord falhou; nova tentativa agendada')

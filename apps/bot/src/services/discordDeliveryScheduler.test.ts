@@ -114,3 +114,16 @@ test('guild-scoped channel deliveries cannot send to a channel in another guild'
  await assert.rejects(scheduler.deliver({id:'row',kind:'channel_message',guildId:'guild',channelId:'channel',payload:{message:{content:'private'}}}),/channel_guild_mismatch/)
  assert.equal(sends,0)
 })
+
+
+test('delivery failure persistence never copies arbitrary upstream error content',async()=>{
+ const row={id:'delivery',kind:'user_dm',attempts:0,userId:'user',guildId:null,channelId:null,payload:{message:{content:'test'}}}
+ const writes:any[]=[]
+ const db={discordDelivery:{findMany:async()=>[row],updateMany:async(args:unknown)=>{writes.push(args);return {count:1}}}} as unknown as Pick<PrismaClient,'discordDelivery'>
+ const client={users:{fetch:async()=>{throw Object.assign(Error('synthetic private response body'),{code:'ECONNRESET'})}}}
+ const scheduler=new DiscordDeliveryScheduler(client as any,db)
+ scheduler.start()
+ await scheduler.stop()
+ assert.equal(writes[1].data.lastError,'discord_delivery_error:ECONNRESET')
+ assert.ok(!JSON.stringify(writes).includes('synthetic private response body'))
+})
