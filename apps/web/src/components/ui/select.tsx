@@ -196,8 +196,10 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
 
     React.useEffect(() => {
       if (!open || active_index < 0) return
-      document.getElementById(`${menu_id}-option-${active_index}`)?.scrollIntoView?.({ block: 'nearest' })
-    }, [open, active_index, menu_id])
+      const option = document.getElementById(`${menu_id}-option-${active_index}`)
+      if (options.length <= 5) option?.focus()
+      option?.scrollIntoView?.({ block: 'nearest' })
+    }, [open, active_index, menu_id, options.length, menu_style])
 
     React.useEffect(() => {
       if (disabled) close()
@@ -350,6 +352,7 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
                       is_active && 'bg-surface-hover',
                       is_selected && 'border border-accent/30 bg-accent/10'
                     )}
+                    onKeyDown={e => { e.stopPropagation(); navigate(e) }}
                     onMouseEnter={() => setActiveIndex(idx)}
                     onClick={(e) => {
                       e.stopPropagation()
@@ -384,7 +387,6 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
           aria-haspopup="listbox"
           aria-expanded={open}
           aria-controls={open ? menu_id : undefined}
-          aria-activedescendant={open && options.length <= 5 && active_index >= 0 ? `${menu_id}-option-${active_index}` : undefined}
           disabled={disabled}
           className={cn(base, className)}
           onClick={() => {
