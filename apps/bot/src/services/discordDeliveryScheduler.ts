@@ -282,8 +282,8 @@ export class DiscordDeliveryScheduler {
         : winners.map((winner) => `<@${winner.userId}>`).join(', ')
 
     const embed = new EmbedBuilder()
-      .setTitle(winners.length === 0 ? `😔 Sorteio Finalizado: ${giveaway.title}` : `🎊 Sorteio Finalizado: ${giveaway.title}`)
-      .setDescription(winners.length === 0 ? results : `**Vencedores:**\n${results}\n\nParabéns! 🎉`)
+      .setTitle((winners.length === 0 ? `😔 Sorteio Finalizado: ${giveaway.title}` : `🎊 Sorteio Finalizado: ${giveaway.title}`).slice(0,256))
+      .setDescription(winners.length === 0 ? results : `**Vencedores:**\n${results.length > 3960 ? results.slice(0,3960) + '\n… Lista extensa; consulte todos os vencedores no painel.' : results}\n\nParabéns! 🎉`)
       .setColor(winners.length === 0 ? 0xEF4444 : 0x10B981)
       .setTimestamp()
 
@@ -310,7 +310,7 @@ export class DiscordDeliveryScheduler {
 
     const embed = new EmbedBuilder()
        .setTitle(`🏁 ${giveaway.title}`.slice(0,256))
-      .setDescription(oldEmbed.description || giveaway.description)
+      .setDescription((oldEmbed.description || giveaway.description || 'Sorteio finalizado.').slice(0,4096))
       .addFields(
         { name: '🏆 Vencedores', value: String(giveaway._count.winners), inline: true },
         { name: '⏰ Finalizado', value: `<t:${Math.floor(giveaway.endsAt.getTime() / 1000)}:R>`, inline: true },
@@ -336,11 +336,11 @@ export class DiscordDeliveryScheduler {
     const embed = new EmbedBuilder()
       .setColor(COLORS.GIVEAWAY)
       .setTitle(`${EMOJIS.GIVEAWAY} Parabéns! Você ganhou um sorteio!`)
-      .setDescription(`Você foi selecionado como vencedor no sorteio: **${winner.giveaway.title}**`)
+       .setDescription(`Você foi selecionado como vencedor no sorteio: **${winner.giveaway.title.slice(0, 1000)}**`)
       .addFields(
-        { name: '🎁 Sorteio', value: winner.giveaway.title, inline: true },
-        { name: '🏠 Servidor', value: server_name, inline: true },
-        ...(winner.prize ? [{ name: '🎯 Prêmio', value: winner.prize, inline: false }] : []),
+        { name: '🎁 Sorteio', value: winner.giveaway.title.slice(0,1024) || 'Sorteio', inline: true },
+        { name: '🏠 Servidor', value: server_name.slice(0,1024), inline: true },
+        ...(winner.prize ? [{ name: '🎯 Prêmio', value: winner.prize.slice(0,1024), inline: false }] : []),
       )
       .setFooter({ text: 'Obrigado por participar! 🎉', iconURL: this.client.user?.avatarURL() || undefined })
       .setTimestamp()

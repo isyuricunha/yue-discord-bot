@@ -72,3 +72,25 @@ test('giveaway deliveries reject mismatched guilds or recipients and skip cancel
   assert.equal(calls,0)
  }finally{await prisma.guild.delete({where:{id:guildId}})}
 })
+
+
+test('large giveaway results and winner DMs serialize within Discord embed limits', {skip:process.env.RUN_DATABASE_INTEGRATION!=='1'},async()=>{
+ const guildId=randomUUID(),userId=randomUUID()
+ await prisma.guild.create({data:{id:guildId,name:'Giveaway embed test',ownerId:'owner'}})
+ try{
+  const giveaway=await prisma.giveaway.create({data:{guildId,title:'T'.repeat(400),description:'Test',channelId:'channel',creatorId:'owner',maxWinners:10,format:'list',endsAt:new Date(0),ended:true}})
+  await prisma.giveawayWinner.createMany({data:Array.from({length:10},(_,i)=>({giveawayId:giveaway.id,userId:i===0?userId:'winner-'+i,username:'Winner',prize:'P'.repeat(1500)}))})
+  const {DiscordDeliveryScheduler}=await import('./discordDeliveryScheduler')
+  const rendered:any[]=[]
+  const send=async(message:any)=>{rendered.push(message.embeds[0].toJSON())}
+  const scheduler=new DiscordDeliveryScheduler({guilds:{fetch:async()=>({name:'Guild'})},users:{fetch:async()=>({send})},channels:{fetch:async()=>({guildId,send})}} as any) as any
+  const row={id:'delivery',guildId,userId,payload:{giveawayId:giveaway.id,userId}}
+  await scheduler.deliver({...row,kind:'giveaway_result'})
+  await scheduler.deliver({...row,id:'dm',kind:'giveaway_winner_dm'})
+  assert.equal(rendered.length,2)
+  assert.ok(rendered[0].title.length<=256)
+  assert.ok(rendered[0].description.length<=4096)
+  assert.match(rendered[0].description,/consulte todos os vencedores no painel/)
+  assert.ok(rendered[1].fields.every((field:any)=>field.value.length<=1024))
+ }finally{await prisma.guild.delete({where:{id:guildId}})}
+})
