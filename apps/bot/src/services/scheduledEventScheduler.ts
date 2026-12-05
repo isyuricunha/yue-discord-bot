@@ -23,7 +23,7 @@ function to_unix_seconds(date: Date) {
 
 export class ScheduledEventScheduler {
   private interval: NodeJS.Timeout | null = null
-  private running = false
+  private running: Promise<void> | null = null
 
   constructor(private client: Client) {}
 
@@ -34,16 +34,19 @@ export class ScheduledEventScheduler {
     logger.info('📅 Scheduler de eventos agendados iniciado')
   }
 
-  stop() {
-    if (!this.interval) return
-    clearInterval(this.interval)
+  async stop() {
+    if (this.interval) clearInterval(this.interval)
     this.interval = null
+    await this.running
     logger.info('📅 Scheduler de eventos agendados parado')
   }
 
-  private async tick() {
-    if (this.running) return
-    this.running = true
+  private tick(): Promise<void> {
+    if (!this.running) this.running = this.run_batch().finally(() => { this.running = null })
+    return this.running
+  }
+
+  private async run_batch() {
     try {
       const now = new Date()
       await this.process_24h(now)
@@ -52,8 +55,6 @@ export class ScheduledEventScheduler {
       await this.mark_due_as_ended(now)
     } catch (error) {
       logger.error({ err: safe_error_details(error) }, 'Erro ao processar scheduler de eventos agendados')
-    } finally {
-      this.running = false
     }
   }
 

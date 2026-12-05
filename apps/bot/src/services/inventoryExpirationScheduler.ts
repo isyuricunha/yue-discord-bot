@@ -27,7 +27,7 @@ function is_unknown_member_error(error: unknown): boolean {
 
 export class InventoryExpirationScheduler {
   private interval: NodeJS.Timeout | null = null
-  private running = false
+  private running: Promise<void> | null = null
 
   constructor(private client: Client) {}
 
@@ -38,16 +38,19 @@ export class InventoryExpirationScheduler {
     logger.info('🎒 Inventory expiration scheduler started')
   }
 
-  stop() {
-    if (!this.interval) return
-    clearInterval(this.interval)
+  async stop() {
+    if (this.interval) clearInterval(this.interval)
     this.interval = null
+    await this.running
     logger.info('🎒 Inventory expiration scheduler stopped')
   }
 
-  private async tick() {
-    if (this.running) return
-    this.running = true
+  private tick(): Promise<void> {
+    if (!this.running) this.running = this.run_batch().finally(() => { this.running = null })
+    return this.running
+  }
+
+  private async run_batch() {
     try {
       const now = new Date()
       const stale_claim = new Date(now.getTime() - CLAIM_LEASE_MS)
@@ -79,8 +82,6 @@ data: { expirationClaimedAt: now },
       }
     } catch (error) {
       logger.error({ err: safe_error_details(error) }, 'Erro ao processar inventory expiration scheduler')
-    } finally {
-      this.running = false
     }
   }
 

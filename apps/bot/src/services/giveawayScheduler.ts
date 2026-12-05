@@ -15,7 +15,7 @@ export class GiveawayScheduler {
   private queue: Queue
   private worker: Worker
   private intervalCheck: NodeJS.Timeout | null = null
-  private intervalRunning = false
+  private intervalRunning: Promise<void> | null = null
 
   constructor(client: Client) {
     this.client = client
@@ -65,6 +65,7 @@ export class GiveawayScheduler {
       clearInterval(this.intervalCheck)
       this.intervalCheck = null
     }
+    await this.intervalRunning
     await this.worker.close()
     await this.queue.close()
     logger.info('🎉 Scheduler de sorteios (BullMQ) parado')
@@ -224,14 +225,11 @@ export class GiveawayScheduler {
     }
   }
 
-  private async runIntervalCheck() {
-    if (this.intervalRunning) return
-    this.intervalRunning = true
-    try {
-      await this.checkAndScheduleGiveaways()
-    } finally {
-      this.intervalRunning = false
+  private runIntervalCheck(): Promise<void> {
+    if (!this.intervalRunning) {
+      this.intervalRunning = this.checkAndScheduleGiveaways().finally(() => { this.intervalRunning = null })
     }
+    return this.intervalRunning
   }
 
   private async checkAndScheduleGiveaways() {
