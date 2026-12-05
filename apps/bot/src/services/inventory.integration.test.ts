@@ -69,3 +69,30 @@ test('strongest active XP boost is considered beyond the first ten effects', { s
     assert.equal(await inventoryService.get_active_xp_boost_multiplier({userId,guildId,now}),5)
   })
 })
+
+
+test('global inventory groups guild details with one batched lookup instead of per-guild queries',async()=>{
+  const originalItems=prisma.inventoryItem.findMany
+  const originalGuilds=prisma.guild.findMany
+  const originalSingle=prisma.guild.findUnique
+  const ids=Array.from({length:40},(_,i)=>'guild-'+i)
+  let batchCalls=0,singleCalls=0
+  try{
+    ;(prisma.inventoryItem as any).findMany=async()=>[...ids.map(guildId=>({guildId,title:'item'})),{guildId:null,title:'global'}]
+    ;(prisma.guild as any).findMany=async({where}:any)=>{
+      batchCalls++;assert.deepEqual(where.id.in,ids)
+      return ids.map(id=>({id,name:'Name '+id,icon:null}))
+    }
+    ;(prisma.guild as any).findUnique=async()=>{singleCalls++;throw Error('N+1 regression')}
+    const groups=await inventoryService.list_all_for_user({userId:'user'})
+    assert.equal(groups.length,41)
+    assert.equal(groups[0]?.guildName,'Name guild-0')
+    assert.equal(groups[40]?.guildName,'Global')
+    assert.equal(batchCalls,1)
+    assert.equal(singleCalls,0)
+  }finally{
+    ;(prisma.inventoryItem as any).findMany=originalItems
+    ;(prisma.guild as any).findMany=originalGuilds
+    ;(prisma.guild as any).findUnique=originalSingle
+  }
+})

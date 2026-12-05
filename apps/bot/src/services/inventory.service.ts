@@ -515,6 +515,12 @@ class InventoryService {
       groupedByGuild.set(key, existing)
     }
 
+    const guilds = await prisma.guild.findMany({
+      where: { id: { in: [...groupedByGuild.keys()].filter((id): id is string => id !== null) } },
+      select: { id: true, name: true, icon: true },
+    })
+    const guildById = new Map(guilds.map(guild => [guild.id, guild]))
+
     const result: Array<{
       guildId: string | null
       guildName: string | null
@@ -531,10 +537,7 @@ class InventoryService {
           items,
         })
       } else {
-        const guild = await prisma.guild.findUnique({
-          where: { id: guildId },
-          select: { name: true, icon: true },
-        })
+        const guild = guildById.get(guildId)
         result.push({
           guildId,
           guildName: guild?.name || 'Servidor Desconhecido',
