@@ -399,3 +399,25 @@ test('free-game scheduler fetches the GamerPower catalog once for multiple guild
     ;(logger as any).warn = original_warn
   }
 })
+
+
+test('free-game scheduler cancels startup timer and drains an active cycle on shutdown',async(t)=>{
+  t.mock.timers.enable({apis:['setTimeout','setInterval']})
+  const scheduler=new FreeGameScheduler({} as Client) as any
+  let cycles=0,release!:()=>void
+  scheduler.processGuildNotifications=()=>{cycles++;return new Promise<void>(resolve=>{release=resolve})}
+  scheduler.start()
+  await scheduler.stop()
+  t.mock.timers.tick(5000)
+  assert.equal(cycles,0)
+  scheduler.start()
+  t.mock.timers.tick(5000)
+  assert.equal(cycles,1)
+  let stopped=false
+  const stopping=scheduler.stop().then(()=>{stopped=true})
+  await Promise.resolve()
+  assert.equal(stopped,false)
+  release()
+  await stopping
+  assert.equal(stopped,true)
+})
