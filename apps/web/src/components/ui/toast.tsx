@@ -53,7 +53,7 @@ export function ToastViewport() {
           <div
             key={t.id}
             className={cn(
-              'pointer-events-auto overflow-hidden rounded-2xl border shadow-floating animate-slide-in-right',
+              'lunar-toast pointer-events-auto overflow-hidden rounded-2xl border shadow-floating animate-slide-in-right',
               styles.border,
               styles.bg
             )}
@@ -88,7 +88,7 @@ export function ToastViewport() {
                 type="button"
                 onClick={() => dismiss(t.id)}
                 className={cn(
-                  'grid h-8 w-8 place-items-center rounded-lg text-muted-foreground',
+                  'grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted-foreground',
                   'hover:bg-surface-hover hover:text-foreground transition-colors'
                 )}
                 aria-label="Fechar notificação"

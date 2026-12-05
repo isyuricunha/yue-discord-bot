@@ -165,9 +165,9 @@ export default function WelcomePage() {
   })
 
   return (
-    <ModuleLayout maxWidth={show_preview ? "7xl" : "4xl"} className="lumen-workspace lumen-studio">
+    <ModuleLayout maxWidth="7xl" className="lumen-workspace lumen-studio">
       <PageHeader
-        icon={Save}
+        icon={Eye}
         title="Boas-vindas"
         description="Mensagens e canais automáticos"
       >
@@ -204,7 +204,7 @@ export default function WelcomePage() {
 
       <SectionIndex sections={[{ id: "lumen-welcome-channels", label: "Canais" }, { id: "lumen-welcome-messages", label: "Mensagens" }, ...(show_preview ? [{ id: "lumen-welcome-preview", label: "Visualização" }] : [])]} />
 
-      <div className={show_preview ? "lumen-preview-studio" : undefined}>
+      <div className={show_preview ? "lumen-preview-studio lunar-welcome-studio" : "lunar-welcome-editor"}>
       <Card>
         <CardContent className="space-y-6 p-6">
           <div>
@@ -323,7 +323,7 @@ export default function WelcomePage() {
 
       {/* Preview Section */}
       {show_preview && (
-        <Card className="lumen-preview-pane border-accent/40 bg-accent/5">
+        <Card className="lumen-preview-pane lunar-discord-preview border-accent/40 bg-accent/5">
           <CardHeader className="pb-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="lumen-welcome-preview" tabIndex={-1} className="lumen-section-heading lumen-section-target">Visualização</h2>

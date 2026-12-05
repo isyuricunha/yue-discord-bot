@@ -58,7 +58,7 @@ export default function DocsCommandsPage() {
   const orphans = filtered.filter((command) => category_for_command(command.name).id === uncategorized.id)
 
   return (
-    <div className="space-y-6">
+    <div className="lunar-doc-library space-y-6">
       <div className="flex flex-col gap-4">
         <SectionTitle>Comandos</SectionTitle>
         <div className="flex flex-col gap-3 sm:flex-row">

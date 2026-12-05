@@ -78,8 +78,8 @@ export default function MembersPage() {
         />
       )}
 
-      <Card className="border-accent/20">
-        <CardContent className="space-y-4 p-6">
+      <Card className="lunar-directory-toolbar">
+        <CardContent className="lunar-directory-filters p-4">
           <div className="relative">
             <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -96,6 +96,7 @@ export default function MembersPage() {
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto] md:items-center">
             <Select
+              aria-label="Filtrar por avisos"
               value={warningFilter}
               onValueChange={(value) => {
                 setWarningFilter(value)
@@ -124,7 +125,7 @@ export default function MembersPage() {
             )}
           </div>
 
-          <div className="text-sm text-muted-foreground">
+          <div className="lunar-directory-count" aria-live="polite">
             {total} membro{total !== 1 ? 's' : ''} encontrado{total !== 1 ? 's' : ''}
           </div>
         </CardContent>
@@ -153,9 +154,9 @@ export default function MembersPage() {
         />
       ) : (
         <>
-          <div className="lumen-directory">
+          <div className="lumen-directory" role="list" aria-label="Membros encontrados">
             {members.map((member) => (
-              <Card key={member.id} className="lumen-directory-entry group transition-colors hover:border-accent/50">
+              <Card key={member.id} role="listitem" className="lumen-directory-entry group transition-colors hover:border-accent/50">
                 <CardContent className="lumen-directory-content p-5">
                   <div className="flex min-w-0 items-start gap-4">
                     {member.avatar ? (
@@ -183,7 +184,7 @@ export default function MembersPage() {
                     <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-surface/50 px-3 py-1 text-xs">
                       <AlertTriangle className="h-4 w-4 text-accent" />
                       <span className="font-semibold">{member.warnings}</span>
-                      <span className="text-muted-foreground">warns</span>
+                      <span className="text-muted-foreground">avisos</span>
                     </div>
 
                     <Button size="sm" onClick={() => navigate(`/guild/${guildId}/members/${member.userId}`)} className="shrink-0">

@@ -1,4 +1,4 @@
-import { SectionIndex } from '../components/ui/section_index'
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -223,8 +223,8 @@ export default function ModerationPage() {
         />
       )}
 
-      <SectionIndex sections={[{"id": "lumen-moderation-roles", "label": "Cargos"}, {"id": "lumen-moderation-ai", "label": "IA"}]} />
-
+      <WorkspaceTabs label="Moderação" panels={[
+        { id: "roles", label: "Cargos de moderação", description: "Defina quem pode executar ações de moderação.", content: (<>
       <Card>
         <CardContent className="space-y-6 p-6">
           <div>
@@ -292,7 +292,8 @@ export default function ModerationPage() {
           </div>
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "ai", label: "Moderação por IA", description: "Configure a assistência automática e suas regras.", content: (<>
       <Card>
         <CardContent className="space-y-6 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -412,6 +413,8 @@ export default function ModerationPage() {
           </div>
         </CardContent>
       </Card>
+        </>) }
+      ]} />
     </ModuleLayout>
   )
 }

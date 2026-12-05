@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -242,6 +243,8 @@ export default function FreeGamesPage() {
                 />
             )}
 
+            <WorkspaceTabs label="Jogos grátis" panels={[
+              { id:"delivery", label:"Entrega", description:"Escolha o canal e os cargos que recebem notificações.", content:(<>
             <Card>
                 <CardContent className="space-y-4 p-6">
                     <div className="flex flex-wrap items-center justify-between gap-4">
@@ -262,10 +265,7 @@ export default function FreeGamesPage() {
                 </CardContent>
             </Card>
 
-            {is_loading || !config ? (
-                <Skeleton className="h-64 w-full" />
-            ) : (
-                <>
+{is_loading || !config ? <Skeleton className="h-64 w-full" /> : <>
                     <Card>
                         <CardContent className="space-y-4 p-6">
                             <h2 id="lumen-freegames-channel" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Canal de Notificação</h2>
@@ -305,7 +305,7 @@ export default function FreeGamesPage() {
                                     available_roles.map((role) => {
                                         const is_selected = config.roleIds.includes(role.id)
                                         return (
-                                            <div
+                                            <button type="button" aria-pressed={is_selected}
                                                 key={role.id}
                                                 onClick={() => toggle_role(role.id)}
                                                 className={`cursor-pointer rounded-xl border px-4 py-3 transition-colors ${is_selected
@@ -320,7 +320,7 @@ export default function FreeGamesPage() {
                                                     />
                                                     <span className="text-sm font-medium">{role.name}</span>
                                                 </div>
-                                            </div>
+                                            </button>
                                         )
                                     })
                                 )}
@@ -328,6 +328,11 @@ export default function FreeGamesPage() {
                         </CardContent>
                     </Card>
 
+
+</>}
+              </>) },
+              { id:"catalog", label:"Catálogo", description:"Filtre as plataformas e os tipos de ofertas que interessam à comunidade.", content:(<>
+{is_loading || !config ? <Skeleton className="h-64 w-full" /> : <>
                     <Card>
                         <CardContent className="space-y-4 p-6">
                             <h2 id="lumen-freegames-platform" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Filtrar por Plataforma</h2>
@@ -339,7 +344,7 @@ export default function FreeGamesPage() {
                                 {PLATFORMS.map((platform) => {
                                     const is_selected = config.platforms.includes(platform.id)
                                     return (
-                                        <div
+                                        <button type="button" aria-pressed={is_selected}
                                             key={platform.id}
                                             onClick={() => toggle_platform(platform.id)}
                                             className={`cursor-pointer rounded-xl border px-4 py-3 text-center transition-colors ${is_selected
@@ -348,7 +353,7 @@ export default function FreeGamesPage() {
                                                 }`}
                                         >
                                             <span className="text-sm font-medium">{platform.name}</span>
-                                        </div>
+                                        </button>
                                     )
                                 })}
                             </div>
@@ -366,7 +371,7 @@ export default function FreeGamesPage() {
                                 {TYPES.map((type) => {
                                     const is_selected = config.giveawayTypes.includes(type.id)
                                     return (
-                                        <div
+                                        <button type="button" aria-pressed={is_selected}
                                             key={type.id}
                                             onClick={() => toggle_type(type.id)}
                                             className={`cursor-pointer rounded-xl border px-4 py-3 text-center transition-colors ${is_selected
@@ -375,15 +380,16 @@ export default function FreeGamesPage() {
                                                 }`}
                                         >
                                             <span className="text-sm font-medium">{type.name}</span>
-                                        </div>
+                                        </button>
                                     )
                                 })}
                             </div>
                         </CardContent>
                     </Card>
-                </>
-            )}
 
+</>}
+              </>) }
+            ]} />
             <Card className="border-accent/20">
                 <CardContent className="p-6 text-sm text-muted-foreground">
                     <div className="space-y-2">

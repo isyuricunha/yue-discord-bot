@@ -26,12 +26,12 @@ export default function TokenLoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
+    <div className="lunar-token-login flex min-h-screen items-center justify-center px-4">
       <Card className="w-full max-w-xl">
         <CardContent className="p-6">
           <div className="flex items-start flex-wrap justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+              <div className="flex items-center gap-2 lumen-page-title">
                 <KeyRound className="h-5 w-5 text-accent" />
                 Login manual (dev)
               </div>
@@ -46,7 +46,7 @@ export default function TokenLoginPage() {
                 <Textarea
                   value={token}
                   onChange={(e) => setToken(e.target.value)}
-                  placeholder="Cole o token JWT completo aqui..."
+                  aria-label="Token JWT" autoComplete="off" spellCheck={false} placeholder="Cole o token JWT completo aqui..."
                   rows={6}
                 />
               </div>

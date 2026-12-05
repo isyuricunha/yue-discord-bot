@@ -1,4 +1,4 @@
-import { SectionIndex } from '../components/ui/section_index'
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -266,27 +266,8 @@ export default function AutoModPage() {
         <div><span>Palavras cadastradas</span><strong>{(config.bannedWords || []).length}</strong></div>
       </div>}
 
-      <SectionIndex sections={[{"id": "lumen-automod-actions", "label": "Ações"}, {"id": "lumen-automod-words", "label": "Palavras"}, {"id": "lumen-automod-caps", "label": "CAPS"}, {"id": "lumen-automod-links", "label": "Links"}, {"id": "lumen-automod-ai", "label": "IA"}]} />
-
-      <Card>
-        <CardContent className="space-y-3 p-6">
-          <h2 id="lumen-automod-actions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">O que significa cada ação?</h2>
-          <div className="text-sm text-muted-foreground">
-            Em todas as ações abaixo, o AutoMod <span className="font-semibold text-foreground">sempre deleta a mensagem</span> primeiro.
-            Depois, ele aplica a punição escolhida.
-          </div>
-
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-            {(Object.keys(action_label) as automod_action[]).map((key) => (
-              <div key={key} className="rounded-xl border border-border/70 bg-surface/40 px-4 py-3">
-                <div className="text-sm font-medium">{action_label[key]}</div>
-                <div className="mt-1 text-xs text-muted-foreground">{action_description[key]}</div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
+      <WorkspaceTabs label="AutoMod" panels={[
+        { id: "words", label: "Palavras", description: "Configure as palavras proibidas e a ação correspondente.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -357,7 +338,8 @@ export default function AutoModPage() {
           )}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "caps", label: "CAPS", description: "Defina os limites de mensagens em caixa alta.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -430,7 +412,8 @@ export default function AutoModPage() {
           )}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "links", label: "Links", description: "Controle links, exceções e avisos.", content: (<>
       <Card>
         <CardContent className="space-y-5 p-6">
           <div className="flex items-center gap-3">
@@ -698,8 +681,8 @@ export default function AutoModPage() {
           )}
         </CardContent>
       </Card>
-
-      {/* ── OpenAI AI Moderation ── */}
+        </>) },
+        { id: "ai", label: "Inteligência artificial", description: "Configure a moderação assistida.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -776,6 +759,28 @@ export default function AutoModPage() {
           )}
         </CardContent>
       </Card>
+        </>) },
+        { id: "actions", label: "Guia de ações", description: "Entenda as consequências de cada ação antes de configurar.", content: (<>
+      <Card>
+        <CardContent className="space-y-3 p-6">
+          <h2 id="lumen-automod-actions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">O que significa cada ação?</h2>
+          <div className="text-sm text-muted-foreground">
+            Em todas as ações abaixo, o AutoMod <span className="font-semibold text-foreground">sempre deleta a mensagem</span> primeiro.
+            Depois, ele aplica a punição escolhida.
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            {(Object.keys(action_label) as automod_action[]).map((key) => (
+              <div key={key} className="rounded-xl border border-border/70 bg-surface/40 px-4 py-3">
+                <div className="text-sm font-medium">{action_label[key]}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{action_description[key]}</div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+        </>) }
+      ]} />
     </ModuleLayout>
   )
 }

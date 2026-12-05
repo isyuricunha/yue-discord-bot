@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
@@ -114,9 +115,11 @@ const metricsQuery = useQuery({
         </p>
       </div>
 
+      <WorkspaceTabs label="Assistente do painel" panels={[
+        { id: "health", label: "Uso e saúde", description: "Acompanhe contadores e indicadores do runtime.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="font-semibold">Uso e saúde</div>
             <Button variant="outline" size="sm" onClick={() => void metricsQuery.refetch()} disabled={metricsQuery.isFetching}>
               Atualizar
@@ -156,9 +159,11 @@ const metricsQuery = useQuery({
           )}
         </CardContent>
       </Card>
+        </>) },
+        { id: "runtime", label: "Runtime e modelos", description: "Gerencie a configuração global e os testes manuais.", content: (<>
       <Card>
         <CardContent className="space-y-5 p-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="font-semibold">Runtime OpenAI-Compatible</div>
               <div className="text-sm text-muted-foreground">
@@ -203,7 +208,7 @@ const metricsQuery = useQuery({
                   </option>
                 ))}
               </Select>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs text-muted-foreground">O seletor tem busca. O ID é enviado sem alteração.</span>
               </div>
             </div>
@@ -278,6 +283,8 @@ const metricsQuery = useQuery({
           </div>
         </CardContent>
       </Card>
+        </>) }
+      ]} />
     </div>
   )
 }

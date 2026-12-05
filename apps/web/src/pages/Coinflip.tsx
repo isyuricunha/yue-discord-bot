@@ -189,8 +189,8 @@ export default function CoinflipPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card className="stagger-item border-accent/20 lg:col-span-2">
+      <div className="lunar-studio-split">
+        <Card className="stagger-item border-accent/20 lunar-game-surface">
           <CardHeader className="space-y-1">
             <div className="flex items-center gap-2">
               <Swords className="h-4 w-4 text-accent" />

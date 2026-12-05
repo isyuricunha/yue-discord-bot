@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -207,24 +208,8 @@ export default function AntiRaidPage() {
                 />
             )}
 
-            <Card>
-                <CardContent className="space-y-3 p-6">
-                    <h2 id="lumen-antiraid-actions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">O que significa cada ação?</h2>
-                    <div className="text-sm text-muted-foreground">
-                        Quando um raide é detectado, o sistema ira aplicar a ação escolhida nos membros recentes.
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
-                        {(Object.keys(action_label) as antiraid_action[]).map((key) => (
-                            <div key={key} className="rounded-xl border border-border/70 bg-surface/40 px-4 py-3">
-                                <div className="text-sm font-medium">{action_label[key]}</div>
-                                <div className="mt-1 text-xs text-muted-foreground">{action_description[key]}</div>
-                            </div>
-                        ))}
-                    </div>
-                </CardContent>
-            </Card>
-
+      <WorkspaceTabs label="Anti-Raide" panels={[
+        { id: "protection", label: "Proteção", description: "Ative a proteção e configure o comportamento básico.", content: (<>
             <Card>
                 <CardContent className="space-y-4 p-6">
                     <div className="flex flex-wrap items-center justify-between gap-4">
@@ -271,7 +256,8 @@ export default function AntiRaidPage() {
                     )}
                 </CardContent>
             </Card>
-
+        </>) },
+        { id: "rules", label: "Detecção e resposta", description: "Ative a proteção para configurar as regras, notificações e isenções.", content: (<>
             {Boolean(config.enabled) && (
                 <>
                     <Card>
@@ -459,7 +445,8 @@ export default function AntiRaidPage() {
                     </Card>
                 </>
             )}
-
+        </>) },
+        { id: "status", label: "Estado atual", description: "Consulte o último raide e as configurações atuais.", content: (<>
             <Card>
                 <CardContent className="space-y-3 p-6">
                     <h2 id="lumen-antiraid-status" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Status Atual</h2>
@@ -492,6 +479,27 @@ export default function AntiRaidPage() {
                     )}
                 </CardContent>
             </Card>
+        </>) },
+        { id: "guide", label: "Guia de ações", description: "Entenda os efeitos de cada ação.", content: (<>
+            <Card>
+                <CardContent className="space-y-3 p-6">
+                    <h2 id="lumen-antiraid-actions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">O que significa cada ação?</h2>
+                    <div className="text-sm text-muted-foreground">
+                        Quando um raide é detectado, o sistema ira aplicar a ação escolhida nos membros recentes.
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+                        {(Object.keys(action_label) as antiraid_action[]).map((key) => (
+                            <div key={key} className="rounded-xl border border-border/70 bg-surface/40 px-4 py-3">
+                                <div className="text-sm font-medium">{action_label[key]}</div>
+                                <div className="mt-1 text-xs text-muted-foreground">{action_description[key]}</div>
+                            </div>
+                        ))}
+                    </div>
+                </CardContent>
+            </Card>
+        </>) }
+      ]} />
         </div>
     )
 }

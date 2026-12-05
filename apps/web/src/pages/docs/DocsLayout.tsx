@@ -11,7 +11,7 @@ const links = [
 function DocsLayout() {
   return (
     <div className="lumen-workspace lumen-reading mx-auto max-w-6xl">
-      <div className="mb-6">
+      <div className="lunar-reading-hero mb-6">
         <h1 className="lumen-page-title">Documentação da Yue</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Tudo sobre a Yue: comandos com exemplos, guias de cada sistema e como usar o painel.
@@ -45,7 +45,7 @@ function DocsLayout() {
         </div>
 
         <div className="min-w-0 flex-1 space-y-6">
-          <React.Suspense fallback={null}>
+          <React.Suspense fallback={<div role="status" className="lunar-loading-inline">Carregando documentação…</div>}>
             <Outlet />
           </React.Suspense>
         </div>

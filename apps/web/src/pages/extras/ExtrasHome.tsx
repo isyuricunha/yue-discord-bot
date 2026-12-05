@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom'
 
-import { Card, CardContent, CardHeader } from '../../components/ui'
+import { ArrowUpRight } from 'lucide-react'
 
 type extras_link = {
   to: string
@@ -46,20 +46,12 @@ export default function ExtrasHomePage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {links.map((item) => (
-          <NavLink key={item.to} to={item.to} className="block">
-            <Card className="h-full transition-colors hover:border-accent/50">
-              <CardHeader>
-                <div className="text-base font-semibold">{item.title}</div>
-                <div className="mt-1 text-sm text-muted-foreground">{item.description}</div>
-              </CardHeader>
-              <CardContent>
-                <div className="text-sm text-muted-foreground">Abrir</div>
-              </CardContent>
-            </Card>
-          </NavLink>
-        ))}
+      <div className="lunar-topic-directory">
+        {links.map((item,index) => <NavLink key={item.to} to={item.to} className="lunar-topic-link">
+          <span aria-hidden="true" className="lunar-topic-number">{String(index+1).padStart(2,'0')}</span>
+          <span className="min-w-0 flex-1"><strong>{item.title}</strong><span>{item.description}</span></span>
+          <ArrowUpRight aria-hidden="true" className="h-5 w-5 shrink-0 text-accent"/>
+        </NavLink>)}
       </div>
     </div>
   )

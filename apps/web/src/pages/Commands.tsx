@@ -132,7 +132,7 @@ export default function CommandsPage() {
   }
 
   return (
-    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
+    <div className="lunar-command-library lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/overview`)} className="h-11 lg:h-10">
@@ -163,7 +163,7 @@ export default function CommandsPage() {
       )}
 
       <Card className="border-accent/20">
-        <CardContent className="space-y-4 p-6">
+        <CardContent className="lunar-command-library-content space-y-4 p-6">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
             <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por nome/descrição" aria-label="Buscar comando por nome ou descrição" className="pl-9" />

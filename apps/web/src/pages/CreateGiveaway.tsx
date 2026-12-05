@@ -1,3 +1,4 @@
+import { WizardSteps } from '../components/ui/wizard_steps'
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -215,20 +216,7 @@ export default function CreateGiveawayPage() {
         </div>
       </div>
 
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center justify-between">
-            <div className="text-sm font-medium">Progresso</div>
-            <div className="text-sm text-muted-foreground">{Math.round((step / totalSteps) * 100)}%</div>
-          </div>
-          <div className="mt-3 h-2 w-full rounded-full bg-surface/70">
-            <div
-              className="h-2 rounded-full bg-accent transition-all duration-300"
-              style={{ width: `${(step / totalSteps) * 100}%` }}
-            />
-          </div>
-        </CardContent>
-      </Card>
+      <WizardSteps step={step} steps={["Tipo", "Informações", "Itens", "Canal e data", "Chances"].slice(0, totalSteps)} />
 
       {error && <ErrorState title="Não foi possível criar o sorteio" description={error} />}
 

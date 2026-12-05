@@ -126,6 +126,7 @@ export default function HoneyPotPage() {
                 />
             )}
 
+            <div className="lunar-risk-workspace"><div className="space-y-4">
             <Card>
                 <CardContent className="space-y-4 p-6">
                     <div className="flex flex-wrap items-center justify-between gap-4">
@@ -158,7 +159,7 @@ export default function HoneyPotPage() {
                                 Recomendamos criar um canal dedicado no topo do servidor com um nome chamativo.
                             </div>
                             <Select
-                                value={config.channelId || ''}
+                                aria-label="Canal da armadilha" value={config.channelId || ''}
                                 onValueChange={(v) => setConfig({ channelId: v || '' })}
                                 disabled={isLoading}
                             >
@@ -174,8 +175,9 @@ export default function HoneyPotPage() {
                 </Card>
             )}
 
+            </div>
             <Card>
-                <CardContent className="space-y-3 p-6">
+                <CardContent className="lunar-risk-note space-y-3 p-6">
                     <div className="flex items-center gap-3">
                         <Info className="h-5 w-5 text-accent" />
                         <div className="text-sm font-semibold">Como funciona</div>
@@ -200,6 +202,7 @@ export default function HoneyPotPage() {
                     </div>
                 </CardContent>
             </Card>
+            </div>
         </div>
     )
 }

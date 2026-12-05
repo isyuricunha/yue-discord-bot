@@ -370,9 +370,10 @@ export default function ReactionRolesPage() {
         />
       )}
 
+      <div className="lunar-studio-split">
       <Card>
         <CardContent className="space-y-4 p-6">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4">
             <div>
               <div className="text-sm font-semibold">Painéis</div>
               <div className="mt-1 text-xs text-muted-foreground">Selecione um painel para editar.</div>
@@ -563,6 +564,7 @@ export default function ReactionRolesPage() {
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   )
 }
