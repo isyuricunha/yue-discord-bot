@@ -1,3 +1,4 @@
+import { BoundedTtlCache } from '../utils/bounded_ttl_cache'
 import axios from 'axios'
 
 import { logger } from '../utils/logger'
@@ -106,11 +107,6 @@ const DEFAULT_RETRY_DELAY_MS = 750
 
 type http_get = <T>(url: string, options: { timeout: number; headers: { Accept: string } }) => Promise<{ data: T }>
 
-type cache_entry<T> = {
-  expires_at: number
-  data: T
-}
-
 function parse_int_env(value: string | undefined, fallback: number): number {
   if (!value) return fallback
   const parsed = Number.parseInt(value, 10)
@@ -130,7 +126,8 @@ export class GamerPowerService {
   private readonly cache_ttl_ms: number
   private readonly max_attempts: number
   private readonly retry_delay_ms: number
-  private readonly cache = new Map<string, cache_entry<unknown>>()
+  private readonly cache: BoundedTtlCache<string, GamerPowerGiveaway[]>
+  private readonly inFlight = new Map<string, Promise<GamerPowerGiveaway[]>>()
 
   constructor(options?: {
     http_get?: http_get
@@ -143,6 +140,7 @@ export class GamerPowerService {
       0,
       options?.cache_ttl_ms ?? parse_int_env(process.env.GAMERPOWER_CACHE_TTL_MS, DEFAULT_CACHE_TTL_MS)
     )
+    this.cache = new BoundedTtlCache({ ttl_ms: this.cache_ttl_ms, max_entries: 128 })
     this.max_attempts = Math.max(1, options?.max_attempts ?? DEFAULT_MAX_ATTEMPTS)
     this.retry_delay_ms = Math.max(0, options?.retry_delay_ms ?? DEFAULT_RETRY_DELAY_MS)
   }
@@ -156,13 +154,23 @@ export class GamerPowerService {
    */
   async getAllGiveaways(options?: GetAllGiveawaysOptions): Promise<GamerPowerGiveaway[]> {
     const primary_url = this.build_giveaways_url(options)
-    const cached = this.get_cache<GamerPowerGiveaway[]>(primary_url)
+    const cached = this.cache.get(primary_url)
     if (cached) return cached
+    const existing = this.inFlight.get(primary_url)
+    if (existing) return existing
+    const pending = this.loadGiveaways(primary_url, options).finally(() => {
+      this.inFlight.delete(primary_url)
+    })
+    this.inFlight.set(primary_url, pending)
+    return pending
+  }
+
+  private async loadGiveaways(primary_url: string, options?: GetAllGiveawaysOptions): Promise<GamerPowerGiveaway[]> {
 
     try {
       const data = await this.fetch_json<GamerPowerGiveaway[]>(primary_url, 'GamerPower giveaways')
-      const giveaways = data ?? []
-      this.set_cache(primary_url, giveaways)
+      const giveaways = Array.isArray(data) ? data : []
+      this.cache.set(primary_url, giveaways)
       return giveaways
     } catch (error) {
       const maybe_status = this.get_http_status(error)
@@ -170,26 +178,17 @@ export class GamerPowerService {
       if (maybe_status === 404) {
         const fallback_urls = this.build_giveaways_fallback_urls(options)
 
-        for (const url of fallback_urls) {
+        for (const url of fallback_urls.filter(url => url !== primary_url)) {
           try {
             const data = await this.fetch_json<GamerPowerGiveaway[]>(url, 'GamerPower giveaways fallback')
-            const giveaways = data ?? []
-            this.set_cache(primary_url, giveaways)
-            this.set_cache(url, giveaways)
+            const giveaways = Array.isArray(data) ? data : []
+            this.cache.set(primary_url, giveaways)
+            this.cache.set(url, giveaways)
             return giveaways
           } catch {
             continue
           }
         }
-      }
-
-      const stale_cache = this.get_cache<GamerPowerGiveaway[]>(primary_url)
-      if (stale_cache) {
-        logger.warn(
-          { err: safe_error_details(error), url: primary_url },
-          'GamerPower giveaways request failed; using cached response'
-        )
-        return stale_cache
       }
 
       logger.warn(
@@ -266,24 +265,6 @@ export class GamerPowerService {
     }
 
     throw last_error
-  }
-
-  private get_cache<T>(key: string): T | null {
-    const entry = this.cache.get(key) as cache_entry<T> | undefined
-    if (!entry) return null
-    if (entry.expires_at <= Date.now()) {
-      this.cache.delete(key)
-      return null
-    }
-    return entry.data
-  }
-
-  private set_cache<T>(key: string, data: T): void {
-    if (this.cache_ttl_ms <= 0) return
-    this.cache.set(key, {
-      expires_at: Date.now() + this.cache_ttl_ms,
-      data,
-    })
   }
 
   private build_giveaways_url(options?: GetAllGiveawaysOptions): string {

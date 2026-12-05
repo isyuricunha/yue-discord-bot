@@ -120,3 +120,15 @@ test('getGiveawayUrl prioritizes the documented claim URL then canonical GamerPo
   giveaway.open_giveaway_url = undefined
   assert.equal(getGiveawayUrl(giveaway), 'https://www.gamerpower.com/claim')
 })
+
+
+test('concurrent identical GamerPower requests share one HTTP request and cache remains bounded', async()=>{
+  let calls=0
+  const http_get:http_get=async<T>()=>{calls++;await Promise.resolve();return {data:[] as unknown as T}}
+  const service=new GamerPowerService({http_get,cache_ttl_ms:60000})
+  await Promise.all(Array.from({length:30},()=>service.getAllGiveaways({sortBy:'date'})))
+  assert.equal(calls,1)
+  for(let i=0;i<150;i++)await service.getAllGiveaways({platforms:['test-'+i]})
+  assert.equal((service as any).cache.size,128)
+  assert.equal((service as any).inFlight.size,0)
+})
