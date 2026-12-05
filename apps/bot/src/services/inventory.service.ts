@@ -464,8 +464,6 @@ class InventoryService {
         activatedAt: { not: null },
         expiresAt: { gt: input.now },
       },
-      orderBy: { expiresAt: 'asc' },
-      take: 10,
       select: { metadata: true },
     })
 

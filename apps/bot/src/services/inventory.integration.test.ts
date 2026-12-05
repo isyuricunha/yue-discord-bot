@@ -56,3 +56,16 @@ test('reroll ticket selection skips exhausted old tickets before limiting', { sk
     assert.equal((await prisma.inventoryItem.findUniqueOrThrow({where:{id:available.id}})).usedQuantity,1)
   })
 })
+
+
+test('strongest active XP boost is considered beyond the first ten effects', { skip: !enabled }, async () => {
+  await fixture(async (userId,guildId) => {
+    const now=new Date()
+    await prisma.inventoryItem.createMany({data:[
+      ...Array.from({length:11},(_,i)=>({userId,guildId,kind:'xp_boost',title:'Weak '+i,metadata:{multiplier:2},activatedAt:now,expiresAt:new Date(now.getTime()+1000+i)})),
+      {userId,guildId,kind:'xp_boost',title:'Strong',metadata:{multiplier:5},activatedAt:now,expiresAt:new Date(now.getTime()+60000)},
+      {userId,guildId,kind:'xp_boost',title:'Expired',metadata:{multiplier:10},activatedAt:new Date(0),expiresAt:now},
+    ]})
+    assert.equal(await inventoryService.get_active_xp_boost_multiplier({userId,guildId,now}),5)
+  })
+})
