@@ -29,7 +29,7 @@ async function upsert_member_row(member: GuildMember) {
   })
 }
 
-class ModerationPersistenceService {
+export class ModerationPersistenceService {
   constructor(private client: Client) {}
 
   async handle_member_add(member: GuildMember): Promise<void> {
@@ -43,12 +43,13 @@ class ModerationPersistenceService {
           userId: user_id,
           action: { in: ['mute', 'mute_reapply', 'unmute'] },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
           action: true,
           duration: true,
           createdAt: true,
+          metadata: true,
         },
       })
 
@@ -59,7 +60,14 @@ class ModerationPersistenceService {
       const duration_ms = parseDurationMs(last.duration, { maxMs: discord_timeout_max_ms, clampToMax: true })
       if (!duration_ms) return
 
-      const expires_at = last.createdAt.getTime() + duration_ms
+      // Reapplication logs contain a rounded display duration. Preserve the
+      // original absolute expiry, so repeated rejoining cannot extend a mute.
+      const metadata = last.metadata as { expiresAt?: unknown } | null
+      const original_expiry = last.action === 'mute_reapply' && typeof metadata?.expiresAt === 'string'
+        ? Date.parse(metadata.expiresAt)
+        : last.createdAt.getTime() + duration_ms
+      if (!Number.isFinite(original_expiry)) return
+      const expires_at = Math.min(original_expiry, last.createdAt.getTime() + discord_timeout_max_ms)
       const now = Date.now()
       if (now >= expires_at) return
 
@@ -67,8 +75,9 @@ class ModerationPersistenceService {
 
       // Avoid failing when bot can't moderate due to missing permissions/hierarchy.
       if (!member.moderatable) return
+      if ((member.communicationDisabledUntilTimestamp ?? 0) >= expires_at) return
 
-      await member.timeout(remaining_ms, '[Auto] Reaplicando timeout (usuário saiu e voltou)')
+      await member.disableCommunicationUntil(expires_at, '[Auto] Reaplicando timeout (usuário saiu e voltou)')
 
       await upsert_member_row(member)
 
