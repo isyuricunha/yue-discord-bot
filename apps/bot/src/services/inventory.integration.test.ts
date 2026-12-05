@@ -1,0 +1,36 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { prisma } from '@yuebot/database'
+import { inventoryService } from './inventory.service'
+
+const enabled = process.env.RUN_DATABASE_INTEGRATION === '1'
+async function fixture(run: (userId: string, guildId: string) => Promise<void>) {
+  const userId = randomUUID()
+  const guildId = randomUUID()
+  await prisma.user.create({ data: { id: userId } })
+  await prisma.guild.create({ data: { id: guildId, name: 'Inventory test', ownerId: 'owner' } })
+  try { await run(userId,guildId) }
+  finally {
+    await prisma.inventoryItem.deleteMany({ where: { userId } })
+    await prisma.user.delete({ where: { id: userId } })
+    await prisma.guild.delete({ where: { id: guildId } })
+  }
+}
+
+test('guild-bound inventory cannot be consumed or activated without its guild context', { skip: !enabled }, async () => {
+  await fixture(async (userId,guildId) => {
+    const row = await prisma.inventoryItem.create({ data: {
+      userId,guildId,kind:'xp_boost',title:'Boost',metadata:{multiplier:2,durationMinutes:60},
+    } })
+    for (const context of [null,'other-guild']) {
+      const input = {userId,guildId:context,inventoryItemId:row.id}
+      assert.deepEqual(await inventoryService.consume_simple(input),{success:false,error:'not_in_guild'})
+      assert.deepEqual(await inventoryService.activate_xp_boost(input),{success:false,error:'not_in_guild'})
+    }
+    const saved = await prisma.inventoryItem.findUniqueOrThrow({where:{id:row.id}})
+    assert.equal(saved.usedQuantity,0)
+    assert.equal(saved.activatedAt,null)
+    assert.equal((await inventoryService.activate_xp_boost({userId,guildId,inventoryItemId:row.id})).success,true)
+  })
+})
