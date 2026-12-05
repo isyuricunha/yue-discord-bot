@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import type { ButtonInteraction } from 'discord.js'
+import { DiscordAPIError, type ButtonInteraction } from 'discord.js'
 
 import { prisma } from '@yuebot/database'
 
@@ -109,4 +109,42 @@ test('concurrent open-ticket clicks create a single channel and row (audit findi
     all_replies.some((content) => content.includes('já tem um ticket aberto')),
     'the losing click must be told an open ticket already exists'
   )
+})
+
+
+test('ticket lookup preserves existing tickets on transient Discord failure and only recreates confirmed missing channels', async(t)=>{
+  const originals = [prisma.ticketConfig.findUnique,prisma.ticket.findFirst,prisma.ticket.update,prisma.ticket.create]
+  let closed=0,created=0,missing=false
+  ;(prisma.ticketConfig as any).findUnique=async()=>({enabled:true,supportRoleIds:[]})
+  ;(prisma.ticket as any).findFirst=async()=>({id:'existing',channelId:'old-channel'})
+  ;(prisma.ticket as any).update=async()=>{closed++}
+  ;(prisma.ticket as any).create=async()=>{created++;return {id:'new-ticket'}}
+  t.after(()=>{
+    ;[prisma.ticketConfig.findUnique,prisma.ticket.findFirst,prisma.ticket.update,prisma.ticket.create]=originals as any
+  })
+  const {interaction,edit_replies}=create_interaction(1,new Map(),[])
+  const guild=interaction.guild as any
+  guild.channels.fetch=async()=>{
+    if(!missing)throw new Error('temporary network failure')
+    throw new DiscordAPIError({message:'Unknown Channel',code:10003},10003,404,'GET','https://example.invalid',{})
+  }
+  await ticketService.handle_open(interaction)
+  assert.equal(closed,0)
+  assert.equal(created,0)
+  assert.match(edit_replies[0]??'',/Não foi possível verificar/)
+  missing=true
+  await ticketService.handle_open(interaction)
+  assert.equal(closed,1)
+  assert.equal(created,1)
+})
+
+test('ticket panel never replaces a message on a temporary fetch failure',async()=>{
+  let sends=0
+  const guild={channels:{fetch:async()=>({
+    isTextBased:()=>true,isDMBased:()=>false,
+    messages:{fetch:async()=>{throw new Error('temporary failure')}},
+    send:async()=>{sends++;return {id:'new'}}
+  })}} as any
+  await assert.rejects(ticketService.ensure_panel_message(guild,'channel','message'),/temporary failure/)
+  assert.equal(sends,0)
 })
