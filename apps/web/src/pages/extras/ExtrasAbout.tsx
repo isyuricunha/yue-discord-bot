@@ -21,7 +21,7 @@ export default function ExtrasAboutPage() {
     <div className="space-y-6">
       <BackLink />
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Sobre a Yue</div>
+        <h1 className="lumen-page-title">Sobre a Yue</h1>
         <div className="mt-1 text-sm text-muted-foreground">
           Perguntas frequentes sobre o bot e como começar.
         </div>

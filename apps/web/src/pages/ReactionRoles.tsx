@@ -317,14 +317,14 @@ export default function ReactionRolesPage() {
   const can_publish = Boolean(selected_panel_id && publish_channel_id)
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-studio mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <Wand2 className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Reaction Roles</div>
+            <h1 className="lumen-page-title text-foreground">Reaction Roles</h1>
             <div className="text-sm text-muted-foreground">Crie painéis de cargos com botões</div>
           </div>
         </div>

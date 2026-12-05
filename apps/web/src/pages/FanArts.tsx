@@ -98,14 +98,14 @@ export default function FanArtsPage() {
   }, [pending, selected_id])
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-community mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <ImageIcon className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Fan Arts</div>
+            <h1 className="lumen-page-title text-foreground">Fan Arts</h1>
             <div className="mt-1 text-sm text-muted-foreground">Galeria e fila de aprovação</div>
           </div>
         </div>

@@ -111,10 +111,10 @@ export default function EconomyPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-5xl space-y-6">
       <div className="flex items-start flex-wrap justify-between gap-4">
         <div>
-          <div className="text-2xl font-semibold tracking-tight">Economia</div>
+          <h1 className="lumen-page-title text-foreground">Economia</h1>
           <div className="mt-1 text-sm text-muted-foreground">Saldo e transações (luazinhas)</div>
         </div>
 
@@ -166,7 +166,7 @@ export default function EconomyPage() {
           <CardHeader className="space-y-1">
             <div className="flex items-center gap-2">
               <ArrowRightLeft className="h-4 w-4 text-accent" />
-              <div className="text-sm font-semibold">Transferir</div>
+              <h2 id="lumen-economy-transfer" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Transferir</h2>
             </div>
             <div className="text-xs text-muted-foreground">Envia luazinhas para outro usuário (por ID)</div>
           </CardHeader>
@@ -232,7 +232,7 @@ export default function EconomyPage() {
 
       <Card>
         <CardHeader className="space-y-1">
-          <div className="text-sm font-semibold">Transações recentes</div>
+          <h2 id="lumen-economy-transactions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Transações recentes</h2>
           <div className="text-xs text-muted-foreground">Últimas 50 movimentações</div>
         </CardHeader>
         <CardContent className="space-y-2">

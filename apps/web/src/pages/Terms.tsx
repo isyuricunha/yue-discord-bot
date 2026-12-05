@@ -1,18 +1,21 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { Card, CardContent, CardHeader } from '../components/ui'
 
 export default function TermsPage() {
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="lumen-workspace lumen-reading mx-auto w-full max-w-4xl space-y-6">
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Termos de Uso</div>
+        <h1 className="lumen-page-title text-foreground">Termos de Uso</h1>
         <div className="mt-1 text-sm text-muted-foreground">
           Regras e condições para usar a Yue (bot e painel).
         </div>
       </div>
 
+      <SectionIndex sections={[{"id": "lumen-terms-summary", "label": "Resumo"}, {"id": "lumen-terms-eligibility", "label": "Elegibilidade"}, {"id": "lumen-terms-allowed", "label": "Uso permitido"}, {"id": "lumen-terms-forbidden", "label": "Uso proibido"}, {"id": "lumen-terms-availability", "label": "Disponibilidade"}, {"id": "lumen-terms-content", "label": "Conteúdo"}, {"id": "lumen-terms-contact", "label": "Contato"}, {"id": "lumen-terms-law", "label": "Lei"}, {"id": "lumen-terms-notice", "label": "Aviso"}]} />
+
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Resumo</div>
+          <h2 id="lumen-terms-summary" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Resumo</h2>
           <div className="mt-1 text-sm text-muted-foreground">
             Ao usar o painel ou interagir com a Yue no Discord, você concorda com estes Termos.
           </div>
@@ -29,7 +32,7 @@ export default function TermsPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Elegibilidade e responsabilidades</div>
+          <h2 id="lumen-terms-eligibility" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Elegibilidade e responsabilidades</h2>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <div>
@@ -46,7 +49,7 @@ export default function TermsPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Uso permitido</div>
+          <h2 id="lumen-terms-allowed" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Uso permitido</h2>
           <div className="mt-1 text-sm text-muted-foreground">O que você pode fazer.</div>
         </CardHeader>
         <CardContent className="space-y-2 text-sm text-muted-foreground">
@@ -67,7 +70,7 @@ export default function TermsPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Uso proibido</div>
+          <h2 id="lumen-terms-forbidden" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Uso proibido</h2>
           <div className="mt-1 text-sm text-muted-foreground">O que não é permitido.</div>
         </CardHeader>
         <CardContent className="space-y-2 text-sm text-muted-foreground">
@@ -91,7 +94,7 @@ export default function TermsPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Disponibilidade e mudanças</div>
+          <h2 id="lumen-terms-availability" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Disponibilidade e mudanças</h2>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <div>
@@ -105,7 +108,7 @@ export default function TermsPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Conteúdo e propriedade</div>
+          <h2 id="lumen-terms-content" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Conteúdo e propriedade</h2>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <div>
@@ -119,7 +122,7 @@ export default function TermsPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Contato</div>
+          <h2 id="lumen-terms-contact" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Contato</h2>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <div>
@@ -130,7 +133,7 @@ export default function TermsPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Lei aplicável</div>
+          <h2 id="lumen-terms-law" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Lei aplicável</h2>
         </CardHeader>
         <CardContent className="space-y-3 text-sm text-muted-foreground">
           <div>
@@ -141,7 +144,7 @@ export default function TermsPage() {
 
       <Card className="border-accent/20">
         <CardHeader>
-          <div className="text-base font-semibold">Aviso legal</div>
+          <h2 id="lumen-terms-notice" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Aviso legal</h2>
         </CardHeader>
         <CardContent className="space-y-2 text-sm text-muted-foreground">
           <div>

@@ -1,3 +1,4 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -397,10 +398,10 @@ export default function OwnerPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex items-start flex-wrap justify-between gap-4">
         <div>
-          <div className="text-2xl font-semibold tracking-tight">Admin</div>
+          <h1 className="lumen-page-title text-foreground">Admin</h1>
           <div className="mt-1 text-sm text-muted-foreground">
             Acesso global aos servidores onde o bot está instalado.
           </div>
@@ -408,11 +409,13 @@ export default function OwnerPage() {
         <Button type="button" variant="outline" onClick={() => navigate('/owner/panel-ai')}>Ella no Painel</Button>
       </div>
 
+      <SectionIndex sections={[{"id": "lumen-owner-diagnostics", "label": "Diagnósticos"}, {"id": "lumen-owner-presence", "label": "Presença"}, {"id": "lumen-owner-bio", "label": "Bio"}, {"id": "lumen-owner-announcement", "label": "Anúncio"}]} />
+
       <Card className="border-accent/20">
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-base font-semibold">Diagnósticos</div>
+              <h2 id="lumen-owner-diagnostics" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Diagnósticos</h2>
               <div className="mt-1 text-sm text-muted-foreground">
                 Saúde do internal bot API e inconsistências comuns de configuração.
               </div>
@@ -478,7 +481,7 @@ export default function OwnerPage() {
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-base font-semibold">Rich Presence</div>
+              <h2 id="lumen-owner-presence" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Rich Presence</h2>
               <div className="mt-1 text-sm text-muted-foreground">
                 Configuração global do status do bot (aplica imediatamente).
               </div>
@@ -558,7 +561,7 @@ export default function OwnerPage() {
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-base font-semibold">Bio do bot (Discord)</div>
+              <h2 id="lumen-owner-bio" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Bio do bot (Discord)</h2>
               <div className="mt-1 text-sm text-muted-foreground">
                 Atualiza o “Sobre mim” do perfil do bot no Discord.
               </div>
@@ -590,7 +593,7 @@ export default function OwnerPage() {
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-base font-semibold">Anúncio global</div>
+              <h2 id="lumen-owner-announcement" tabIndex={-1} className="lumen-section-heading lumen-section-target text-base font-semibold">Anúncio global</h2>
               <div className="mt-1 text-sm text-muted-foreground">
                 Envia uma mensagem para as guilds filtradas. Preview é obrigatório.
               </div>

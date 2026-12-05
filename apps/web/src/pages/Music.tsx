@@ -122,13 +122,13 @@ export default function MusicPage() {
       <div className="mx-auto max-w-5xl space-y-6 p-5">
       <div className="flex items-center gap-3">
         <ListMusic className="h-6 w-6 text-accent" />
-        <h1 className="text-2xl font-bold tracking-tight">Player de Música</h1>
+        <h1 className="lumen-page-title">Player de Música</h1>
       </div>
 
       <div className="grid gap-6 md:grid-cols-12">
         {/* Now Playing Widget */}
         <div className="md:col-span-7">
-          <div className="cursor-card overflow-hidden">
+          <div className="lumen-card overflow-hidden">
             {current ? (
               <div className="p-6">
                 <div className="flex flex-col md:flex-row gap-6 items-center md:items-start">
@@ -236,7 +236,7 @@ export default function MusicPage() {
 
         {/* Queue List */}
         <div className="md:col-span-5">
-          <div className="cursor-card flex h-[500px] flex-col overflow-hidden">
+          <div className="lumen-card flex h-[500px] flex-col overflow-hidden">
             <div className="border-b border-border/50 bg-surface/50 px-5 py-4 flex justify-between items-center">
               <h3 className="font-semibold">Fila de Reprodução</h3>
               <span className="text-xs font-medium text-muted-foreground bg-background/80 px-2 py-1 rounded-md">

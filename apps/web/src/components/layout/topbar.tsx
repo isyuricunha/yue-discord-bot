@@ -6,7 +6,7 @@
  */
 import { useMemo, useRef } from 'react'
 import { useLocation, useNavigate, useParams, Link, matchPath } from 'react-router-dom'
-import { LogOut, ExternalLink, ChevronRight, Home, LayoutDashboard, Menu, Search, Sparkles, User } from 'lucide-react'
+import { LogOut, ExternalLink, ChevronRight, Home, LayoutDashboard, Menu, Search, Sparkles, User, MoonStar } from 'lucide-react'
 
 import { useAuthStore } from '../../store/auth'
 import { useCommandPaletteStore } from '../../store/command_palette'
@@ -66,6 +66,9 @@ function useBreadcrumbs(guildId: string | undefined, location: { pathname: strin
       'custom-commands': { label: 'Custom Commands' },
       'keyword-triggers': { label: 'Gatilhos' },
       music: { label: 'Música' },
+      support: { label: 'Apoios' },
+      assistant: { label: 'Ella' },
+      'free-games': { label: 'Jogos grátis' },
     }
 
     // Build regex pattern to match path segments exactly
@@ -104,7 +107,8 @@ export function Topbar({
 }: topbar_props) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { guildId } = useParams()
+  const params = useParams()
+  const guildId = params.guildId ?? location.pathname.match(/^\/guild\/([^/]+)/)?.[1]
   const { user, logout } = useAuthStore()
   const { open } = useCommandPaletteStore()
   const breadcrumbs = useBreadcrumbs(guildId, location)
@@ -139,8 +143,9 @@ export function Topbar({
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-border/80 bg-window">
-      <div className="flex h-12 items-center justify-between gap-4 px-4 sm:px-5">
+    <header className="relative z-20 lumen-topbar lunar-topbar">
+      <div className="flex min-h-16 items-center justify-between gap-2 px-4 sm:px-6">
+        <Link to="/" className="lunar-brand" aria-label="Yue Bot — início"><MoonStar aria-hidden="true" /><span>Yue Bot</span></Link>
         {/* Left: mobile nav trigger + Breadcrumbs */}
         <div className="flex min-w-0 flex-1 items-center gap-2">
           <button
@@ -148,14 +153,14 @@ export function Topbar({
             ref={mobileNavTriggerRef}
             onClick={onOpenMobileNav}
             className={cn(
-              'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border/80 bg-surface-raised text-muted-foreground lg:hidden',
+              'inline-flex h-11 w-11 lg:w-auto lg:px-3 gap-2 shrink-0 items-center justify-center rounded-button border border-border/80 bg-surface-raised text-muted-foreground',
               'hover:bg-surface-hover hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35'
             )}
             aria-label="Abrir menu de navegação"
             aria-controls="sidebar"
             aria-expanded={mobileNavOpen}
           >
-            <Menu className="h-4 w-4" />
+            <Menu className="h-5 w-5" /><span className="hidden lg:inline">Módulos</span>
           </button>
           <nav aria-label="Breadcrumb navigation" className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden font-mono text-xs text-muted-foreground">
             {breadcrumbs.map((crumb, idx) => {
@@ -213,9 +218,9 @@ export function Topbar({
               aria-keyshortcuts="Ctrl+K"
             >
               <Search className="h-4 w-4" />
-              <span className="hidden lg:inline text-sm">Buscar</span>
+              <span className="hidden lg:inline text-sm">Buscar no painel…</span>
               <kbd className="hidden rounded bg-surface-raised px-1 py-0.5 text-[11px] font-mono lg:inline">
-                {typeof navigator !== 'undefined' && navigator.platform.toLowerCase().includes('win') ? 'Ctrl+K' : '⌘K'}
+                {typeof navigator !== 'undefined' && !navigator.platform.toLowerCase().includes('mac') ? 'Ctrl+K' : '⌘K'}
               </kbd>
             </Button>
 
@@ -258,7 +263,7 @@ export function Topbar({
           {/* Avatar */}
           <div
             className={cn(
-              'grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl border border-border/80 bg-surface/60',
+              'grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border/80 bg-surface/60',
               'shadow-innerBorder'
             )}
             aria-label="User avatar"

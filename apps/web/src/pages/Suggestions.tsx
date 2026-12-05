@@ -1,3 +1,4 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -180,14 +181,14 @@ export default function SuggestionsPage() {
     (config.enabled && (!config.channelId || config.channelId.trim().length === 0))
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-community mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <Lightbulb className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Sugestões</div>
+            <h1 className="lumen-page-title text-foreground">Sugestões</h1>
             <div className="text-sm text-muted-foreground">Configuração e lista de sugestões do servidor</div>
           </div>
         </div>
@@ -225,11 +226,13 @@ export default function SuggestionsPage() {
         />
       )}
 
+      <SectionIndex sections={[{"id": "lumen-suggestions-enable", "label": "Configuração"}, {"id": "lumen-suggestions-list", "label": "Sugestões"}, {"id": "lumen-suggestions-top", "label": "Mais votadas"}]} />
+
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-sm font-semibold">Ativar sugestões</div>
+              <h2 id="lumen-suggestions-enable" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ativar sugestões</h2>
               <div className="text-xs text-muted-foreground">Permite que membros enviem sugestões em um canal específico.</div>
             </div>
 
@@ -278,7 +281,7 @@ export default function SuggestionsPage() {
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <div className="text-sm font-semibold">Sugestões</div>
+              <h2 id="lumen-suggestions-list" tabIndex={-1} className="lumen-section-heading lumen-section-target">Sugestões</h2>
               <div className="mt-1 text-xs text-muted-foreground">Lista de sugestões (pendentes/aceitas/negadas).</div>
             </div>
 
@@ -358,7 +361,7 @@ export default function SuggestionsPage() {
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <div className="text-sm font-semibold">Mais votadas</div>
+              <h2 id="lumen-suggestions-top" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Mais votadas</h2>
               <div className="mt-1 text-xs text-muted-foreground">Sugestões com melhor score (👍 - 👎) no período selecionado.</div>
             </div>
 

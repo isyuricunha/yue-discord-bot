@@ -1,3 +1,4 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -124,14 +125,14 @@ export default function AutorolePage() {
   const is_error = is_roles_error || is_autorole_error
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-rules mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <UserPlus className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Autorole</div>
+            <h1 className="lumen-page-title text-foreground">Autorole</h1>
             <div className="text-sm text-muted-foreground">Cargos automáticos para novos membros</div>
           </div>
         </div>
@@ -154,11 +155,13 @@ export default function AutorolePage() {
         />
       )}
 
+      <SectionIndex sections={[{"id": "lumen-autorole-enable", "label": "Ativação"}, {"id": "lumen-autorole-rules", "label": "Regras"}, {"id": "lumen-autorole-roles", "label": "Cargos"}]} />
+
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-sm font-semibold">Ativar autorole</div>
+              <h2 id="lumen-autorole-enable" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ativar autorole</h2>
               <div className="text-xs text-muted-foreground">Dê cargos automaticamente para novos membros.</div>
             </div>
 
@@ -174,7 +177,7 @@ export default function AutorolePage() {
 
       <Card>
         <CardContent className="space-y-4 p-6">
-          <div className="text-sm font-semibold">Regras</div>
+          <h2 id="lumen-autorole-rules" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Regras</h2>
 
           {is_loading || !config ? (
             <Skeleton className="h-24 w-full" />
@@ -220,7 +223,7 @@ export default function AutorolePage() {
       <Card>
         <CardContent className="space-y-4 p-6">
           <div>
-            <div className="text-sm font-semibold">Cargos</div>
+            <h2 id="lumen-autorole-roles" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Cargos</h2>
             <div className="mt-1 text-xs text-muted-foreground">Selecione até 20 cargos para serem dados automaticamente.</div>
           </div>
 

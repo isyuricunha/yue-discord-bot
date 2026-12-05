@@ -9,7 +9,7 @@ interface SkeletonBaseProps {
 }
 
 function SkeletonBase({ className, style }: SkeletonBaseProps) {
-  return <div className={cn('cursor-skeleton', className)} style={style} />
+  return <div className={cn('lumen-skeleton', className)} style={style} />
 }
 
 function SkeletonText({ lines = 1 }: { lines?: number }) {

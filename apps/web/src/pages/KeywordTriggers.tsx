@@ -210,13 +210,13 @@ export default function KeywordTriggersPage() {
   const triggers = triggers_data?.triggers ?? []
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="lumen-workspace lumen-studio mx-auto w-full max-w-4xl space-y-6">
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10">
           <Radio className="h-5 w-5 text-accent" />
         </div>
         <div>
-          <div className="text-xl font-semibold tracking-tight">Gatilhos</div>
+          <h1 className="lumen-page-title text-foreground">Gatilhos</h1>
           <div className="text-sm text-muted-foreground">
             Auto-resposta com GIF ou imagem por palavra-chave
           </div>
@@ -226,7 +226,7 @@ export default function KeywordTriggersPage() {
       {/* Add form */}
       <Card className="border-accent/20">
         <CardContent className="space-y-4 p-6">
-          <div className="text-sm font-semibold">Adicionar gatilho</div>
+          <h2 id="lumen-keywordtriggers-create" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Adicionar gatilho</h2>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <FormField label="Palavra-chave">
@@ -460,7 +460,7 @@ export default function KeywordTriggersPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-trigger-title"
-            className="cursor-floating mx-4 w-full max-w-2xl"
+            className="lumen-floating mx-4 w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-border/50 px-6 py-4">

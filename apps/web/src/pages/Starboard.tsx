@@ -1,3 +1,4 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -156,7 +157,7 @@ export default function StarboardPage() {
     (config.emoji ?? '').trim().length === 0
 
   return (
-    <ModuleLayout>
+    <ModuleLayout className="lumen-workspace lumen-community">
       <PageHeader
         icon={Star}
         title="Starboard"
@@ -194,11 +195,13 @@ export default function StarboardPage() {
         />
       )}
 
+      <SectionIndex sections={[{"id": "lumen-starboard-enable", "label": "Configuração"}, {"id": "lumen-starboard-posts", "label": "Posts"}]} />
+
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-sm font-semibold">Ativar starboard</div>
+              <h2 id="lumen-starboard-enable" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ativar starboard</h2>
               <div className="text-xs text-muted-foreground">Quando uma mensagem atingir o limite de reações, ela é repostada.</div>
             </div>
 
@@ -264,7 +267,7 @@ export default function StarboardPage() {
       <Card>
         <CardContent className="space-y-4 p-6">
           <div>
-            <div className="text-sm font-semibold">Posts</div>
+            <h2 id="lumen-starboard-posts" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Posts</h2>
             <div className="mt-1 text-xs text-muted-foreground">Mensagens que já foram para o starboard.</div>
           </div>
 

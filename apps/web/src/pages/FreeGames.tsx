@@ -196,14 +196,14 @@ export default function FreeGamesPage() {
     const is_save_disabled = !config || is_loading || (config.isEnabled && !config.channelId)
 
     return (
-        <div className="mx-auto w-full max-w-7xl space-y-6">
+        <div className="lumen-workspace lumen-rules mx-auto w-full max-w-7xl space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
                         <Gift className="h-5 w-5" />
                     </span>
                     <div>
-                        <div className="text-xl font-semibold tracking-tight">Jogos Grátis</div>
+                        <h1 className="lumen-page-title text-foreground">Jogos Grátis</h1>
                         <div className="text-sm text-muted-foreground">Notificações de jogos gratuitos</div>
                     </div>
                 </div>
@@ -246,7 +246,7 @@ export default function FreeGamesPage() {
                 <CardContent className="space-y-4 p-6">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <div>
-                            <div className="text-sm font-semibold">Ativar notificações</div>
+                            <h2 id="lumen-freegames-enable" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ativar notificações</h2>
                             <div className="text-xs text-muted-foreground">
                                 Receba notificações sobre jogos gratuitos disponíveis na GamerPower.
                             </div>
@@ -268,7 +268,7 @@ export default function FreeGamesPage() {
                 <>
                     <Card>
                         <CardContent className="space-y-4 p-6">
-                            <div className="text-sm font-semibold">Canal de Notificação</div>
+                            <h2 id="lumen-freegames-channel" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Canal de Notificação</h2>
                             <div className="text-xs text-muted-foreground">
                                 Selecione o canal onde as notificações de jogos grátis serão enviadas.
                             </div>
@@ -293,7 +293,7 @@ export default function FreeGamesPage() {
 
                     <Card>
                         <CardContent className="space-y-4 p-6">
-                            <div className="text-sm font-semibold">Cargos para Mencionar</div>
+                            <h2 id="lumen-freegames-roles" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Cargos para Mencionar</h2>
                             <div className="text-xs text-muted-foreground">
                                 Selecione os cargos que serão mencionados quando houver um novo jogo grátis.
                             </div>
@@ -316,7 +316,7 @@ export default function FreeGamesPage() {
                                                 <div className="flex items-center gap-2">
                                                     <div
                                                         className="h-3 w-3 rounded-full"
-                                                        style={{ backgroundColor: role.color ? `#${role.color.toString(16).padStart(6, '0')}` : 'var(--yu-text-muted)' }}
+                                                        style={{ backgroundColor: role.color ? `#${role.color.toString(16).padStart(6, '0')}` : 'var(--lumen-text-muted)' }}
                                                     />
                                                     <span className="text-sm font-medium">{role.name}</span>
                                                 </div>
@@ -330,7 +330,7 @@ export default function FreeGamesPage() {
 
                     <Card>
                         <CardContent className="space-y-4 p-6">
-                            <div className="text-sm font-semibold">Filtrar por Plataforma</div>
+                            <h2 id="lumen-freegames-platform" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Filtrar por Plataforma</h2>
                             <div className="text-xs text-muted-foreground">
                                 Selecione as plataformas desejadas. Deixe vazio para todas.
                             </div>
@@ -357,7 +357,7 @@ export default function FreeGamesPage() {
 
                     <Card>
                         <CardContent className="space-y-4 p-6">
-                            <div className="text-sm font-semibold">Filtrar por Tipo</div>
+                            <h2 id="lumen-freegames-type" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Filtrar por Tipo</h2>
                             <div className="text-xs text-muted-foreground">
                                 Selecione os tipos de giveaway desejados. Deixe vazio para todos.
                             </div>

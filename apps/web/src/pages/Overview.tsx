@@ -7,6 +7,7 @@ import { ArrowLeft, Users, Shield, Trophy, AlertCircle, Settings, FileText, User
 import { getApiUrl } from '../env'
 import { Badge, Button, Card, CardContent, EmptyState, ErrorState, Skeleton } from '../components/ui'
 import { get_modlog_action_label } from '../lib/modlog'
+import { useGuildStats } from './guild/hooks/useGuildStats'
 
 const API_URL = getApiUrl()
 const OverviewCharts = lazy(() => import('./components/OverviewCharts'))
@@ -15,31 +16,6 @@ type guild_summary = {
   id: string
   name: string
   icon: string | null
-}
-
-interface GuildStats {
-  totalMembers: number
-  moderationActions7d: number
-  moderationActions30d: number
-  activeGiveaways: number
-  totalGiveaways: number
-  bannedWords: number
-  recentActions: {
-    id: string
-    action: string
-    userId: string
-    moderatorId: string
-    reason: string | null
-    createdAt: string
-    userName: string | null
-  }[]
-  actionsByType?: Record<string, number>
-  chartData?: {
-    date: string
-    newMembers: number
-    moderationActions: number
-    economy: number
-  }[]
 }
 
 export default function OverviewPage() {
@@ -66,13 +42,7 @@ export default function OverviewPage() {
     isError: isStatsError,
     error: statsError,
     refetch: refetchStats,
-  } = useQuery({
-    queryKey: ['guild-stats', guildId],
-    queryFn: async () => {
-      const response = await axios.get(`${API_URL}/api/guilds/${guildId}/stats`)
-      return response.data as GuildStats
-    },
-  })
+  } = useGuildStats(guildId)
 
   function resolve_user(userId: string, userName: string | null): string {
     return userName ? `@${userName}` : `#${userId.slice(-5)}`
@@ -82,7 +52,7 @@ export default function OverviewPage() {
   const is_error = isGuildError || isStatsError
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-insights mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}`)} className="h-11 lg:h-10">
@@ -102,9 +72,9 @@ export default function OverviewPage() {
               <div className="h-11 w-11 rounded-full border border-border/70 bg-surface/60" />
             )}
             <div className="min-w-0">
-              <div className="truncate text-xl font-semibold tracking-tight">
-                {is_loading ? <Skeleton className="h-6 w-52" /> : guild?.name || 'Guild'}
-              </div>
+              <h1 className="lumen-page-title">
+                {is_loading ? <span>Carregando servidor…</span> : guild?.name || 'Guild'}
+              </h1>
               <div className="mt-1 text-sm text-muted-foreground">Visão geral</div>
             </div>
           </div>
@@ -129,7 +99,7 @@ export default function OverviewPage() {
 
       <Card>
         <CardContent className="p-6">
-          <div className="text-sm font-medium">Ações rápidas</div>
+          <h2 className="lumen-section-heading">Ações rápidas</h2>
           <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
             <button
               onClick={() => navigate(`/guild/${guildId}/automod`)}
@@ -192,7 +162,7 @@ export default function OverviewPage() {
                 <div className="text-sm text-muted-foreground">Total de membros</div>
                 <Users className="h-4 w-4 text-muted-foreground" />
               </div>
-              <div className="mt-2 text-2xl font-semibold">{stats?.totalMembers?.toLocaleString() || '0'}</div>
+              <div className="mt-2 lumen-stat-value">{stats?.totalMembers?.toLocaleString() || '0'}</div>
             </CardContent>
           </Card>
 
@@ -202,7 +172,7 @@ export default function OverviewPage() {
                 <div className="text-sm text-muted-foreground">Ações (7 dias)</div>
                 <Shield className="h-4 w-4 text-muted-foreground" />
               </div>
-              <div className="mt-2 text-2xl font-semibold">{stats?.moderationActions7d || '0'}</div>
+              <div className="mt-2 lumen-stat-value">{stats?.moderationActions7d || '0'}</div>
             </CardContent>
           </Card>
 
@@ -212,7 +182,7 @@ export default function OverviewPage() {
                 <div className="text-sm text-muted-foreground">Sorteios ativos</div>
                 <Trophy className="h-4 w-4 text-muted-foreground" />
               </div>
-              <div className="mt-2 text-2xl font-semibold">{stats?.activeGiveaways || '0'}</div>
+              <div className="mt-2 lumen-stat-value">{stats?.activeGiveaways || '0'}</div>
             </CardContent>
           </Card>
 
@@ -222,7 +192,7 @@ export default function OverviewPage() {
                 <div className="text-sm text-muted-foreground">Palavras bloqueadas</div>
                 <AlertCircle className="h-4 w-4 text-muted-foreground" />
               </div>
-              <div className="mt-2 text-2xl font-semibold">{stats?.bannedWords || '0'}</div>
+              <div className="mt-2 lumen-stat-value">{stats?.bannedWords || '0'}</div>
             </CardContent>
           </Card>
         </div>
@@ -278,7 +248,7 @@ export default function OverviewPage() {
 
       <Card>
         <CardContent className="p-6">
-          <div className="text-sm font-medium">Ações recentes</div>
+          <h2 className="lumen-section-heading">Ações recentes</h2>
 
           {!stats?.recentActions || stats.recentActions.length === 0 ? (
             <div className="mt-4">

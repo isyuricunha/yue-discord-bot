@@ -1,3 +1,4 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -202,14 +203,14 @@ export default function TicketsPage() {
   }, [tickets_query.data])
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <LifeBuoy className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Tickets</div>
+            <h1 className="lumen-page-title text-foreground">Tickets</h1>
             <div className="text-sm text-muted-foreground">Configuração e lista de tickets do servidor</div>
           </div>
         </div>
@@ -249,6 +250,8 @@ export default function TicketsPage() {
         />
       )}
 
+      <SectionIndex sections={[{"id": "lumen-tickets-enable", "label": "Configuração"}, {"id": "lumen-tickets-list", "label": "Histórico"}]} />
+
       <Card className="border-accent/20">
         <CardContent className="p-6 text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">Nota:</span> o painel (mensagem com botão “Abrir ticket”) é criado via{' '}
@@ -260,7 +263,7 @@ export default function TicketsPage() {
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-sm font-semibold">Ativar tickets</div>
+              <h2 id="lumen-tickets-enable" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ativar tickets</h2>
               <div className="text-xs text-muted-foreground">Permite que usuários abram tickets pelo painel.</div>
             </div>
 
@@ -398,7 +401,7 @@ export default function TicketsPage() {
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <div className="text-sm font-semibold">Tickets</div>
+              <h2 id="lumen-tickets-list" tabIndex={-1} className="lumen-section-heading lumen-section-target">Tickets</h2>
               <div className="mt-1 text-xs text-muted-foreground">Lista de tickets (abertos/fechados).</div>
             </div>
 

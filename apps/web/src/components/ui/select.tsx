@@ -301,7 +301,7 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
         ? createPortal(
           <div
             ref={menu_ref}
-            className="cursor-floating fixed z-9999"
+            className="lumen-floating fixed z-9999"
             style={{ left: menu_style.left, width: menu_style.width, top: menu_style.top, bottom: menu_style.bottom }}
           >
             {options.length > 5 && (

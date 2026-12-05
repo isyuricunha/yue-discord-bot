@@ -97,7 +97,7 @@ export default function GiveawaysPage() {
   const endedGiveaways = giveaways.filter((g: Giveaway) => g.ended || g.cancelled)
 
   return (
-    <ModuleLayout>
+    <ModuleLayout className="lumen-workspace lumen-community">
       <PageHeader
         icon={Trophy}
         title="Sorteios"

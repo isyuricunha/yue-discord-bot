@@ -342,7 +342,7 @@ export function CommandPalette() {
       <div
         ref={dialogRef}
         className={cn(
-          'cursor-floating relative w-full max-w-xl animate-scale-in'
+          'lumen-floating relative w-full max-w-xl animate-scale-in'
         )}
         role="dialog"
         aria-modal="true"

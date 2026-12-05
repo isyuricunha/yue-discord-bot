@@ -169,7 +169,7 @@ export default function AuditLogsPage() {
   }, [logs])
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/overview`)} className="h-11 lg:h-10">
@@ -177,7 +177,7 @@ export default function AuditLogsPage() {
             <span className="hidden sm:inline">Voltar</span>
           </Button>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Logs de Auditoria</div>
+            <h1 className="lumen-page-title text-foreground">Logs de Auditoria</h1>
             <div className="mt-1 text-sm text-muted-foreground">Eventos importantes do servidor</div>
           </div>
         </div>

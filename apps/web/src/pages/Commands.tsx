@@ -132,7 +132,7 @@ export default function CommandsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/overview`)} className="h-11 lg:h-10">
@@ -140,7 +140,7 @@ export default function CommandsPage() {
             <span className="hidden sm:inline">Voltar</span>
           </Button>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Comandos</div>
+            <h1 className="lumen-page-title text-foreground">Comandos</h1>
             <div className="mt-1 text-sm text-muted-foreground">Lista de comandos carregados no bot</div>
           </div>
         </div>
@@ -179,7 +179,7 @@ export default function CommandsPage() {
             <div className="space-y-6">
               <div>
                 <div className="mb-3 flex items-center gap-2">
-                  <div className="text-sm font-semibold">Slash Commands</div>
+                  <h2 className="lumen-section-heading">Slash Commands</h2>
                   <span className="rounded-full bg-surface/60 px-2 py-0.5 text-[11px] text-muted-foreground border border-border/60">{filtered_slash.length}</span>
                 </div>
                 {filtered_slash.length === 0 ? (
@@ -187,7 +187,7 @@ export default function CommandsPage() {
                 ) : (
                   <div className="space-y-2">
                     {filtered_slash.map((cmd) => (
-                      <div key={cmd.name} className="rounded-2xl border border-border/70 bg-surface/40 p-4">
+                      <div key={cmd.name} className="lumen-command-row">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
@@ -209,9 +209,9 @@ export default function CommandsPage() {
                           </div>
                         </div>
 
-                        <pre className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-border/60 bg-surface/60 p-3 text-xs text-foreground">
+                        <details className="lumen-command-details"><summary>Estrutura do comando (JSON)</summary><pre className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-border/60 bg-surface/60 p-3 text-xs text-foreground">
                           {JSON.stringify(cmd.json, null, 2)}
-                        </pre>
+                        </pre></details>
                       </div>
                     ))}
                   </div>
@@ -220,7 +220,7 @@ export default function CommandsPage() {
 
               <div>
                 <div className="mb-3 flex items-center gap-2">
-                  <div className="text-sm font-semibold">Menu de Contexto</div>
+                  <h2 className="lumen-section-heading">Menu de Contexto</h2>
                   <span className="rounded-full bg-surface/60 px-2 py-0.5 text-[11px] text-muted-foreground border border-border/60">{filtered_context.length}</span>
                 </div>
                 {filtered_context.length === 0 ? (
@@ -228,7 +228,7 @@ export default function CommandsPage() {
                 ) : (
                   <div className="space-y-2">
                     {filtered_context.map((cmd) => (
-                      <div key={cmd.name} className="rounded-2xl border border-border/70 bg-surface/40 p-4">
+                      <div key={cmd.name} className="lumen-command-row">
                         <div className="flex items-start justify-between gap-3">
                           <div className="text-sm font-semibold">{cmd.name}</div>
                           <Switch
@@ -239,9 +239,9 @@ export default function CommandsPage() {
                           />
                         </div>
 
-                        <pre className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-border/60 bg-surface/60 p-3 text-xs text-foreground">
+                        <details className="lumen-command-details"><summary>Estrutura do comando (JSON)</summary><pre className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-border/60 bg-surface/60 p-3 text-xs text-foreground">
                           {JSON.stringify(cmd.json, null, 2)}
-                        </pre>
+                        </pre></details>
                       </div>
                     ))}
                   </div>

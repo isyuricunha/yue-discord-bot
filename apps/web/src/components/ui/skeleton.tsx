@@ -16,7 +16,7 @@ export function Skeleton({ className, ...props }: skeleton_props) {
   return (
     <div
       className={cn(
-        'cursor-skeleton relative overflow-hidden',
+        'lumen-skeleton relative overflow-hidden',
         className
       )}
       {...props}

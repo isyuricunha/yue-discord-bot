@@ -105,7 +105,7 @@ export default function MemberDetailsPage() {
   })
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/members`)} className="h-11 lg:h-10">
@@ -114,7 +114,7 @@ export default function MemberDetailsPage() {
           </Button>
 
           <div className="min-w-0">
-            <div className="text-xl font-semibold tracking-tight">Membro</div>
+            <h1 className="lumen-page-title text-foreground">Membro</h1>
             <div className="text-sm text-muted-foreground">Detalhes e histórico</div>
           </div>
         </div>
