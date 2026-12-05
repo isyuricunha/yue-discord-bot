@@ -213,7 +213,7 @@ class InventoryService {
       },
     })
 
-    if (!row || row.userId !== input.userId) return { success: false as const, error: 'not_found' }
+    if (!row || row.userId !== input.userId || row.kind !== 'nick_color') return { success: false as const, error: 'not_found' }
     if (row.guildId && row.guildId !== input.guildId) return { success: false as const, error: 'not_in_guild' }
     if (row.usedQuantity >= row.quantity) return { success: false as const, error: 'already_used' }
     if (row.activatedAt) return { success: false as const, error: 'already_active' }
@@ -308,7 +308,7 @@ class InventoryService {
         },
       })
 
-      if (!row || row.userId !== input.userId) return { success: false as const, error: 'not_found' }
+      if (!row || row.userId !== input.userId || row.kind !== 'xp_boost') return { success: false as const, error: 'not_found' }
       if (row.guildId !== null && row.guildId !== input.guildId) return { success: false as const, error: 'not_in_guild' }
       if (row.usedQuantity >= row.quantity) return { success: false as const, error: 'already_used' }
       if (row.activatedAt) return { success: false as const, error: 'already_active' }
@@ -380,8 +380,8 @@ class InventoryService {
         },
       })
 
-      if (!row || row.userId !== input.userId) return { success: false as const, error: 'not_found' }
-      if (row.guildId && row.guildId !== input.guildId) return { success: false as const, error: 'not_in_guild' }
+      if (!row || row.userId !== input.userId || row.kind !== 'temp_role') return { success: false as const, error: 'not_found' }
+      if (row.guildId !== input.guildId) return { success: false as const, error: 'not_in_guild' }
       if (row.usedQuantity >= row.quantity) return { success: false as const, error: 'already_used' }
       if (row.activatedAt) return { success: false as const, error: 'already_active' }
 

@@ -114,3 +114,16 @@ test('concurrent color activation never removes the winning role and records its
   assert.equal(saved.usedQuantity,1)
  })
 })
+
+
+test('activation service rejects mismatched item types and unscoped legacy temporary roles', {skip:!enabled},async()=>{
+ await fixture(async(userId,guildId)=>{
+  const row=await prisma.inventoryItem.create({data:{userId,kind:'temp_role',title:'Legacy',metadata:{roleId:'role',durationMinutes:60,multiplier:2}}})
+  let adds=0
+  const input={userId,guildId,inventoryItemId:row.id,add_role:async()=>{adds++;return true},ensure_color_role:async()=>'role',remove_role:async()=>{}}
+  assert.deepEqual(await inventoryService.activate_role(input),{success:false,error:'not_in_guild'})
+  assert.deepEqual(await inventoryService.activate_nick_color(input),{success:false,error:'not_found'})
+  assert.deepEqual(await inventoryService.activate_xp_boost(input),{success:false,error:'not_found'})
+  assert.equal(adds,0)
+ })
+})
