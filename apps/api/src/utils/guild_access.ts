@@ -72,3 +72,8 @@ export function can_access_guild(user: auth_user, guild_id: string): boolean {
 
   return Boolean(user.guilds?.includes(guild_id))
 }
+
+
+export function has_live_guild_authorization(user: auth_user): boolean {
+  return user.liveGuildAuthorizationChecked === true
+}

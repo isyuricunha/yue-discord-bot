@@ -1,7 +1,7 @@
 import { FastifyInstance } from 'fastify'
 import { prisma, Prisma } from '@yuebot/database'
 import { safe_error_details } from '../utils/safe_error'
-import { can_access_guild } from '../utils/guild_access'
+import { can_access_guild, has_live_guild_authorization } from '../utils/guild_access'
 import { is_guild_admin } from '../internal/bot_internal_api'
 import { parse_query_integer } from '../utils/pagination'
 
@@ -33,7 +33,7 @@ export async function exportRoutes(fastify: FastifyInstance) {
       return reply.code(403).send({ error: 'Forbidden' })
     }
 
-    if (!user.isOwner) {
+    if (!user.isOwner && !has_live_guild_authorization(user)) {
       const { isAdmin } = await is_guild_admin(guildId, user.userId, request.log)
       if (!isAdmin) {
         return reply.code(403).send({ error: 'Forbidden' })
@@ -146,7 +146,7 @@ export async function exportRoutes(fastify: FastifyInstance) {
       return reply.code(403).send({ error: 'Forbidden' })
     }
 
-    if (!user.isOwner) {
+    if (!user.isOwner && !has_live_guild_authorization(user)) {
       const { isAdmin } = await is_guild_admin(guildId, user.userId, request.log)
       if (!isAdmin) {
         return reply.code(403).send({ error: 'Forbidden' })
