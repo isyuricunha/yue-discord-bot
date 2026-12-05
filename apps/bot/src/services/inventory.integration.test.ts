@@ -96,3 +96,21 @@ test('global inventory groups guild details with one batched lookup instead of p
     ;(prisma.guild as any).findUnique=originalSingle
   }
 })
+
+
+test('concurrent color activation never removes the winning role and records its guild', {skip:!enabled},async()=>{
+ await fixture(async(userId,guildId)=>{
+  const row=await prisma.inventoryItem.create({data:{userId,kind:'nick_color',title:'Color',metadata:{color:'#123456',durationMinutes:60}}})
+  let adds=0,removes=0,release!:()=>void
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  const activate=()=>inventoryService.activate_nick_color({userId,guildId,inventoryItemId:row.id,ensure_color_role:async()=>'role',
+    add_role:async()=>{adds++;if(adds===2)release();await gate;return true},
+    remove_role:async()=>{removes++}})
+  const results=await Promise.all([activate(),activate()])
+  assert.equal(results.filter(r=>r.success).length,1)
+  assert.equal(removes,0)
+  const saved=await prisma.inventoryItem.findUniqueOrThrow({where:{id:row.id}})
+  assert.equal(saved.guildId,guildId)
+  assert.equal(saved.usedQuantity,1)
+ })
+})

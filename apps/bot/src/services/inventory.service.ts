@@ -245,6 +245,7 @@ class InventoryService {
           usedQuantity: { increment: 1 },
           activatedAt: now,
           expiresAt: expires_at,
+          guildId: input.guildId,
           metadata: {
             ...(meta as Prisma.InputJsonObject),
             roleId: role_id,
@@ -275,7 +276,8 @@ class InventoryService {
     })
 
     if (!updated) {
-      await input.remove_role(role_id)
+      // Another activation may own this same role now. A losing CAS cannot
+      // safely compensate an idempotent Discord role add by removing it.
       return { success: false as const, error: 'already_active' }
     }
 
