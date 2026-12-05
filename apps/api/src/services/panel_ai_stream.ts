@@ -87,6 +87,7 @@ async function stream_with_custom_provider(
           }),
           stream: true,
         }),
+        redirect: 'error',
         signal: controller.signal,
       })
     } catch {

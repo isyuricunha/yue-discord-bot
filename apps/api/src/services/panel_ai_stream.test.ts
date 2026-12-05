@@ -110,6 +110,7 @@ test('OpenAI-compatible stream parses split SSE frames and stops at the completi
   assert.equal(captured[0]?.url, 'https://provider.test/v1/chat/completions')
   const init = captured[0]?.init
   assert.equal(init?.method, 'POST')
+  assert.equal(init?.redirect, 'error')
   assert.equal((init?.headers as Record<string, string>).authorization, 'Bearer test-key')
   const body = JSON.parse(String(init?.body))
   assert.equal(body.model, 'opaque/model')

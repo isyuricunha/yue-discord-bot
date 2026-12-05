@@ -99,7 +99,7 @@ export const request_json: CustomTextRequestJson = async (
 	const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
 	try {
-		const response = await fetch(url, { ...init, signal: controller.signal });
+		const response = await fetch(url, { ...init, redirect: "error", signal: controller.signal });
 		const body = (await response.json().catch(() => null)) as unknown;
 		if (!response.ok) throw new CustomTextProviderError(response.status);
 		return body;

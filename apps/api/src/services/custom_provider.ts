@@ -55,7 +55,7 @@ async function request_json(url: string, init: RequestInit, timeout_ms: number) 
   const timeout = setTimeout(() => controller.abort(), timeout_ms)
 
   try {
-    const response = await fetch(url, { ...init, signal: controller.signal })
+    const response = await fetch(url, { ...init, redirect: "error", signal: controller.signal })
     const body = await response.json().catch(() => null) as unknown
     if (!response.ok) {
       throw new Error(`Custom Provider request failed with status ${response.status}`)
