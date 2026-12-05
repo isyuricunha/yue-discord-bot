@@ -428,10 +428,11 @@ class InventoryService {
       where: {
         userId: input.userId,
         kind: 'waifu_reroll_ticket',
+        usedQuantity: { lt: input.tx.inventoryItem.fields.quantity },
         OR: [{ guildId: null }, { guildId: input.guildId }],
       },
-      orderBy: { createdAt: 'asc' },
-      take: 25,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 1,
       select: { id: true, usedQuantity: true, quantity: true },
     })
 

@@ -44,3 +44,15 @@ test('autocomplete finds available inventory behind more than fifty consumed row
     assert.deepEqual(result.map(item=>item.id),[available.id])
   })
 })
+
+
+test('reroll ticket selection skips exhausted old tickets before limiting', { skip: !enabled }, async () => {
+  await fixture(async (userId,guildId) => {
+    await prisma.inventoryItem.createMany({data:Array.from({length:30},(_,i)=>({userId,guildId,kind:'waifu_reroll_ticket',title:'Used '+i,usedQuantity:1,createdAt:new Date(i)}))})
+    const available=await prisma.inventoryItem.create({data:{userId,guildId,kind:'waifu_reroll_ticket',title:'Available'}})
+    const consume=()=>prisma.$transaction(tx=>inventoryService.consume_reroll_ticket_if_available({tx,userId,guildId,now:new Date()}))
+    assert.equal(await consume(),true)
+    assert.equal(await consume(),false)
+    assert.equal((await prisma.inventoryItem.findUniqueOrThrow({where:{id:available.id}})).usedQuantity,1)
+  })
+})
