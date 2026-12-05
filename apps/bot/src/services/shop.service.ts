@@ -96,7 +96,6 @@ class ShopService {
       const item = await tx.shopItem.findFirst({
         where: {
           id: input.shopItemId,
-          enabled: true,
           OR: [{ guildId: null }, { guildId: input.guildId }],
         },
         select: {

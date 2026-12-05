@@ -47,3 +47,13 @@ test('each purchased timed effect can be activated independently', {skip:!enable
     assert.equal(await prisma.inventoryItem.count({where:{userId,usedQuantity:1,quantity:1}}),3)
   })
 })
+
+
+test('disabled items return a specific error without exposing items from other guilds', {skip:!enabled}, async()=>{
+  await fixture(async(userId,guildId)=>{
+    const item=await prisma.shopItem.create({data:{guildId,name:'Disabled',kind:'waifu_reroll_ticket',price:10n,enabled:false}})
+    assert.deepEqual(await shopService.purchase({userId,guildId,shopItemId:item.id,quantity:1}),{success:false,error:'item_disabled'})
+    assert.deepEqual(await shopService.purchase({userId,guildId:null,shopItemId:item.id,quantity:1}),{success:false,error:'item_not_found'})
+    assert.equal(await prisma.purchase.count({where:{userId}}),0)
+  })
+})
