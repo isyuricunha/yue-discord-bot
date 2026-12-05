@@ -468,13 +468,29 @@ class SupportService {
     }
 
     try {
+      const expected = { id: entitlement.id, status: entitlement.status, expiresAt: entitlement.expiresAt }
+      const current = await prisma.supportEntitlement.findFirst({ where: expected })
+      if (!current) return { success: true, status: 'failed' }
+      // Recheck the shared grant immediately before a destructive role operation.
+      if (await hasSharedNobre(entitlement.guildId, entitlement.userId, entitlement.roleId)) {
+        return { success: true, status: 'failed' }
+      }
       if (member.roles.cache.has(entitlement.roleId)) {
         await member.roles.remove(entitlement.roleId, 'Yue support entitlement ended')
       }
-      await prisma.supportEntitlement.update({
-        where: { id: entitlement.id },
+      const acknowledged = await prisma.supportEntitlement.updateMany({
+        where: expected,
         data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED, lastRoleSyncAt: new Date() },
       })
+      if (!acknowledged.count) {
+        // The remote removal may have overlapped a renewal. Never acknowledge
+        // the new grant as synced; the active reconciliation batch repairs it.
+        await prisma.supportEntitlement.updateMany({
+          where: { id: entitlement.id, status: SupportEntitlementStatus.ACTIVE, expiresAt: { gt: new Date() } },
+          data: { roleSyncStatus: SupportRoleSyncStatus.PENDING, lastRoleSyncAt: null },
+        })
+        return { success: true, status: 'failed' }
+      }
       return { success: true, status: 'removed' }
     } catch (error) {
       logger.warn({ err: safe_error_details(error), guildId: entitlement.guildId }, 'Failed to remove support role')

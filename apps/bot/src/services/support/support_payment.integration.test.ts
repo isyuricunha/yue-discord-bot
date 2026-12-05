@@ -218,3 +218,32 @@ test('active unsynced paid benefits recover automatically after Discord outage w
   assert.equal(await prisma.supportPayment.count({where:{guildId,status:'FULFILLED',roleSyncStatus:'SYNCED'}}),1)
  })
 })
+
+
+test('role removal rechecks renewal after member lookup and leaves racing renewed benefits pending for repair', {skip:!enabled},async()=>{
+ await fixture(async(guildId,payments)=>{
+  const grant=await fulfill(payments[0]!.id,payments[0]!.providerId)
+  const id=grant.entitlementId
+  const expire=()=>prisma.supportEntitlement.update({where:{id},data:{status:'EXPIRED',startsAt:new Date(0),expiresAt:new Date(1000)}})
+  await expire()
+  let removals=0,renewDuringFetch=true
+  const client={guilds:{fetch:async()=>({members:{fetch:async()=>{
+    if(renewDuringFetch)await fulfill(payments[1]!.id,payments[1]!.providerId)
+    return {roles:{cache:{has:()=>true},remove:async()=>{
+      removals++
+      await fulfill(payments[2]!.id,payments[2]!.providerId)
+      await prisma.supportEntitlement.update({where:{id},data:{roleSyncStatus:'SYNCED'}})
+    }}}
+  }}})}} as unknown as Client
+  assert.equal((await supportService.remove_entitlement_role(client,id)).status,'failed')
+  assert.equal(removals,0)
+  await expire()
+  renewDuringFetch=false
+  assert.equal((await supportService.remove_entitlement_role(client,id)).status,'failed')
+  assert.equal(removals,1)
+  const saved=await prisma.supportEntitlement.findUniqueOrThrow({where:{id}})
+  assert.equal(saved.status,'ACTIVE')
+  assert.equal(saved.roleSyncStatus,'PENDING')
+  assert.equal(saved.lastRoleSyncAt,null)
+ })
+})
