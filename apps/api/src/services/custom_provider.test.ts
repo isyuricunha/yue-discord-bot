@@ -6,6 +6,7 @@ import {
 } from './custom_provider'
 import {
   custom_provider_endpoint,
+  read_custom_provider_json,
   custom_reasoning_parameters,
   normalize_custom_provider_reasoning_mode,
   type custom_provider_reasoning_mode,
@@ -214,4 +215,21 @@ test('provider endpoint rejects URL credentials and ambiguous query or fragment 
     assert.throws(() => custom_provider_endpoint(base,'/models'), /must not contain/)
   }
   assert.equal(custom_provider_endpoint('http://localhost:8080/proxy/v1/','/models'),'http://localhost:8080/proxy/v1/models')
+})
+
+
+test('bounded JSON provider reader decodes split UTF-8 and cancels oversized bodies', async () => {
+  const bytes = new TextEncoder().encode('{"content":"Olá"}')
+  const response = new Response(new ReadableStream({start(controller){
+    controller.enqueue(bytes.slice(0,bytes.length-3));controller.enqueue(bytes.slice(bytes.length-3));controller.close()
+  }}))
+  assert.deepEqual(await read_custom_provider_json(response,100),{content:'Olá'})
+  let cancelled=false
+  const excessive=new Response(new ReadableStream<Uint8Array>({
+    start(controller){controller.enqueue(new Uint8Array(16))},
+    cancel(){cancelled=true}
+  }))
+  await assert.rejects(read_custom_provider_json(excessive,8),/size limit/)
+  assert.equal(cancelled,true)
+  assert.equal(await read_custom_provider_json(new Response('malformed'),100),null)
 })

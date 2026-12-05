@@ -3,6 +3,7 @@ import {
   normalize_custom_provider_reasoning_mode,
   build_custom_provider_payload,
   custom_provider_endpoint,
+  read_custom_provider_json,
   extract_custom_provider_text
 } from '@yuebot/shared'
 
@@ -70,13 +71,13 @@ async function request_json(url: string, init: RequestInit, timeout_ms: number) 
   const timeout = setTimeout(() => controller.abort(), timeout_ms)
   try {
     const response = await fetch(url, { ...init, redirect: "error", signal: controller.signal })
-    const body = (await response.json().catch(() => null)) as unknown
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
       throw Object.assign(new Error(`Panel AI request failed with status ${response.status}`), {
         statusCode: response.status,
       })
     }
-    return body
+    return await read_custom_provider_json(response)
   } finally {
     clearTimeout(timeout)
   }

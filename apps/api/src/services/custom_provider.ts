@@ -1,6 +1,7 @@
 import { CONFIG } from '../config'
 import {
   custom_provider_endpoint,
+  read_custom_provider_json,
   type custom_provider_reasoning_mode,
   custom_reasoning_parameters,
 } from '@yuebot/shared'
@@ -56,11 +57,11 @@ async function request_json(url: string, init: RequestInit, timeout_ms: number) 
 
   try {
     const response = await fetch(url, { ...init, redirect: "error", signal: controller.signal })
-    const body = await response.json().catch(() => null) as unknown
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
       throw new Error(`Custom Provider request failed with status ${response.status}`)
     }
-    return body
+    return await read_custom_provider_json(response)
   } finally {
     clearTimeout(timeout)
   }
