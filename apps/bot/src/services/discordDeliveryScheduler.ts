@@ -1,4 +1,5 @@
 import { Client, EmbedBuilder } from 'discord.js'
+import { createHash } from 'node:crypto'
 import {
   prisma,
   SupportEntitlementStatus,
@@ -174,33 +175,47 @@ export class DiscordDeliveryScheduler {
     }
   }
 
-  private async send_channel_message(channel_id: string, message: unknown) {
+  private message_options(row: DiscordDelivery, message: unknown) {
+    if (typeof message !== 'string' && (!message || typeof message !== 'object' || Array.isArray(message))) {
+      throw new TerminalDeliveryError('invalid_message')
+    }
+    const options = typeof message === 'string' ? { content: message } : message
+    return {
+      allowedMentions: { parse: [] },
+      ...options,
+      nonce: createHash('sha256').update(row.id).digest('hex').slice(0,25),
+      enforceNonce: true,
+    }
+  }
+
+  private async send_channel_message(row: DiscordDelivery, channel_id: string, message: unknown) {
     const channel = await this.client.channels.fetch(channel_id)
     const sendable = getSendableChannel(channel)
     if (!sendable) throw new TerminalDeliveryError('channel_not_sendable')
-    await sendable.send(message as any)
+    if (row.guildId && (!channel || !('guildId' in channel) || channel.guildId !== row.guildId)) throw new TerminalDeliveryError('channel_guild_mismatch')
+    await sendable.send(this.message_options(row, message) as any)
   }
 
-  private async send_user_message(user_id: string, message: unknown) {
+  private async send_user_message(row: DiscordDelivery, user_id: string, message: unknown) {
     const user = await this.client.users.fetch(user_id)
-    await user.send(message as any)
+    await user.send(this.message_options(row, message) as any)
   }
 
   private async deliver(row: DiscordDelivery): Promise<void> {
     const payload = payload_of(row)
 
     if (row.kind === 'channel_message' || row.kind === 'free_game_announcement') {
-      await this.send_channel_message(required_string(row.channelId, 'channel_id'), payload.message)
+      await this.send_channel_message(row, required_string(row.channelId, 'channel_id'), payload.message)
       return
     }
 
     if (row.kind === 'user_dm') {
-      await this.send_user_message(required_string(row.userId, 'user_id'), payload.message)
+      await this.send_user_message(row, required_string(row.userId, 'user_id'), payload.message)
       return
     }
 
     if (row.kind === 'giveaway_result') {
-      await this.deliver_giveaway_result(required_string(payload.giveawayId, 'giveaway_id'))
+      await this.deliver_giveaway_result(row, required_string(payload.giveawayId, 'giveaway_id'))
       return
     }
 
@@ -211,6 +226,7 @@ export class DiscordDeliveryScheduler {
 
     if (row.kind === 'giveaway_winner_dm') {
       await this.deliver_giveaway_winner_dm(
+        row,
         required_string(payload.giveawayId, 'giveaway_id'),
         required_string(payload.userId, 'user_id'),
       )
@@ -220,10 +236,10 @@ export class DiscordDeliveryScheduler {
     if (row.kind === 'anilist_episode_dm' || row.kind === 'anilist_episode_channel') {
       const embed = this.build_anilist_embed(payload)
       if (row.kind === 'anilist_episode_dm') {
-        await this.send_user_message(required_string(row.userId, 'user_id'), { embeds: [embed] })
+        await this.send_user_message(row, required_string(row.userId, 'user_id'), { embeds: [embed] })
       } else {
         const user_id = required_string(row.userId, 'user_id')
-        await this.send_channel_message(required_string(row.channelId, 'channel_id'), {
+        await this.send_channel_message(row, required_string(row.channelId, 'channel_id'), {
           content: `<@${user_id}>`,
           embeds: [embed],
           allowedMentions: { users: [user_id] },
@@ -250,7 +266,7 @@ export class DiscordDeliveryScheduler {
     throw new TerminalDeliveryError(`unknown_delivery_kind:${row.kind}`)
   }
 
-  private async deliver_giveaway_result(giveaway_id: string) {
+  private async deliver_giveaway_result(row: DiscordDelivery, giveaway_id: string) {
     const giveaway = await prisma.giveaway.findUnique({
       where: { id: giveaway_id },
       include: { winners: true },
@@ -271,7 +287,7 @@ export class DiscordDeliveryScheduler {
       .setTimestamp()
 
     if (winners.length > 0) embed.setFooter({ text: `${winners.length} vencedor(es)` })
-    await this.send_channel_message(giveaway.channelId, { embeds: [embed] })
+    await this.send_channel_message(row, giveaway.channelId, { embeds: [embed] })
   }
 
   private async deliver_giveaway_message_edit(giveaway_id: string) {
@@ -303,7 +319,7 @@ export class DiscordDeliveryScheduler {
     await message.edit({ embeds: [embed] })
   }
 
-  private async deliver_giveaway_winner_dm(giveaway_id: string, user_id: string) {
+  private async deliver_giveaway_winner_dm(row: DiscordDelivery, giveaway_id: string, user_id: string) {
     const winner = await prisma.giveawayWinner.findUnique({
       where: { giveawayId_userId: { giveawayId: giveaway_id, userId: user_id } },
       include: { giveaway: true },
@@ -324,7 +340,7 @@ export class DiscordDeliveryScheduler {
       .setFooter({ text: 'Obrigado por participar! 🎉', iconURL: this.client.user?.avatarURL() || undefined })
       .setTimestamp()
 
-    await this.send_user_message(winner.userId, { embeds: [embed] })
+    await this.send_user_message(row, winner.userId, { embeds: [embed] })
     await prisma.giveawayWinner.update({ where: { id: winner.id }, data: { notified: true } })
   }
 
@@ -357,7 +373,7 @@ export class DiscordDeliveryScheduler {
     const guild = await this.client.guilds.fetch(required_string(row.guildId, 'guild_id')).catch(() => null)
     if (!guild) throw new Error('support_guild_unavailable')
     const expires_at = entitlement.expiresAt
-    await this.send_user_message(required_string(row.userId, 'user_id'), {
+    await this.send_user_message(row, required_string(row.userId, 'user_id'), {
       content:
         `Seu pagamento em **${guild.name}** foi confirmado e o cargo foi atualizado.\n` +
         `Expira em: <t:${Math.floor(expires_at.getTime() / 1000)}:F>`,
@@ -374,7 +390,7 @@ export class DiscordDeliveryScheduler {
 
     const guild = await this.client.guilds.fetch(required_string(row.guildId, 'guild_id')).catch(() => null)
     if (!guild) throw new Error('support_guild_unavailable')
-    await this.send_user_message(required_string(row.userId, 'user_id'), {
+    await this.send_user_message(row, required_string(row.userId, 'user_id'), {
       content:
         `Seu apoio em **${guild.name}** expira em <t:${Math.floor(entitlement.expiresAt.getTime() / 1000)}:F>.\n` +
         'Use `/apoiar` no servidor se quiser renovar.',

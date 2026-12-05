@@ -92,3 +92,25 @@ test('a transient channel lookup failure is retried rather than permanently disc
   assert.ok(writes[1]!.data.availableAt instanceof Date)
   assert.equal(writes[1]!.data.failedAt,undefined)
 })
+
+
+test('delivery retries use stable enforced nonces and safe default mentions',async()=>{
+ const messages:any[]=[]
+ const scheduler=new DiscordDeliveryScheduler({users:{fetch:async()=>({send:async(message:unknown)=>{messages.push(message)}})}} as any) as any
+ const row={id:'same-row',kind:'user_dm',userId:'user',payload:{message:{content:'@everyone',nonce:'untrusted',enforceNonce:false}}}
+ await scheduler.deliver(row)
+ await scheduler.deliver(row)
+ await scheduler.deliver({...row,id:'other-row'})
+ assert.equal(messages[0].nonce,messages[1].nonce)
+ assert.notEqual(messages[0].nonce,messages[2].nonce)
+ assert.equal(messages[0].nonce.length,25)
+ assert.equal(messages[0].enforceNonce,true)
+ assert.deepEqual(messages[0].allowedMentions,{parse:[]})
+})
+
+test('guild-scoped channel deliveries cannot send to a channel in another guild',async()=>{
+ let sends=0
+ const scheduler=new DiscordDeliveryScheduler({channels:{fetch:async()=>({guildId:'other',isSendable:()=>true,send:async()=>{sends++}})}} as any) as any
+ await assert.rejects(scheduler.deliver({id:'row',kind:'channel_message',guildId:'guild',channelId:'channel',payload:{message:{content:'private'}}}),/channel_guild_mismatch/)
+ assert.equal(sends,0)
+})
