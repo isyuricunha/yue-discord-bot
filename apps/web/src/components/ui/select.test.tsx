@@ -9,3 +9,28 @@ test('select exposes form field errors through its visible interactive control',
  expect(button).toHaveAttribute('aria-invalid','true')
  expect(button).toHaveAccessibleDescription('Selecione um canal')
 })
+
+
+test('select keyboard navigation skips disabled options and commits the highlighted value',()=>{
+ const changed=vi.fn()
+ render(<Select aria-label="Canal" defaultValue="a" onValueChange={changed}><option value="a">A</option><option value="b" disabled>B</option><option value="c">C</option></Select>)
+ const button=screen.getByRole('button',{name:'Canal'})
+ fireEvent.keyDown(button,{key:'ArrowDown'})
+ expect(screen.getByRole('listbox')).toBeInTheDocument()
+ fireEvent.keyDown(button,{key:'ArrowDown'})
+ fireEvent.keyDown(button,{key:'Enter'})
+ expect(changed).toHaveBeenCalledExactlyOnceWith('c')
+ expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+ expect(button).toHaveFocus()
+})
+
+test('searchable select supports arrow selection after filtering',()=>{
+ const changed=vi.fn()
+ render(<Select aria-label="Canal" onValueChange={changed}>{['Alpha','Beta','Gamma','Delta','Epsilon','Zeta'].map(value=><option key={value} value={value}>{value}</option>)}</Select>)
+ fireEvent.click(screen.getByRole('button',{name:'Canal'}))
+ const search=screen.getByRole('combobox',{name:'Pesquisar opções'})
+ fireEvent.change(search,{target:{value:'gamma'}})
+ fireEvent.keyDown(search,{key:'ArrowDown'})
+ fireEvent.keyDown(search,{key:'Enter'})
+ expect(changed).toHaveBeenCalledExactlyOnceWith('Gamma')
+})
