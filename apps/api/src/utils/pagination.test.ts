@@ -30,3 +30,8 @@ test('parse_query_integer rejects decimals and unsafe values', () => {
 test('parse_query_integer uses the first value for repeated query params', () => {
   assert.equal(parse_query_integer(['40', '80'], { fallback: 7, min: 1, max: 100 }), 40)
 })
+
+
+test('offset pagination bounds even valid but pathological safe integers',()=>{
+ assert.deepEqual(parse_pagination_query({limit:'100',offset:'9007199254740991'},{defaultLimit:25,maxLimit:100}),{limit:100,offset:100000})
+})

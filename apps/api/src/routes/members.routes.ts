@@ -5,7 +5,7 @@ import { memberModerationActionSchema, memberNotesUpdateSchema } from '@yuebot/s
 import { InternalBotApiError, moderate_guild_member } from '../internal/bot_internal_api'
 import { public_error_message } from '../utils/public_error'
 import { safe_error_details } from '../utils/safe_error'
-import { parse_query_integer } from '../utils/pagination'
+import { MAX_QUERY_OFFSET, parse_query_integer } from '../utils/pagination'
 import { validation_error_details } from '../utils/validation_error'
 import { requireGuildAdmin } from './guilds/authorization'
 import { resolve_user_names } from '../utils/resolve_user_names'
@@ -27,8 +27,8 @@ export async function membersRoutes(fastify: FastifyInstance) {
     const query = request.query && typeof request.query === 'object'
       ? request.query as Record<string, unknown>
       : {}
-    const page = parse_query_integer(query.page, { fallback: 1, min: 1 })
     const limit = parse_query_integer(query.limit, { fallback: 12, min: 1, max: 100 })
+    const page = parse_query_integer(query.page, { fallback: 1, min: 1, max: Math.floor(MAX_QUERY_OFFSET / limit) + 1 })
     const search = typeof query.search === 'string' ? query.search.trim().slice(0, 100) : ''
     const warnings = member_warning_filter(query.warnings)
 
