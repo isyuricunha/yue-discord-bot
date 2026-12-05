@@ -106,11 +106,22 @@ export class SupportGoalScheduler {
       // Reuse a persisted nonce on transient retries; use a new nonce when
       // publishing after a previous message was successfully recorded.
       const nonce = goal.pendingNonce && publishedChannelId === goal.channelId ? goal.pendingNonce : randomBytes(12).toString('hex')
-      await this.db.guildSupportGoal.update({ where, data: { pendingNonce: nonce, publishedChannelId: channel.id, messageId: null, renderHash: null } })
+      const reserved = await this.db.guildSupportGoal.updateMany({
+        where: {
+          ...where, enabled: true, channelId: goal.channelId,
+          pendingNonce: goal.pendingNonce, messageId, publishedChannelId,
+        },
+        data: { pendingNonce: nonce, publishedChannelId: channel.id, messageId: null, renderHash: null },
+      })
+      if (!reserved.count) return
       message = await channel.send({ ...payload(), nonce, enforceNonce: true })
       pinnedByGoal = false
       // Persist the identity before attempting optional pinning.
-      await this.db.guildSupportGoal.update({ where, data: { messageId: message.id, publishedChannelId: channel.id, renderHash: null, pendingNonce: null, pinnedByGoal: false } })
+      const recorded = await this.db.guildSupportGoal.updateMany({
+        where: { ...where, pendingNonce: nonce, publishedChannelId: channel.id, messageId: null },
+        data: { messageId: message.id, publishedChannelId: channel.id, renderHash: null, pendingNonce: null, pinnedByGoal: false },
+      })
+      if (!recorded.count) return
       // A retry can recover an earlier message via Discord nonce enforcement.
       if (goal.pendingNonce === nonce) await message.edit({ ...payload(), attachments: [] })
       await this.db.guildSupportGoal.update({ where, data: { renderHash: hash } })
