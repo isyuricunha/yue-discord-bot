@@ -27,8 +27,11 @@ export function Tooltip({
   const [isVisible, setIsVisible] = React.useState(false)
   const timeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  const tooltipId = React.useId()
   const show = () => {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current)
     timeoutRef.current = setTimeout(() => {
+      timeoutRef.current = null
       setIsVisible(true)
     }, delay)
   }
@@ -36,6 +39,7 @@ export function Tooltip({
   const hide = () => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
     }
     setIsVisible(false)
   }
@@ -69,14 +73,18 @@ export function Tooltip({
       onMouseLeave={hide}
       onFocus={show}
       onBlur={hide}
+      onKeyDown={event => { if (event.key === 'Escape') hide() }}
     >
-      {children}
-      {isVisible && (
-        <div
+      {React.isValidElement<{ 'aria-describedby'?: string }>(children)
+        ? React.cloneElement(children, { 'aria-describedby': [children.props['aria-describedby'], tooltipId].filter(Boolean).join(' ') })
+        : children}
+      <div
+          id={tooltipId}
           className={cn(
-            'absolute z-50 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs',
-            'border border-border/80 bg-tooltip text-foreground shadow-tooltip animate-scale-in',
-            positionClasses[position]
+            !isVisible && 'sr-only',
+            isVisible && 'absolute z-50 whitespace-nowrap rounded-lg px-2 py-1.5 text-xs',
+            isVisible && 'border border-border/80 bg-tooltip text-foreground shadow-tooltip animate-scale-in',
+            isVisible && positionClasses[position]
           )}
           role="tooltip"
         >
@@ -88,7 +96,6 @@ export function Tooltip({
             )}
           />
         </div>
-      )}
     </div>
   )
 }
