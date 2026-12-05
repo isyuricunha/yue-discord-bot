@@ -5,12 +5,11 @@ import { can_access_guild } from '../utils/guild_access'
 import { is_guild_admin } from '../internal/bot_internal_api'
 import { parse_query_integer } from '../utils/pagination'
 
-function escape_csv_cell(input: unknown): string {
+export function escape_csv_cell(input: unknown): string {
   const raw = input === null || input === undefined ? '' : String(input)
 
   // Mitigate CSV injection in spreadsheet apps.
-  const injection_prefixes = ['=', '+', '-', '@']
-  const needs_injection_mitigation = raw.length > 0 && injection_prefixes.includes(raw[0]!)
+  const needs_injection_mitigation = /^[\t\r\n]|^\s*[=+@＝＋－＠-]/u.test(raw)
 
   const safe = needs_injection_mitigation ? `'${raw}` : raw
   const escaped = safe.replace(/"/g, '""')
