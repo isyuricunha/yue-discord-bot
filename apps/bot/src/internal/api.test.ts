@@ -146,3 +146,35 @@ test('channel permission lookup is fresh, guild-scoped, and reports history and 
     await new Promise<void>((resolve,reject) => server.close(error => error ? reject(error) : resolve()))
   }
 })
+
+
+test('admin authorization refreshes guild, roles and member and propagates temporary Discord failures', async () => {
+  const credential='local-test-credential-not-used-in-production'
+  const guildId='300000000000000001', userId='200000000000000001'
+  let allowed=true, failed=false, roleFetches=0, memberFetches=0
+  const guild={
+    roles:{fetch:async()=>{roleFetches++}},
+    members:{fetch:async(options:{user:string;force:boolean})=>{
+      assert.deepEqual(options,{user:userId,force:true})
+      memberFetches++
+      if(failed)throw Error('temporary failure')
+      return {permissions:{has:()=>allowed}}
+    }},
+  }
+  const client={guilds:{fetch:async(options:{guild:string;force:boolean})=>{
+    assert.deepEqual(options,{guild:guildId,force:true});return guild
+  }}} as unknown as Client
+  const server=start_internal_api(client,{host:'127.0.0.1',port:0,secret:credential,maxBodyBytes:64})
+  if(!server.listening)await once(server,'listening')
+  const url=`http://127.0.0.1:${(server.address() as AddressInfo).port}/internal/guilds/${guildId}/permissions/admin/${userId}`
+  const request=()=>fetch(url,{headers:{authorization:`Bearer ${credential}`}})
+  try{
+    assert.deepEqual(await (await request()).json(),{isAdmin:true})
+    allowed=false
+    assert.deepEqual(await (await request()).json(),{isAdmin:false})
+    failed=true
+    assert.equal((await request()).status,500)
+    assert.equal(roleFetches,3)
+    assert.equal(memberFetches,3)
+  }finally{await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
+})

@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { PermissionFlagsBits } from 'discord.js';
+import { PermissionFlagsBits, DiscordAPIError, RESTJSONErrorCodes } from 'discord.js';
 import type { Client, GuildBasedChannel, GuildMember, Role, User, RESTPostAPIApplicationCommandsJSONBody } from 'discord.js';
 import { prisma } from '@yuebot/database';
 import { discord_timeout_max_ms, parseDurationMs } from '@yuebot/shared'
@@ -612,12 +612,12 @@ export function start_internal_api(client: Client, options: internal_api_options
 
         const admin_check = extract_admin_check_params(url.pathname)
         if (admin_check) {
-          const guild = await client.guilds.fetch(admin_check.guildId).catch(() => null)
-          if (!guild) {
-            return send_json(res, 404, { error: 'Guild not found' } satisfies api_error_body)
-          }
-
-          const member = await guild.members.fetch(admin_check.userId).catch(() => null)
+          const guild = await client.guilds.fetch({ guild: admin_check.guildId, force: true })
+          await guild.roles.fetch()
+          const member = await guild.members.fetch({ user: admin_check.userId, force: true }).catch(error => {
+            if (error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.UnknownMember) return null
+            throw error
+          })
           const is_admin = Boolean(member?.permissions.has(PermissionFlagsBits.ManageGuild))
           return send_json(res, 200, { isAdmin: is_admin } satisfies admin_check_response)
         }
