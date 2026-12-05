@@ -272,8 +272,10 @@ test('free-game scheduler reopens an old failed durable delivery without reservi
   assert.deepEqual(reopenWhere, {
     dedupeKey: 'free-game:guild-1:77',
     deliveredAt: null,
-    failedAt: { not: null },
+    failedAt: { not: null, lte: reopenWhere.failedAt.lte },
   })
+  assert.ok(reopenWhere.failedAt.lte instanceof Date)
+  assert.ok(Math.abs(reopenWhere.failedAt.lte.getTime() - (Date.now() - 3600000)) < 5000)
   assert.equal(reopenData.channelId, 'channel-new')
   assert.equal(reopenData.failedAt, null)
   assert.equal(reopenData.claimedAt, null)

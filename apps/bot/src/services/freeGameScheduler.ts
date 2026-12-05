@@ -505,7 +505,7 @@ export class FreeGameScheduler {
 
           const result = await prisma.$transaction(async (tx) => {
             if (mode === 'reopen') {
-              return await reopen_discord_delivery(tx, input) ? 'reopened' : 'skipped'
+              return await reopen_discord_delivery(tx, input, new Date(reopen_before)) ? 'reopened' : 'skipped'
             }
 
             const reserved = await tx.freeGameGiveaway.createMany({
