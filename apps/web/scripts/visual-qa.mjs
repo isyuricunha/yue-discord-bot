@@ -14,7 +14,7 @@ const out = process.env.VISUAL_QA_OUT || fileURLToPath(new URL('../e2e-output/vi
 mkdirSync(out, { recursive: true })
 const user = { userId: '10001', username: 'Luminous QA', discriminator: '0', avatar: null, guilds: ['10002'], isOwner: true }
 const guild = { id: '10002', name: 'Comunidade de teste', icon: null, owner: true }
-const mime = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.png':'image/png', '.svg':'image/svg+xml', '.woff2':'font/woff2', '.json':'application/json', '.webmanifest':'application/manifest+json' }
+const mime = { '.html':'text/html', '.js':'application/javascript', '.css':'text/css', '.png':'image/png', '.webp':'image/webp', '.svg':'image/svg+xml', '.woff2':'font/woff2', '.json':'application/json', '.webmanifest':'application/manifest+json' }
 
 async function fixture(context, authenticated) {
   await context.route('**/*', async route => {
@@ -26,10 +26,12 @@ async function fixture(context, authenticated) {
     if (path === '/api/bot/stats') return route.fulfill({json:{servers:12,users:4321,version:'1.0.0'}})
     if (path === '/api/guilds') return route.fulfill({json:{guilds:[guild]}})
     if (path === '/api/guilds/10002/summary') return route.fulfill({json:{guild}})
+    if (path === '/api/guilds/10002/stats') return route.fulfill({json:{totalMembers:3742,moderationActions7d:47,moderationActions30d:88,activeGiveaways:3,totalGiveaways:12,bannedWords:5,recentActions:[{id:'a',action:'warn',userId:'10011',moderatorId:'10001',reason:'Regra de teste',createdAt:'2026-12-04T12:00:00Z',userName:'Membro Alfa'},{id:'b',action:'ban',userId:'10012',moderatorId:'10001',reason:null,createdAt:'2026-12-04T12:10:00Z',userName:'Membro Beta'}],actionsByType:{warn:28,ban:3,kick:5,mute:11},chartData:[3,5,4,8,6,12,14].map((n,i)=>({date:'0'+(i+1)+'/12',newMembers:n,moderationActions:i,economy:0}))}})
+
     if (path === '/api/guilds/10002/automod-config') return route.fulfill({json:{config:{wordFilterEnabled:true,bannedWords:[{word:'exemplo',action:'warn'}],capsEnabled:false,linkFilterEnabled:false,linkNoRoleEnabled:false,aiModerationEnabled:false}}})
     if (path === '/api/guilds/10002/members') return route.fulfill({json:{success:true,total:2,page:1,limit:12,totalPages:1,members:[{id:'1',userId:'10011',username:'Membro Alfa',avatar:null,joinedAt:'2026-12-01T12:00:00Z',warnings:2,notes:'Nota de teste'},{id:'2',userId:'10012',username:'Membro Beta',avatar:null,joinedAt:'2026-12-01T12:00:00Z',warnings:0,notes:null}]}})
     if (path === '/api/guilds/10002/support') return route.fulfill({json:{config:{enabled:false,title:'Apoios da comunidade',description:'',reminderEnabled:true,reminderDaysBefore:3},plans:[],roleWarnings:[],connection:null,livePixEnabled:false,ownerModeAllowed:false}})
-    if (path === '/api/guilds/10002/support/goal') return route.fulfill({json:{goal:{enabled:false,channelId:null,title:'Meta da comunidade',description:'Apoie os projetos gratuitos',supporterLabel:'Apoiadores',target:50,accentColor:'#e5ff8a',roleIds:[],buttonUrl:null,pinMessage:false},count:17}})
+    if (path === '/api/guilds/10002/support/goal') return route.fulfill({json:{goal:{enabled:false,channelId:null,title:'Meta da comunidade',description:'Apoie os projetos gratuitos',supporterLabel:'Apoiadores',target:50,accentColor:'#d9fa7c',roleIds:[],buttonUrl:null,pinMessage:false},count:17}})
     if (path === '/api/guilds/10002/support/payments') return route.fulfill({json:{payments:[],nextCursor:null}})
     if (path === '/api/guilds/10002/support/entitlements') return route.fulfill({json:{entitlements:[],nextCursor:null}})
     if (path === '/api/guilds/10002/channels') return route.fulfill({json:{channels:[]}})
@@ -59,7 +61,7 @@ try {
       const overflow = await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)
       assert.ok(overflow<=0, 'Login overflow '+label+': '+overflow)
       const tokens=await page.evaluate(()=>{const css=getComputedStyle(document.documentElement); return [css.getPropertyValue('--lumen-bg-canvas').trim(),css.getPropertyValue('--lumen-accent').trim()]})
-      assert.deepEqual(tokens,['#101019','#e5ff8a'])
+      assert.deepEqual(tokens,['#101213','#d9fa7c'])
       assert.equal(await page.locator('.lumen-ambient').evaluate(el=>getComputedStyle(el,'::before').animationName),'none')
       await page.screenshot({path:resolve(out,'login-'+label+'.png')})
       await page.goto(base+'/privacidade')
@@ -86,6 +88,8 @@ try {
       const page = await authContext.newPage()
       page.setDefaultTimeout(10000)
       const errors=[]
+      const loadedArt = new Set()
+      page.on('response', response => { if (response.ok() && response.url().includes('/lunar/')) loadedArt.add(new URL(response.url()).pathname) })
       page.on('pageerror',e=>errors.push(e.message))
       page.on('dialog', dialog=>dialog.accept())
       await page.goto(base)
@@ -105,8 +109,16 @@ try {
       assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Focus was not restored '+label)
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Dashboard overflow '+label)
       await page.getByRole('button',{name:'Abrir configurações do servidor Comunidade de teste'}).click()
+      await page.getByRole('heading',{name:'Painel do Servidor'}).waitFor()
       await page.getByRole('heading',{name:'Comunidade de teste'}).waitFor()
+      await page.locator('.lunar-metric').getByText('3.742',{exact:true}).waitFor()
+      assert.ok(await page.getByRole('img',{name:'Entradas de membros por dia nos últimos sete dias'}).isVisible())
+      assert.equal(await page.getByRole('navigation',{name:'Menu principal'}).isVisible(),width>=1100)
+      if (width>=1100) assert.ok(await page.getByRole('navigation',{name:'Menu principal'}).getByRole('link',{name:'Apoios',exact:true}).isVisible())
+
       await page.screenshot({path:resolve(out,'guild-'+label+'.png')})
+      assert.ok(loadedArt.has('/lunar/moonrise.webp'),'Moon artwork did not load')
+      if (width>=1100) assert.ok(loadedArt.has('/lunar/lantern.webp'),'Sidebar artwork did not load')
       await trigger.click()
       await atlas.getByRole('link',{name:'Apoios',exact:true}).waitFor()
       assert.equal(await atlas.getByRole('link',{name:'Apoios',exact:true}).getAttribute('href'),'/guild/10002/support')

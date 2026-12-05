@@ -1,7 +1,7 @@
 import { useParams } from 'react-router-dom'
 import { Seo } from '../components/seo/seo'
 import { useGuildSummary, useGuildModules } from './guild/hooks'
-import { GuildCard } from './guild/components/GuildCard'
+import { LunarOverview } from './guild/components/LunarOverview'
 import { GuildModuleCard } from './guild/components/GuildModuleCard'
 import { ErrorState, EmptyState } from '../components/ui'
 import { SkeletonPageHeader } from '../components/ui/skeleton_presets'
@@ -62,8 +62,10 @@ export default function GuildPage() {
   return (
     <>
       <Seo />
-      <div className="mx-auto w-full max-w-7xl space-y-10">
-        <GuildCard guild={guild} />
+      <div className="mx-auto w-full max-w-7xl">
+        <LunarOverview key={guild.id} guild={guild} />
+        <section id="modulos" className="lunar-modules space-y-5" aria-label="Todos os módulos">
+        <h2 className="lumen-page-title">Módulos do servidor</h2>
 
         {categoryOrder.map((category) => {
           const items = groupedModules[category]
@@ -85,6 +87,7 @@ export default function GuildPage() {
             </div>
           )
         })}
+        </section>
       </div>
     </>
   )

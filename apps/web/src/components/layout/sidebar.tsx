@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { NavLink, useLocation, useParams } from 'react-router-dom'
+import { NavLink, Link, useLocation, useParams } from 'react-router-dom'
 import {
   LayoutDashboard,
   Crown,
@@ -33,9 +33,12 @@ import {
   Gift,
   Radio,
   X,
+  ChevronDown,
+  MoonStar,
 } from 'lucide-react'
 
 import { useAuthStore } from '../../store/auth'
+import { useGuildSummary } from '../../pages/guild/hooks/useGuildSummary'
 
 type nav_item = {
   to: string
@@ -53,10 +56,11 @@ function sort_by_label_ptbr(items: nav_item[]) {
 }
 
 type sidebar_props = {
+  persistent?: boolean
   mobileOpen?: boolean
   onMobileClose?: () => void
 }
-export function Sidebar({ mobileOpen = false, onMobileClose }: sidebar_props) {
+export function Sidebar({ persistent = false, mobileOpen = false, onMobileClose }: sidebar_props) {
   const params = useParams()
   const location = useLocation()
   const guildId = params.guildId ?? location.pathname.match(/^\/guild\/([^/]+)/)?.[1]
@@ -167,7 +171,28 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: sidebar_props) {
     if (mobileOpen) closeRef.current?.focus()
     else setFilter('')
   }, [mobileOpen])
-  if (!mobileOpen) return null
+  if (!mobileOpen && !persistent) return null
+
+  const allSections = [{ title: 'Seu espaço', items: base }, ...guild_sections]
+  const primaryLabels = guildId ? ['Painel', 'Membros', 'AutoMod', 'Apoios', 'Boas-vindas', 'Configurações'] : ['Painel', 'Economia', 'Cara ou Coroa', 'Badges', 'Fan arts', 'Admin']
+  const pool = guildId ? guild_sections.flatMap(section => section.items) : base
+  const primary = primaryLabels.flatMap(label => pool.find(item => item.label === label) ?? [])
+  const remaining = allSections.map(section => ({...section, items: section.items.filter(item => !primary.some(p => p.to === item.to))})).filter(section => section.items.length)
+  const rail = persistent && <aside className="lunar-sidebar" inert={mobileOpen}>
+    <nav aria-label="Menu principal" className="lunar-sidebar-nav">
+      {guildId ? <SidebarGuild guildId={guildId} /> : <Link to="/" className="lunar-server-selector"><MoonStar aria-hidden="true" /><span>Seus servidores</span><ChevronDown aria-hidden="true" /></Link>}
+      <div className="lunar-primary-nav">
+        {primary.map(item => <NavLink key={item.to} to={item.to} end className="lunar-nav-link">{item.icon}<span>{item.label}</span></NavLink>)}
+      </div>
+      {remaining.map(section => <details key={section.title} className="lunar-nav-group" open={section.items.some(item => location.pathname === item.to || location.pathname.startsWith(item.to + '/')) || undefined}>
+        <summary>{section.title}</summary>
+        {section.items.map(item => <NavLink key={item.to} to={item.to} end className="lunar-nav-link">{item.icon}<span>{item.label}</span></NavLink>)}
+      </details>)}
+      <a href="/extras" target="_blank" rel="noopener noreferrer" className="lunar-nav-link"><ExternalLink className="h-4 w-4" />Extras</a>
+    </nav>
+    <div className="lunar-sidebar-art" aria-hidden="true" />
+  </aside>
+  if (!mobileOpen) return rail
 
   const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR')
   const query = normalize(filter.trim())
@@ -176,7 +201,7 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: sidebar_props) {
     .filter(section => section.items.length > 0)
   const showExtras = !query || 'extras'.includes(query)
   return (
-    <nav id="sidebar" className="lumen-atlas" aria-label="Atlas de módulos">
+    <>{rail}<nav id="sidebar" className="lumen-atlas" aria-label="Atlas de módulos">
       <div className="mx-auto w-full max-w-7xl">
         <div className="mb-8 flex items-start justify-between gap-4">
           <div>
@@ -205,6 +230,17 @@ export function Sidebar({ mobileOpen = false, onMobileClose }: sidebar_props) {
           {showExtras && !sections.some(section => section.title === 'Seu espaço') && <section className="lumen-atlas-section"><a href="/extras" target="_blank" rel="noopener noreferrer" className="lumen-atlas-link" aria-label="Open Extras in a new tab"><ExternalLink className="h-4 w-4" />Extras</a></section>}
         </div>
       </div>
-    </nav>
+    </nav></>
   )
+}
+
+
+function SidebarGuild({ guildId }: { guildId: string }) {
+  const { guild } = useGuildSummary(guildId)
+  const [failedIcon, setFailedIcon] = React.useState<string | null>(null)
+  return <Link to="/" className="lunar-server-selector" aria-label="Trocar servidor">
+    {guild?.icon && failedIcon !== guild.icon ? <img onError={() => setFailedIcon(guild.icon)} src={`https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png`} alt="" /> : <span className="lunar-server-initial">{guild?.name?.charAt(0) ?? 'Y'}</span>}
+    <span className="min-w-0 flex-1"><strong className="block truncate">{guild?.name ?? 'Servidor'}</strong><small>Trocar servidor</small></span>
+    <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0" />
+  </Link>
 }

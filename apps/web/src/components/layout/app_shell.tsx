@@ -80,20 +80,11 @@ export function AppShell() {
 
   return (
     <PanelAssistantProvider>
-      <div data-theme="luminous" className="h-screen overflow-hidden bg-canvas text-foreground">
+      <div data-theme="luminous" className="lunar-shell flex h-dvh flex-col overflow-hidden bg-canvas text-foreground">
         <Seo />
 
-        <div className="relative flex h-full overflow-hidden">
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
-            <AmbientLight />
-          </div>
-
-          <div className="relative z-10 flex h-full min-w-0 flex-1">
-            <Sidebar mobileOpen={mobileNavOpen} onMobileClose={() => setMobileNavOpen(false)} />
-
-            <div className="flex min-w-0 flex-1 flex-col" inert={mobileNavOpen}>
-              <div ref={workspaceScroll} className="scrollbar-yue min-h-0 flex-1 overflow-y-auto">
-              <Topbar
+        <div inert={mobileNavOpen}>
+          <Topbar
                 ellaDrawerOpen={visibleEllaDrawer}
                 onToggleEllaDrawer={() => setEllaDrawerOpen((open) => !open)}
                 ellaTriggerRef={ellaTriggerRef}
@@ -104,6 +95,16 @@ export function AppShell() {
                 mobileNavOpen={mobileNavOpen}
                 mobileNavTriggerRef={mobileNavTriggerRef}
               />
+        </div>
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
+            <AmbientLight />
+          </div>
+
+          <div className="relative z-10 flex h-full min-w-0 flex-1">
+            <Sidebar persistent mobileOpen={mobileNavOpen} onMobileClose={() => setMobileNavOpen(false)} />
+            <div className="flex min-w-0 flex-1 flex-col" inert={mobileNavOpen}>
+              <div ref={workspaceScroll} className="scrollbar-yue min-h-0 flex-1 overflow-y-auto">
               <main id="main-content" className="lumen-main lumen-rise" key={content_key} tabIndex={-1}>
                 <Suspense fallback={<RouteLoading />}>
                   <Outlet />

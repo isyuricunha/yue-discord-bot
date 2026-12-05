@@ -5,8 +5,8 @@ import assert from 'node:assert/strict'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const css = readFileSync(join(root, 'src/index.css'), 'utf8')
 const expected = {
-  'bg-canvas':'#101019', 'bg-window':'#171722', 'text-primary':'#edeef7',
-  'accent':'#e5ff8a', 'bg-titlebar':'#20202e', 'bg-input':'#20202e', 'bg-popover':'#272738', 'bg-chip':'#29293a', 'text-secondary':'#bcc0d3', 'radius-window':'18px', 'radius-lg':'10px', 'radius-card':'6px', 'radius-button':'999px',
+  'bg-canvas':'#101213', 'bg-window':'#191c1c', 'text-primary':'#f1eee8',
+  'accent':'#d9fa7c', 'bg-titlebar':'#232727', 'bg-input':'#232727', 'bg-popover':'#292f2c', 'bg-chip':'#2d3230', 'text-secondary':'#c8c9c1', 'radius-window':'18px', 'radius-lg':'10px', 'radius-card':'14px', 'radius-button':'10px',
 }
 for (const [token,value] of Object.entries(expected)) {
   assert.ok(css.includes('--lumen-'+token+': '+value+';'), 'Unexpected token: '+token)

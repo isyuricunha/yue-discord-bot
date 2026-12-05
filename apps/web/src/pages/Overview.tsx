@@ -7,6 +7,7 @@ import { ArrowLeft, Users, Shield, Trophy, AlertCircle, Settings, FileText, User
 import { getApiUrl } from '../env'
 import { Badge, Button, Card, CardContent, EmptyState, ErrorState, Skeleton } from '../components/ui'
 import { get_modlog_action_label } from '../lib/modlog'
+import { useGuildStats } from './guild/hooks/useGuildStats'
 
 const API_URL = getApiUrl()
 const OverviewCharts = lazy(() => import('./components/OverviewCharts'))
@@ -15,31 +16,6 @@ type guild_summary = {
   id: string
   name: string
   icon: string | null
-}
-
-interface GuildStats {
-  totalMembers: number
-  moderationActions7d: number
-  moderationActions30d: number
-  activeGiveaways: number
-  totalGiveaways: number
-  bannedWords: number
-  recentActions: {
-    id: string
-    action: string
-    userId: string
-    moderatorId: string
-    reason: string | null
-    createdAt: string
-    userName: string | null
-  }[]
-  actionsByType?: Record<string, number>
-  chartData?: {
-    date: string
-    newMembers: number
-    moderationActions: number
-    economy: number
-  }[]
 }
 
 export default function OverviewPage() {
@@ -66,13 +42,7 @@ export default function OverviewPage() {
     isError: isStatsError,
     error: statsError,
     refetch: refetchStats,
-  } = useQuery({
-    queryKey: ['guild-stats', guildId],
-    queryFn: async () => {
-      const response = await axios.get(`${API_URL}/api/guilds/${guildId}/stats`)
-      return response.data as GuildStats
-    },
-  })
+  } = useGuildStats(guildId)
 
   function resolve_user(userId: string, userName: string | null): string {
     return userName ? `@${userName}` : `#${userId.slice(-5)}`
