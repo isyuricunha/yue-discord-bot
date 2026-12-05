@@ -463,12 +463,13 @@ export default function BadgesPage() {
                           key={`${h.userId}:${h.badgeId}`}
                           className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface/40 px-4 py-3"
                         >
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <UserDisplay userId={h.userId} username={h.user.username} />
                           </div>
                           <Button
                             variant="ghost"
                             size="sm"
+                            className="shrink-0"
                             disabled={revoke_from_list_mutation.isPending}
                             onClick={() => revoke_from_list_mutation.mutate({ userId: h.userId, badgeId: h.badgeId })}
                           >

@@ -1102,3 +1102,28 @@ kbd {
 .lunar-owner-actions .lunar-owner-action { min-width:0; min-height:44px; height:auto; padding:.55rem .4rem; white-space:normal; font-size:.77rem; line-height:1.3; }
 .lunar-owner-actions .lunar-owner-action > span { min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere; line-height:1.3; gap:.35rem; }
 .lunar-owner-actions .lunar-owner-action svg { flex-shrink:0; }
+
+/* The player and its queue must not impose their intrinsic text width on the workspace. */
+.lunar-player-grid { display:grid;grid-template-columns:minmax(0,1fr);gap:1.5rem; }
+.lunar-track-layout { display:flex;flex-direction:column;align-items:center;gap:1.5rem;min-width:0; }
+.lunar-music-room { container-type:inline-size;min-width:0; }
+.lunar-now-playing h2 { overflow-wrap:anywhere; }
+@container (min-width:860px) {
+ .lunar-player-grid { grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); }
+}
+@container (min-width:1020px) {
+ .lunar-track-layout { flex-direction:row;align-items:flex-start; }
+}
+
+/* Keep navigation controls readable in compact workspaces. */
+.lumen-atlas { z-index:60; }
+.lunar-tab-number { flex:none;white-space:nowrap;overflow-wrap:normal; }
+.lunar-workspace-tabs button span:nth-child(2) { min-width:0;flex:1;overflow-wrap:break-word; }
+.lunar-tab-chevron { flex:none; }
+@media(max-width:767px) {
+ .lunar-wizard-steps { padding:.65rem; }
+ .lunar-wizard-steps ol { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:.35rem; }
+ .lunar-wizard-steps li { min-width:0;padding:.35rem;gap:.4rem; }
+ .lunar-wizard-steps li>span:first-child { width:26px;height:26px; }
+ .lunar-wizard-steps li>span:last-child { min-width:0;overflow-wrap:break-word; }
+}

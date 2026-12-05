@@ -247,20 +247,23 @@ export default function OwnerPage() {
     },
   })
 
-  const previewAnnouncementMutation = useMutation({
-    mutationFn: async () => {
-      const payload = {
+  const [announcement_preview_key, set_announcement_preview_key] = useState<string | null>(null)
+  const announcement_payload = {
         content: announcement_content.trim(),
         imageUrl: announcement_image_url.trim() || undefined,
         query: query || undefined,
         addedFrom: added_from || undefined,
         addedTo: added_to || undefined,
         releaseTag: announcement_release_tag ?? undefined,
-      }
+  }
+  const announcement_preview_current = Boolean(announcement_preview_id) && announcement_preview_key === JSON.stringify(announcement_payload)
+  const previewAnnouncementMutation = useMutation({
+    mutationFn: async (payload: typeof announcement_payload) => {
       const response = await axios.post(`${API_URL}/api/owner/announcements/preview`, payload)
       return response.data as { success: boolean; previewId: string; preview: any }
     },
-    onSuccess: (data) => {
+    onSuccess: (data, payload) => {
+      set_announcement_preview_key(JSON.stringify(payload))
       set_announcement_preview_id(data.previewId)
       set_announcement_preview(data.preview)
       set_announcement_result(null)
@@ -274,7 +277,7 @@ export default function OwnerPage() {
 
   const executeAnnouncementMutation = useMutation({
     mutationFn: async () => {
-      if (!announcement_preview_id) throw new Error('Preview não encontrado')
+      if (!announcement_preview_id || !announcement_preview_current || announcement_confirm !== 'CONFIRMAR') throw new Error('Gere uma prévia atual e confirme o envio.')
       const expected_sendable = typeof announcement_preview?.sendable === 'number' ? announcement_preview.sendable : 0
       const payload = {
         previewId: announcement_preview_id,
@@ -622,7 +625,7 @@ export default function OwnerPage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => previewAnnouncementMutation.mutate()}
+                onClick={() => previewAnnouncementMutation.mutate(announcement_payload)}
                 isLoading={previewAnnouncementMutation.isPending}
                 disabled={!announcement_content.trim()}
               >
@@ -632,12 +635,24 @@ export default function OwnerPage() {
                 type="button"
                 onClick={() => executeAnnouncementMutation.mutate()}
                 isLoading={executeAnnouncementMutation.isPending}
-                disabled={!announcement_preview_id || announcement_confirm !== 'CONFIRMAR'}
+                disabled={!announcement_preview_current || announcement_confirm !== 'CONFIRMAR' || previewAnnouncementMutation.isPending}
               >
                 <Send className="h-4 w-4" />
                 Enviar
               </Button>
             </div>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-border/70 bg-surface/40 p-4">
+            <h3 className="text-sm font-semibold">Destinatários do anúncio</h3>
+            <div className="grid grid-cols-1 gap-3">
+              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nome, ID ou responsável" aria-label="Buscar destinatários do anúncio" />
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <label className="lunar-owner-date"><span>Adicionado a partir de</span><Input type="date" value={added_from} onChange={(e) => setAddedFrom(e.target.value)} aria-label="Destinatários adicionados a partir de" /></label>
+                <label className="lunar-owner-date"><span>Adicionado até</span><Input type="date" value={added_to} onChange={(e) => setAddedTo(e.target.value)} aria-label="Destinatários adicionados até" /></label>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground" aria-live="polite">{isLoading ? 'Carregando servidores…' : `${filtered.length} servidor(es) no filtro local. A prévia confirma os destinatários elegíveis.`}</p>
           </div>
 
           <Textarea
@@ -686,11 +701,15 @@ export default function OwnerPage() {
               aria-label="Confirmação de envio do anúncio"
             />
             <div className="text-sm text-muted-foreground">
-              Usa os filtros acima (busca e datas) para selecionar os alvos.
+              A confirmação é válida apenas para a prévia atual.
             </div>
           </div>
 
-          {announcement_preview && (
+          {announcement_preview_id && !announcement_preview_current && (
+            <p role="status" className="text-sm text-muted-foreground">Prévia desatualizada. Gere uma nova prévia antes de enviar.</p>
+          )}
+
+          {announcement_preview && announcement_preview_current && (
             <div className="rounded-2xl border border-border/80 bg-surface/40 p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge>{announcement_preview.total ?? 0} total</Badge>

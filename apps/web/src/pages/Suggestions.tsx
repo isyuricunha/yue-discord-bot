@@ -267,18 +267,18 @@ export default function SuggestionsPage() {
                   <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <div className="truncate text-sm font-medium">{s.content}</div>
-                        <Badge variant={s.status === 'accepted' ? 'accent' : 'neutral'} className="uppercase text-[11px]">
+                        <div className="min-w-0 whitespace-pre-wrap break-words text-sm font-medium">{s.content}</div>
+                        <Badge variant={s.status === 'accepted' ? 'accent' : 'neutral'} className="shrink-0 uppercase text-[11px]">
                           {s.status === 'accepted' ? 'Aceita' : s.status === 'denied' ? 'Negada' : 'Pendente'}
                         </Badge>
                       </div>
-                      <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className="inline-flex min-w-0 items-center gap-1">Autor: <UserDisplay userId={s.userId} username={s.userName} /></span>
                         <span>•</span>
                         <span className="font-mono">👍 {s.upvotes} / 👎 {s.downvotes}</span>
                       </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">{new Date(s.createdAt).toLocaleString()}</div>
+                    <div className="text-xs text-muted-foreground">{new Date(s.createdAt).toLocaleString('pt-BR')}</div>
                   </div>
 
                   {s.status !== 'pending' && (s.decidedAt || s.decidedByUserId || s.decisionNote) && (
@@ -357,14 +357,14 @@ export default function SuggestionsPage() {
                   <div key={s.id} className="rounded-2xl border border-border/70 bg-surface/30 px-4 py-3">
                     <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-medium">{s.content}</div>
+                        <div className="min-w-0 whitespace-pre-wrap break-words text-sm font-medium">{s.content}</div>
                         <div className="mt-1 text-xs text-muted-foreground">
                           Score: <span className="font-mono">{score}</span> • Votos:{' '}
                           <span className="font-mono">👍 {s.upvotes} / 👎 {s.downvotes}</span> • ID:{' '}
                           <span className="font-mono">{s.id}</span>
                         </div>
                       </div>
-                      <div className="text-xs text-muted-foreground">{new Date(s.createdAt).toLocaleString()}</div>
+                      <div className="text-xs text-muted-foreground">{new Date(s.createdAt).toLocaleString('pt-BR')}</div>
                     </div>
                   </div>
                 )
