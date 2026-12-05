@@ -68,6 +68,8 @@ async function stream_with_custom_provider(
   const timeout = setTimeout(() => controller.abort(), timeoutMs)
   const apiKey = CONFIG.panelAi.customProviderApiKey.trim()
   let content = ''
+  let receivedBytes = 0
+  const maxResponseBytes = 8 * 1024 * 1024
 
   try {
     let response: Response
@@ -111,6 +113,11 @@ async function stream_with_custom_provider(
       }
       const { value, done } = read_result
       if (done) break
+      receivedBytes += value.byteLength
+      if (receivedBytes > maxResponseBytes) {
+        await reader.cancel().catch(() => undefined)
+        throw new ProviderHttpError()
+      }
       buffer += decoder.decode(value, { stream: true })
       const lines = buffer.split(/\r?\n/)
       buffer = lines.pop() ?? ''

@@ -244,3 +244,14 @@ test('OpenAI-compatible stream sanitizes transport failures', async () => {
     },
   )
 })
+
+
+test('provider stream cancels an oversized unterminated event instead of buffering without limit', async () => {
+  const open = open_stream_after_done_response(['data: '+ 'x'.repeat(8*1024*1024)])
+  const deltas:string[]=[]
+  await with_fetch_stub((async()=>open.response) as typeof fetch,async({complete_panel_ai_stream,ProviderHttpError})=>{
+    await assert.rejects(complete_panel_ai_stream(input(),{},delta=>deltas.push(delta)),ProviderHttpError)
+  })
+  assert.equal(open.was_cancelled(),true)
+  assert.deepEqual(deltas,[])
+})
