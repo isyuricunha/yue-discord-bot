@@ -122,15 +122,13 @@ class InventoryService {
           }
 
     const rows = await prisma.inventoryItem.findMany({
-      where,
-      orderBy: [{ createdAt: 'desc' }],
-      take: 50,
+      where: { ...where, usedQuantity: { lt: prisma.inventoryItem.fields.quantity } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 25,
       select: { id: true, title: true, kind: true, expiresAt: true, usedQuantity: true, quantity: true },
     })
 
     return rows
-      .filter((r) => r.usedQuantity < r.quantity)
-      .slice(0, 25)
       .map((r) => ({ id: r.id, title: r.title, kind: r.kind, expiresAt: r.expiresAt }))
   }
 

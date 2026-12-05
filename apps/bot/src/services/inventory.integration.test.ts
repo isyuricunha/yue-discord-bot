@@ -34,3 +34,13 @@ test('guild-bound inventory cannot be consumed or activated without its guild co
     assert.equal((await inventoryService.activate_xp_boost({userId,guildId,inventoryItemId:row.id})).success,true)
   })
 })
+
+
+test('autocomplete finds available inventory behind more than fifty consumed rows', { skip: !enabled }, async () => {
+  await fixture(async (userId,guildId) => {
+    const available=await prisma.inventoryItem.create({data:{userId,guildId,kind:'ticket',title:'Available',createdAt:new Date(0)}})
+    await prisma.inventoryItem.createMany({data:Array.from({length:60},(_,i)=>({userId,guildId,kind:'ticket',title:'Used '+i,usedQuantity:1}))})
+    const result=await inventoryService.find_usable_for_autocomplete({userId,guildId})
+    assert.deepEqual(result.map(item=>item.id),[available.id])
+  })
+})
