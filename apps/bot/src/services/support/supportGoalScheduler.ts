@@ -33,7 +33,10 @@ export class SupportGoalScheduler {
   }
 
   private async channel(guildId: string, channelId: string) {
-    const channel = await this.client.channels.fetch(channelId)
+    const channel = await this.client.channels.fetch(channelId, { force: true }).catch(error => {
+      if (missing(error, 10003)) return null
+      throw error
+    })
     if (!channel) return null
     if ((channel.type !== ChannelType.GuildText && channel.type !== ChannelType.GuildAnnouncement)
       || channel.guildId !== guildId) throw new Error('Goal channel unavailable or outside the server')
@@ -60,6 +63,7 @@ export class SupportGoalScheduler {
     let messageId = goal.messageId
     let publishedChannelId = goal.publishedChannelId
     let pinnedByGoal = goal.pinnedByGoal
+    let pendingNonce = goal.pendingNonce
     // Retire the old message instead of leaving stale public progress behind.
     if (messageId && publishedChannelId && (!goal.enabled || publishedChannelId !== goal.channelId)) {
       if (goal.renderHash === 'paused' && !goal.enabled) return
@@ -77,10 +81,15 @@ export class SupportGoalScheduler {
         await this.db.guildSupportGoal.update({ where, data: { renderHash: 'paused', pinnedByGoal: false, lastError: null, lastSyncedAt: new Date() } })
         return
       }
+      const retired = await this.db.guildSupportGoal.updateMany({
+        where: { ...where, enabled: true, channelId: goal.channelId, messageId, publishedChannelId, pendingNonce },
+        data: { messageId: null, publishedChannelId: null, renderHash: null, pendingNonce: null, pinnedByGoal: false },
+      })
+      if (!retired.count) return
       messageId = null
       publishedChannelId = null
+      pendingNonce = null
       pinnedByGoal = false
-      await this.db.guildSupportGoal.update({ where, data: { messageId, publishedChannelId, renderHash: null, pendingNonce: null, pinnedByGoal: false } })
     }
     if (!goal.enabled || !goal.channelId) return
 
@@ -102,12 +111,23 @@ export class SupportGoalScheduler {
     if (!message) {
       // Reuse a persisted nonce on transient retries; use a new nonce when
       // publishing after a previous message was successfully recorded.
-      const nonce = goal.pendingNonce && publishedChannelId === goal.channelId ? goal.pendingNonce : randomBytes(12).toString('hex')
-      await this.db.guildSupportGoal.update({ where, data: { pendingNonce: nonce, publishedChannelId: channel.id, messageId: null, renderHash: null } })
+      const nonce = pendingNonce && publishedChannelId === goal.channelId ? pendingNonce : randomBytes(12).toString('hex')
+      const reserved = await this.db.guildSupportGoal.updateMany({
+        where: {
+          ...where, enabled: true, channelId: goal.channelId,
+          pendingNonce, messageId, publishedChannelId,
+        },
+        data: { pendingNonce: nonce, publishedChannelId: channel.id, messageId: null, renderHash: null },
+      })
+      if (!reserved.count) return
       message = await channel.send({ ...payload(), nonce, enforceNonce: true })
       pinnedByGoal = false
       // Persist the identity before attempting optional pinning.
-      await this.db.guildSupportGoal.update({ where, data: { messageId: message.id, publishedChannelId: channel.id, renderHash: null, pendingNonce: null, pinnedByGoal: false } })
+      const recorded = await this.db.guildSupportGoal.updateMany({
+        where: { ...where, pendingNonce: nonce, publishedChannelId: channel.id, messageId: null },
+        data: { messageId: message.id, publishedChannelId: channel.id, renderHash: null, pendingNonce: null, pinnedByGoal: false },
+      })
+      if (!recorded.count) return
       // A retry can recover an earlier message via Discord nonce enforcement.
       if (goal.pendingNonce === nonce) await message.edit({ ...payload(), attachments: [] })
       await this.db.guildSupportGoal.update({ where, data: { renderHash: hash } })

@@ -1,6 +1,7 @@
 import {
 	build_custom_provider_payload,
 	custom_provider_endpoint,
+  read_custom_provider_json,
 	extract_custom_provider_text,
 	type custom_provider_message,
 	type custom_provider_reasoning_mode,
@@ -99,10 +100,12 @@ export const request_json: CustomTextRequestJson = async (
 	const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
 	try {
-		const response = await fetch(url, { ...init, signal: controller.signal });
-		const body = (await response.json().catch(() => null)) as unknown;
-		if (!response.ok) throw new CustomTextProviderError(response.status);
-		return body;
+		const response = await fetch(url, { ...init, redirect: "error", signal: controller.signal });
+		if (!response.ok) {
+			await response.body?.cancel().catch(() => undefined);
+			throw new CustomTextProviderError(response.status);
+		}
+		return await read_custom_provider_json(response);
 	} catch (error: unknown) {
 		if (error instanceof CustomTextProviderError) throw error;
 		throw new CustomTextProviderError(null, is_transport_error(error));

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import axios, { AxiosError } from 'axios'
 import { ExternalLink, Heart, Plus, RefreshCw, Save, Trash2, Unplug } from 'lucide-react'
 
 import { getApiUrl } from '../env'
+import { brl_to_cents } from '../lib/support_money'
 import { SupportGoal } from './components/SupportGoal'
 import { Badge, Button, Card, CardContent, EmptyState, ErrorState, FormField, Input, Select, Skeleton, Switch, Textarea } from '../components/ui'
 import { toast_error, toast_success } from '../store/toast'
@@ -132,14 +133,6 @@ function cents_to_brl_input(amount_cents: number) {
   return (amount_cents / 100).toFixed(2).replace('.', ',')
 }
 
-function brl_to_cents(input: string) {
-  const normalized = input.trim().replace(/\./g, '').replace(',', '.')
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return null
-  const [reais, cents = ''] = normalized.split('.')
-  const value = Number.parseInt(reais, 10) * 100 + Number.parseInt(cents.padEnd(2, '0'), 10)
-  return Number.isSafeInteger(value) && value > 0 ? value : null
-}
-
 function status_variant(status: string): 'success' | 'warning' | 'danger' | 'neutral' | 'info' {
   if (status === 'CONNECTED' || status === 'FULFILLED' || status === 'ACTIVE' || status === 'SYNCED') return 'success'
   if (status === 'PENDING' || status === 'CONFIRMED' || status === 'REAUTH_REQUIRED') return 'warning'
@@ -154,6 +147,10 @@ function role_label(role: api_role | undefined, fallback: string) {
 
 export default function SupportPage() {
   const { guildId } = useParams()
+  return <SupportGuildPage key={guildId} guildId={guildId} />
+}
+
+function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
   const queryClient = useQueryClient()
   const initialized = useRef(false)
 
@@ -179,23 +176,29 @@ export default function SupportPage() {
     },
   })
 
-  const payments_query = useQuery({
+  const payments_query = useInfiniteQuery({
     queryKey: ['support-payments', guildId, payment_status],
-    queryFn: async () => {
-      const params = payment_status ? { status: payment_status } : undefined
-      const res = await axios.get(`${API_URL}/api/guilds/${guildId}/support/payments`, { params })
-      return res.data as { success: boolean; payments: support_payment[] }
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = { ...(payment_status ? { status: payment_status } : {}), ...(pageParam ? { cursor: pageParam } : {}) }
+      const res = await axios.get(`${API_URL}/api/guilds/${guildId}/support/payments`, { params, signal })
+      return res.data as { success: boolean; payments: support_payment[]; nextCursor: string | null }
     },
+    getNextPageParam: page => page.nextCursor ?? undefined,
   })
+  const payments = payments_query.data?.pages.flatMap(page => page.payments) ?? []
 
-  const entitlements_query = useQuery({
+  const entitlements_query = useInfiniteQuery({
     queryKey: ['support-entitlements', guildId, entitlement_status],
-    queryFn: async () => {
-      const params = entitlement_status ? { status: entitlement_status } : undefined
-      const res = await axios.get(`${API_URL}/api/guilds/${guildId}/support/entitlements`, { params })
-      return res.data as { success: boolean; entitlements: support_entitlement[] }
+    initialPageParam: null as string | null,
+    queryFn: async ({ pageParam, signal }) => {
+      const params = { ...(entitlement_status ? { status: entitlement_status } : {}), ...(pageParam ? { cursor: pageParam } : {}) }
+      const res = await axios.get(`${API_URL}/api/guilds/${guildId}/support/entitlements`, { params, signal })
+      return res.data as { success: boolean; entitlements: support_entitlement[]; nextCursor: string | null }
     },
+    getNextPageParam: page => page.nextCursor ?? undefined,
   })
+  const entitlements = entitlements_query.data?.pages.flatMap(page => page.entitlements) ?? []
 
   useEffect(() => {
     if (!overview_query.data?.config || initialized.current) return
@@ -358,16 +361,6 @@ export default function SupportPage() {
     })
   }
 
-  if (overview_query.isLoading || !config) {
-    return (
-      <div className="mx-auto w-full max-w-7xl space-y-4">
-        <Skeleton className="h-12 w-80" />
-        <Skeleton className="h-64 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
-    )
-  }
-
   if (overview_query.isError) {
     return (
       <ErrorState
@@ -376,6 +369,16 @@ export default function SupportPage() {
         actionLabel="Tentar novamente"
         onAction={() => refresh_all()}
       />
+    )
+  }
+
+  if (overview_query.isLoading || !config) {
+    return (
+      <div className="mx-auto w-full max-w-7xl space-y-4">
+        <Skeleton className="h-12 w-80" />
+        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
     )
   }
 
@@ -633,7 +636,7 @@ export default function SupportPage() {
                       >
                         <span>Descer</span>
                       </Button>
-                      <Button type="button" variant="ghost" size="sm" onClick={() => update_plan.mutate({ planId: plan.id, payload: { archived: true } })}>
+                      <Button type="button" variant="ghost" size="sm" aria-label={`Arquivar plano ${plan.name}`} onClick={() => update_plan.mutate({ planId: plan.id, payload: { archived: true } })}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -664,9 +667,11 @@ export default function SupportPage() {
 
             {payments_query.isLoading ? (
               <Skeleton className="h-40 w-full" />
-            ) : payments_query.data?.payments.length ? (
+            ) : payments_query.isError && !payments_query.data ? (
+              <ErrorState title="Erro ao carregar pagamentos" description="Não foi possível carregar o histórico." actionLabel="Tentar novamente" onAction={() => payments_query.refetch()} />
+            ) : payments.length ? (
               <div className="space-y-2">
-                {payments_query.data.payments.map((payment) => (
+                {payments.map((payment) => (
                   <div key={payment.id} className="rounded-xl border border-border/70 bg-surface/30 p-4">
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                       <div>
@@ -689,6 +694,13 @@ export default function SupportPage() {
             ) : (
               <EmptyState title="Nenhum pagamento" description="Ainda não há tentativas de pagamento neste servidor." />
             )}
+            {payments_query.hasNextPage && (
+              <Button type="button" variant="outline" onClick={() => payments_query.fetchNextPage()} isLoading={payments_query.isFetchingNextPage}>
+                Carregar mais pagamentos
+              </Button>
+            )}
+            {payments_query.isFetchNextPageError && <p role="alert" className="text-sm text-muted-foreground">Não foi possível carregar a próxima página. Tente novamente.</p>}
+
           </CardContent>
         </Card>
 
@@ -709,9 +721,11 @@ export default function SupportPage() {
 
             {entitlements_query.isLoading ? (
               <Skeleton className="h-40 w-full" />
-            ) : entitlements_query.data?.entitlements.length ? (
+            ) : entitlements_query.isError && !entitlements_query.data ? (
+              <ErrorState title="Erro ao carregar apoios" description="Não foi possível carregar o histórico." actionLabel="Tentar novamente" onAction={() => entitlements_query.refetch()} />
+            ) : entitlements.length ? (
               <div className="space-y-2">
-                {entitlements_query.data.entitlements.map((entitlement) => (
+                {entitlements.map((entitlement) => (
                   <div key={entitlement.id} className="rounded-xl border border-border/70 bg-surface/30 p-4">
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                       <div>
@@ -741,6 +755,13 @@ export default function SupportPage() {
             ) : (
               <EmptyState title="Nenhum apoio" description="Nenhum apoio encontrado para o filtro selecionado." />
             )}
+            {entitlements_query.hasNextPage && (
+              <Button type="button" variant="outline" onClick={() => entitlements_query.fetchNextPage()} isLoading={entitlements_query.isFetchingNextPage}>
+                Carregar mais apoios
+              </Button>
+            )}
+            {entitlements_query.isFetchNextPageError && <p role="alert" className="text-sm text-muted-foreground">Não foi possível carregar a próxima página. Tente novamente.</p>}
+
           </CardContent>
         </Card>
       </div>

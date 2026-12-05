@@ -183,6 +183,8 @@ type bot_channel_permissions_response = {
     viewChannel: boolean
     sendMessages: boolean
     embedLinks: boolean
+    readMessageHistory: boolean
+    pinMessages: boolean
   }
 }
 
@@ -389,10 +391,6 @@ function build_key(resource: resource, guild_id: string) {
   return `${resource}:${guild_id}`;
 }
 
-function build_admin_key(guild_id: string, user_id: string) {
-  return `is_admin:${guild_id}:${user_id}`
-}
-
 function internal_cache_ttl_ms() {
   const env = process.env.INTERNAL_API_CACHE_TTL_MS;
   if (!env) return 20_000;
@@ -523,12 +521,12 @@ export async function get_guild_roles(guild_id: string, log: FastifyBaseLogger) 
 
 
 export async function is_guild_admin(guild_id: string, user_id: string, log: FastifyBaseLogger) {
-  const key = build_admin_key(guild_id, user_id)
-
-  return await get_cached<admin_check_response>(key, async () => {
-    const url = `http://${CONFIG.internalApi.host}:${CONFIG.internalApi.port}/internal/guilds/${guild_id}/permissions/admin/${user_id}`
-    return (await fetch_with_timeout_ms(url, log, 8_000)) as admin_check_response
-  })
+  // Authorization decisions must not be reused across requests after a
+  // Discord role is revoked. The request-level guard already avoids duplicate checks.
+  const url = `http://${CONFIG.internalApi.host}:${CONFIG.internalApi.port}/internal/guilds/${encodeURIComponent(guild_id)}/permissions/admin/${encodeURIComponent(user_id)}`
+  const result = await fetch_with_timeout_ms(url, log, 8_000) as admin_check_response | null
+  if (typeof result?.isAdmin !== 'boolean') throw new Error('Invalid admin authorization response')
+  return result
 }
 
 export async function moderate_guild_member(

@@ -1,6 +1,7 @@
 import { CONFIG } from '../config'
 import {
   custom_provider_endpoint,
+  read_custom_provider_json,
   type custom_provider_reasoning_mode,
   custom_reasoning_parameters,
 } from '@yuebot/shared'
@@ -15,24 +16,8 @@ type custom_provider_models_response = {
   data?: Array<{ id?: unknown }>
 }
 
-function normalized_base_url() {
-  const raw = CONFIG.panelAi.customProviderBaseUrl.trim().replace(/\/+$/, '')
-  if (!raw) return null
-
-  const url = new URL(raw)
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error('Custom Provider URL must use HTTP or HTTPS')
-  }
-
-  return url.toString().replace(/\/$/, '')
-}
-
-
-
 function endpoint(path: string) {
-  const base = normalized_base_url()
-  if (!base) return null
-  return custom_provider_endpoint(base, path)
+  return custom_provider_endpoint(CONFIG.panelAi.customProviderBaseUrl, path)
 }
 
 function group_and_label(id: string) {
@@ -71,12 +56,12 @@ async function request_json(url: string, init: RequestInit, timeout_ms: number) 
   const timeout = setTimeout(() => controller.abort(), timeout_ms)
 
   try {
-    const response = await fetch(url, { ...init, signal: controller.signal })
-    const body = await response.json().catch(() => null) as unknown
+    const response = await fetch(url, { ...init, redirect: "error", signal: controller.signal })
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
       throw new Error(`Custom Provider request failed with status ${response.status}`)
     }
-    return body
+    return await read_custom_provider_json(response)
   } finally {
     clearTimeout(timeout)
   }
@@ -92,7 +77,7 @@ function authorization_headers() {
 
 export function custom_provider_is_configured() {
   try {
-    return Boolean(normalized_base_url())
+    return Boolean(endpoint('/models'))
   } catch {
     return false
   }

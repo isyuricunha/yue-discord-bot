@@ -66,6 +66,8 @@ type select_props = {
   name?: string
   id?: string
   'aria-label'?: string
+  'aria-describedby'?: string
+  'aria-invalid'?: React.AriaAttributes['aria-invalid']
 }
 
 export const Select = React.forwardRef<HTMLButtonElement, select_props>(
@@ -81,6 +83,8 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
       name,
       id,
       'aria-label': ariaLabel,
+      'aria-describedby': ariaDescribedBy,
+      'aria-invalid': ariaInvalid,
     },
     ref
   ) => {
@@ -90,6 +94,7 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
     const [uncontrolled_value, setUncontrolledValue] = React.useState(defaultValue ?? '')
     const current_value = is_controlled ? value : uncontrolled_value
 
+    const menu_id = React.useId()
     const [open, setOpen] = React.useState(false)
     const [search_query, setSearchQuery] = React.useState('')
     const [active_index, setActiveIndex] = React.useState<number>(-1)
@@ -153,6 +158,52 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
       },
       [is_controlled, onValueChange]
     )
+
+    const navigate = (event: React.KeyboardEvent, fromSearch = false) => {
+      const key = event.key
+      if (key === 'Escape') {
+        event.preventDefault()
+        close()
+        button_ref.current?.focus()
+        return
+      }
+      if (key === 'Tab') {
+        close()
+        button_ref.current?.focus()
+        return
+      }
+      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key) && (!fromSearch || key.startsWith('Arrow'))) {
+        event.preventDefault()
+        const indices = filtered_options.flatMap((option, index) => option.disabled ? [] : [index])
+        if (!indices.length) return
+        const current = indices.indexOf(active_index)
+        const next = key === 'Home' ? 0 : key === 'End' ? indices.length - 1
+          : key === 'ArrowDown' ? Math.min(current + 1, indices.length - 1)
+          : current < 0 ? indices.length - 1 : Math.max(current - 1, 0)
+        setActiveIndex(indices[next]!)
+        return
+      }
+      if (key === 'Enter' || (!fromSearch && key === ' ')) {
+        event.preventDefault()
+        const option = filtered_options[active_index]
+        if (option && !option.disabled) {
+          commit_value(option.value)
+          close()
+          button_ref.current?.focus()
+        }
+      }
+    }
+
+    React.useEffect(() => {
+      if (!open || active_index < 0) return
+      const option = document.getElementById(`${menu_id}-option-${active_index}`)
+      if (options.length <= 5) option?.focus()
+      option?.scrollIntoView?.({ block: 'nearest' })
+    }, [open, active_index, menu_id, options.length, menu_style])
+
+    React.useEffect(() => {
+      if (disabled) close()
+    }, [disabled, close])
 
     React.useEffect(() => {
       const root = root_ref.current
@@ -250,7 +301,6 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
         ? createPortal(
           <div
             ref={menu_ref}
-            role="listbox"
             className="cursor-floating fixed z-9999"
             style={{ left: menu_style.left, width: menu_style.width, top: menu_style.top, bottom: menu_style.bottom }}
           >
@@ -260,22 +310,25 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
                 <input
                   type="text"
                   placeholder="Pesquisar..."
+                  aria-label="Pesquisar opções"
+                  role="combobox"
+                  aria-expanded={true}
+                  aria-controls={menu_id}
+                  aria-autocomplete="list"
+                  aria-activedescendant={active_index >= 0 ? `${menu_id}-option-${active_index}` : undefined}
                   className="w-full rounded-xl border border-border/60 bg-input pl-9 pr-3 py-1.5 font-mono text-sm outline-none transition-colors focus:border-accent/60"
                   value={search_query}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={(e) => { setSearchQuery(e.target.value); setActiveIndex(-1) }}
                   onClick={(e) => e.stopPropagation()}
                   onKeyDown={(e) => {
                     e.stopPropagation()
-                    if (e.key === 'Escape') {
-                      close()
-                      button_ref.current?.focus()
-                    }
+                    navigate(e, true)
                   }}
                   autoFocus
                 />
               </div>
             )}
-            <div className="overflow-auto py-1" style={{ maxHeight: menu_style.maxHeight }}>
+            <div id={menu_id} role="listbox" aria-label={ariaLabel ?? "Opções"} className="overflow-auto py-1" style={{ maxHeight: menu_style.maxHeight }}>
               {filtered_options.length === 0 && (
                 <div className="py-3 text-center text-sm text-muted-foreground w-full">Nenhum resultado</div>
               )}
@@ -288,6 +341,8 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
                     key={`${opt.value}-${idx}`}
                     type="button"
                     role="option"
+                    id={`${menu_id}-option-${idx}`}
+                    tabIndex={-1}
                     aria-selected={is_selected}
                     disabled={opt.disabled}
                     className={cn(
@@ -297,6 +352,7 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
                       is_active && 'bg-surface-hover',
                       is_selected && 'border border-accent/30 bg-accent/10'
                     )}
+                    onKeyDown={e => { e.stopPropagation(); navigate(e) }}
                     onMouseEnter={() => setActiveIndex(idx)}
                     onClick={(e) => {
                       e.stopPropagation()
@@ -326,8 +382,11 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
           ref={resolved_button_ref}
           type="button"
           aria-label={ariaLabel}
+          aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid}
           aria-haspopup="listbox"
           aria-expanded={open}
+          aria-controls={open ? menu_id : undefined}
           disabled={disabled}
           className={cn(base, className)}
           onClick={() => {
@@ -337,10 +396,12 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
           onKeyDown={(e) => {
             if (disabled) return
 
-            if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+            if (open) { navigate(e); return }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
               e.preventDefault()
               setOpen(true)
-              const idx = options.findIndex((o) => !o.disabled)
+              const selectedIdx = options.findIndex(o => o.value === current_value && !o.disabled)
+              const idx = selectedIdx >= 0 ? selectedIdx : e.key === "ArrowUp" ? options.reduce((last, o, i) => o.disabled ? last : i, -1) : options.findIndex(o => !o.disabled)
               setActiveIndex(idx)
             }
           }}

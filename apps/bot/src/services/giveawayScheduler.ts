@@ -1,3 +1,4 @@
+import { draw_giveaway_winners } from './giveawayDraw.logic'
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, EmbedBuilder } from 'discord.js'
 import { prisma } from '@yuebot/database'
 import { normalize_giveaway_items_list, COLORS, EMOJIS } from '@yuebot/shared'
@@ -14,7 +15,7 @@ export class GiveawayScheduler {
   private queue: Queue
   private worker: Worker
   private intervalCheck: NodeJS.Timeout | null = null
-  private intervalRunning = false
+  private intervalRunning: Promise<void> | null = null
 
   constructor(client: Client) {
     this.client = client
@@ -37,7 +38,7 @@ export class GiveawayScheduler {
             },
           })
 
-          if (giveaway && !giveaway.ended && !giveaway.cancelled) {
+          if (giveaway && !giveaway.ended && !giveaway.cancelled && !giveaway.suspended && giveaway.endsAt <= new Date()) {
             await this.endGiveaway(giveaway)
           }
         }
@@ -64,6 +65,7 @@ export class GiveawayScheduler {
       clearInterval(this.intervalCheck)
       this.intervalCheck = null
     }
+    await this.intervalRunning
     await this.worker.close()
     await this.queue.close()
     logger.info('🎉 Scheduler de sorteios (BullMQ) parado')
@@ -223,14 +225,11 @@ export class GiveawayScheduler {
     }
   }
 
-  private async runIntervalCheck() {
-    if (this.intervalRunning) return
-    this.intervalRunning = true
-    try {
-      await this.checkAndScheduleGiveaways()
-    } finally {
-      this.intervalRunning = false
+  private runIntervalCheck(): Promise<void> {
+    if (!this.intervalRunning) {
+      this.intervalRunning = this.checkAndScheduleGiveaways().finally(() => { this.intervalRunning = null })
     }
+    return this.intervalRunning
   }
 
   private async checkAndScheduleGiveaways() {
@@ -248,8 +247,8 @@ export class GiveawayScheduler {
           ended: false,
           cancelled: false,
           suspended: false,
-          messageId: { not: null },
           endsAt: { lte: schedulingHorizon },
+          OR: [{ messageId: { not: null } }, { endsAt: { lte: now } }],
         },
         select: {
           id: true,
@@ -270,7 +269,7 @@ export class GiveawayScheduler {
              where: { id: giveaway.id },
              include: { entries: { where: { disqualified: false } } }
           })
-          if(giveawayContext && !giveawayContext.ended) {
+          if(giveawayContext && !giveawayContext.ended && !giveawayContext.cancelled && !giveawayContext.suspended && giveawayContext.endsAt <= now) {
             await this.endGiveaway(giveawayContext)
           }
           continue
@@ -306,7 +305,7 @@ export class GiveawayScheduler {
       if (eligibleEntries.length === 0) {
         await prisma.$transaction(async (tx) => {
           const claimed = await tx.giveaway.updateMany({
-            where: { id: giveaway.id, ended: false, cancelled: false },
+            where: { id: giveaway.id, ended: false, cancelled: false, suspended: false, endsAt: { lte: new Date() }, updatedAt: giveaway.updatedAt },
             data: { ended: true },
           })
           if (claimed.count === 0) return
@@ -349,7 +348,7 @@ export class GiveawayScheduler {
 
       const persisted = await prisma.$transaction(async (tx) => {
         const claimed = await tx.giveaway.updateMany({
-          where: { id: giveaway.id, ended: false, cancelled: false },
+          where: { id: giveaway.id, ended: false, cancelled: false, suspended: false, endsAt: { lte: new Date() }, updatedAt: giveaway.updatedAt },
           data: { ended: true },
         })
         if (claimed.count === 0) return false
@@ -403,64 +402,29 @@ export class GiveawayScheduler {
   }
 
   private async selectWinnersWithRoleChances(giveaway: any, eligibleEntries: any[], winnerCount: number): Promise<any[]> {
-    // Se não houver configuração de chances por cargo, usar método tradicional
-    if (!giveaway.roleChances || !Array.isArray(giveaway.roleChances) || giveaway.roleChances.length === 0) {
-      const shuffled = eligibleEntries.sort(() => Math.random() - 0.5)
-      return shuffled.slice(0, winnerCount)
+    if (!Array.isArray(giveaway.roleChances) || giveaway.roleChances.length === 0) {
+      return draw_giveaway_winners(eligibleEntries, winnerCount)
     }
 
-    // Criar pool de entradas considerando multiplicadores de cargo.
-    // A guild é resolvida uma única vez; membros usam cache antes da API.
-    const entryPool: any[] = []
-    const guild = this.client.guilds.cache.get(giveaway.guildId) ?? await this.client.guilds.fetch(giveaway.guildId).catch(() => null)
-    if (!guild) {
-      const shuffled = eligibleEntries.sort(() => Math.random() - 0.5)
-      return shuffled.slice(0, winnerCount)
-    }
-    
+    const guild = this.client.guilds.cache.get(giveaway.guildId) ?? await this.client.guilds.fetch(giveaway.guildId)
+    const entries: any[] = []
+    const weights = new Map<string, number>()
     for (const entry of eligibleEntries) {
-      const member = guild.members.cache.get(entry.userId) ?? await guild.members.fetch(entry.userId).catch(() => null)
+      const member = await guild.members.fetch({ user: entry.userId, force: true }).catch(error => {
+        if ((error as { code?: unknown } | null)?.code === 10007) return null
+        throw error
+      })
       if (!member) continue
-      
-      // Calcular multiplicador baseado nos cargos do usuário
       let multiplier = 1
-      
-      if (Array.isArray(giveaway.roleChances)) {
-        for (const roleChance of giveaway.roleChances) {
-          if (member.roles.cache.has(roleChance.roleId)) {
-            multiplier = Math.max(multiplier, roleChance.multiplier || 1)
-          }
+      for (const chance of giveaway.roleChances) {
+        if (chance && typeof chance.roleId === 'string' && Number.isSafeInteger(chance.multiplier) &&
+            chance.multiplier >= 1 && chance.multiplier <= 100 && member.roles.cache.has(chance.roleId)) {
+          multiplier = Math.max(multiplier, chance.multiplier)
         }
       }
-      
-      // Adicionar entrada ao pool múltiplas vezes (baseado no multiplicador)
-      for (let i = 0; i < multiplier; i++) {
-        entryPool.push(entry)
-      }
+      entries.push(entry)
+      weights.set(entry.userId, multiplier)
     }
-    
-    // Se o pool estiver vazio, voltar ao método tradicional
-    if (entryPool.length === 0) {
-      const shuffled = eligibleEntries.sort(() => Math.random() - 0.5)
-      return shuffled.slice(0, winnerCount)
-    }
-    
-    // Embaralhar o pool e selecionar vencedores
-    const shuffledPool = entryPool.sort(() => Math.random() - 0.5)
-    
-    // Remover duplicatas (um usuário pode ganhar apenas uma vez)
-    const uniqueWinners: any[] = []
-    const winnerUserIds = new Set()
-    
-    for (const entry of shuffledPool) {
-      if (winnerUserIds.size >= winnerCount) break
-      if (!winnerUserIds.has(entry.userId)) {
-        uniqueWinners.push(entry)
-        winnerUserIds.add(entry.userId)
-      }
-    }
-    
-    return uniqueWinners
+    return draw_giveaway_winners(entries, winnerCount, entry => weights.get(entry.userId) ?? 1)
   }
-
 }

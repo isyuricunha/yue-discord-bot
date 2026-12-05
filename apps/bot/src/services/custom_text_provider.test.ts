@@ -5,6 +5,7 @@ import type { custom_provider_reasoning_mode } from "@yuebot/shared";
 
 import {
 	CustomTextProvider,
+	request_json,
 	CustomTextProviderError,
 	DEFAULT_DISCORD_AI_CHAT_TIMEOUT_MS,
 	MAX_DISCORD_AI_CHAT_TIMEOUT_MS,
@@ -299,4 +300,27 @@ test("CustomTextProvider normalizes malformed and upstream failures without retr
 		);
 		assert.equal(calls, 1);
 	}
+});
+
+
+test("provider HTTP transport refuses redirect before forwarding request body", async () => {
+  const { createServer } = await import("node:http");
+  let redirected = 0;
+  const server = createServer((req,res) => {
+    if (req.url === "/target") {
+      redirected++;
+      res.end(JSON.stringify({ok:true}));
+      return;
+    }
+    res.writeHead(307,{location:"/target"});
+    res.end();
+  });
+  await new Promise<void>(resolve=>server.listen(0,"127.0.0.1",resolve));
+  try {
+    const {port}=server.address() as import("node:net").AddressInfo;
+    await assert.rejects(request_json(`http://127.0.0.1:${port}/start`,{method:"POST",body:"synthetic private input"},1000),CustomTextProviderError);
+    assert.equal(redirected,0);
+  } finally {
+    await new Promise<void>((resolve,reject)=>server.close(err=>err?reject(err):resolve()));
+  }
 });

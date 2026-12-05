@@ -1,3 +1,6 @@
+// Bound offset pagination to avoid pathological database scans.
+export const MAX_QUERY_OFFSET = 100_000
+
 type integer_query_options = {
   fallback: number
   min?: number
@@ -46,6 +49,7 @@ export function parse_pagination_query(query: unknown, options: pagination_query
     offset: parse_query_integer(input.offset, {
       fallback: options.defaultOffset ?? 0,
       min: 0,
+      max: MAX_QUERY_OFFSET,
     }),
   }
 }

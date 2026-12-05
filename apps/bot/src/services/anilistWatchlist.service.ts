@@ -248,7 +248,7 @@ class AniListWatchlistService {
 
   async claim_for_tick(input: { id: string; now: Date }): Promise<boolean> {
     const res = await prisma.aniListWatchlistItem.updateMany({
-      where: { id: input.id, nextCheckAt: { lte: input.now } },
+      where: { id: input.id, enabled: true, mediaType: 'anime', nextCheckAt: { lte: input.now } },
       data: {
         lastCheckedAt: input.now,
         nextCheckAt: new Date(input.now.getTime() + 60_000),
@@ -260,12 +260,13 @@ class AniListWatchlistService {
 
   async update_airing_cache(input: {
     id: string
+    claimedAt: Date
     nextAiringAt: number | null
     nextAiringEpisode: number | null
     nextCheckAt: Date
   }): Promise<void> {
-    await prisma.aniListWatchlistItem.update({
-      where: { id: input.id },
+    await prisma.aniListWatchlistItem.updateMany({
+      where: { id: input.id, enabled: true, lastCheckedAt: input.claimedAt },
       data: {
         nextAiringAt: input.nextAiringAt ?? null,
         nextAiringEpisode: input.nextAiringEpisode ?? null,
@@ -276,6 +277,7 @@ class AniListWatchlistService {
 
   async queue_episode_notifications(input: {
     id: string
+    claimedAt: Date
     userId: string
     title: string
     siteUrl: string | null
@@ -295,9 +297,12 @@ class AniListWatchlistService {
       const claimed = await tx.aniListWatchlistItem.updateMany({
         where: {
           id: input.id,
+          userId: input.userId,
+          enabled: true,
+          lastCheckedAt: input.claimedAt,
           OR: [
             { lastNotifiedAiringAt: null },
-            { lastNotifiedAiringAt: { not: input.airingAt } },
+            { lastNotifiedAiringAt: { lt: input.airingAt } },
           ],
         },
         data: {

@@ -18,7 +18,7 @@ function was_expired_by_legacy_metadata(metadata: unknown): boolean {
 
 export class WarnExpirationService {
   private intervalId: NodeJS.Timeout | null = null
-  private running = false
+  private running: Promise<void> | null = null
 
   constructor(private client: Client) {}
 
@@ -33,21 +33,20 @@ export class WarnExpirationService {
     logger.info('⏰ Serviço de expiração de warns iniciado')
   }
 
-  stop() {
-    if (!this.intervalId) return
-    clearInterval(this.intervalId)
+  async stop() {
+    if (this.intervalId) clearInterval(this.intervalId)
     this.intervalId = null
+    await this.running
     logger.info('⏰ Serviço de expiração de warns parado')
   }
 
-  private async run_once() {
-    if (this.running) return
-    this.running = true
-    try {
-      await this.checkExpiredWarns()
-    } finally {
-      this.running = false
-    }
+  private run_once(): Promise<void> {
+    if (!this.running) this.running = this.run_batch().finally(() => { this.running = null })
+    return this.running
+  }
+
+  private async run_batch() {
+    await this.checkExpiredWarns()
   }
 
   private async checkExpiredWarns() {

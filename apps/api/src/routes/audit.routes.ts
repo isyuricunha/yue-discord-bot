@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { prisma, Prisma } from '@yuebot/database'
 
-import { can_access_guild } from '../utils/guild_access'
+import { can_access_guild, has_live_guild_authorization } from '../utils/guild_access'
 import { is_guild_admin } from '../internal/bot_internal_api'
 import { safe_error_details } from '../utils/safe_error'
 import { parse_pagination_query } from '../utils/pagination'
@@ -15,7 +15,7 @@ export async function auditRoutes(fastify: FastifyInstance) {
       return reply.code(403).send({ error: 'Forbidden' })
     }
 
-    if (!user.isOwner) {
+    if (!user.isOwner && !has_live_guild_authorization(user)) {
       const { isAdmin } = await is_guild_admin(guildId, user.userId, request.log)
       if (!isAdmin) {
         return reply.code(403).send({ error: 'Forbidden' })
@@ -34,6 +34,12 @@ export async function auditRoutes(fastify: FastifyInstance) {
 
     const { limit: take, offset: skip } = parse_pagination_query(query, { defaultLimit: 50, maxLimit: 200 })
     const { action, actorUserId, targetUserId, targetChannelId, targetMessageId } = query
+
+    if ([action, actorUserId, targetUserId, targetChannelId, targetMessageId].some(
+      value => value !== undefined && (typeof value !== 'string' || value.length > 100)
+    )) {
+      return reply.code(400).send({ error: 'Invalid audit filter' })
+    }
 
     const where: Prisma.AuditLogWhereInput = {
       guildId,

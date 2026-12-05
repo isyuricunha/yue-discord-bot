@@ -116,7 +116,44 @@ Build-time: `VITE_API_URL`, `VITE_DISCORD_CLIENT_ID` (overridden at runtime thro
 
 ### Test-only
 
-`RUN_DATABASE_INTEGRATION` gates database integration tests; never set it in production.
+`RUN_DATABASE_INTEGRATION=1` enables database integration tests.
+`RUN_REDIS_INTEGRATION=1` enables real BullMQ tests and requires `REDIS_INTEGRATION_URL` pointing at an isolated loopback Redis instance. Never enable these flags against production. Tests create and delete fixtures and the queue integration removes its own unique queue namespace.
+
+## Release verification
+
+Use a clean checkout with no production environment file, credentials, or connected Discord gateway. Provision disposable PostgreSQL and Redis instances with loopback-only ports and unique test databases. Set `DATABASE_URL` and `REDIS_INTEGRATION_URL` to these instances before enabling the integration flags.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm --filter @yuebot/database exec prisma migrate deploy
+pnpm --filter @yuebot/database exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+pnpm lint
+pnpm type-check
+pnpm test
+pnpm build
+pnpm knip
+```
+
+Verify zero failures and no skipped integration tests. CI runs PostgreSQL 16 and Redis 7.4; also validate against the actual deployment database major version. Check that the tested revision matches the intended commit. Local checks alone do not establish that the GitHub workflow, release, or multi-architecture image succeeded.
+
+Before updating production:
+
+- Review the diff and confirm the target revision, successful CI, release tag, and both platform manifests in Docker Hub and GHCR. Record the previous and new image digests, including the host's architecture-specific digest.
+- Verify environment and bind mounts without exposing credentials. Keep a consistent database backup and validate its integrity and isolated restoration when migrations or sensitive state are involved. Never overwrite newer payments with an old backup as routine rollback.
+- Validate the authorized test guild and authenticated panel in a real browser at mobile and desktop widths. Check theme contrast, navigation, forms, and accessibility.
+- Exercise moderation authorization and its revoked-access path, goal publication/edit/pause, giveaway delivery, and support role reconciliation. Use synthetic fixtures or authorized test accounts; no real payments or paid provider calls are required by the automated suite.
+- Keep the partner API compatible with the primary container and its networking. Verify gateway, readiness, dashboard, partner API, migrations, and sanitized logs after recreation.
+
+### Runtime considerations
+
+- Administrative authorization is refreshed against Discord across requests; monitor rate limits and latency rather than reusing stale positive permissions.
+- Support reconciliation repairs active unsynchronized benefits without extending their validity or calling LivePix. Expiry audit and outbox creation are transactional. Role writes are not atomic with PostgreSQL; concurrent changes are recovered by reconciliation.
+- Discord message nonces reduce duplicate sends within the platform's recent-message window, not indefinitely. Failed deliveries require diagnosis and controlled retry; do not blindly replay the entire outbox.
+- The AniList queue migrates its legacy recurring tick to a native BullMQ job scheduler. Worker shutdown preserves shared recurrence. Historical jobs are not automatically purged.
+- Global temporary-role items with no guild binding are rejected; newly purchased timed effects are individually activatable. Older stacked inventory and historical manual-role provenance require explicit review, not automatic destructive repair.
+- Custom provider URLs reject credentials, query strings, fragments and redirects; JSON and streaming response bodies are bounded. Verify configured providers with authorized synthetic requests. Separating retrieved context from system instructions is defense in depth, not a guarantee against prompt injection.
+
+Preserve the previous deployment image and document rollback conditions. A rollback may require reconciling scheduler metadata as well as restoring the previous runtime; inspect durable state before acting.
 
 ## Updating
 

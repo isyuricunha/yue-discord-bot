@@ -110,6 +110,7 @@ test('OpenAI-compatible stream parses split SSE frames and stops at the completi
   assert.equal(captured[0]?.url, 'https://provider.test/v1/chat/completions')
   const init = captured[0]?.init
   assert.equal(init?.method, 'POST')
+  assert.equal(init?.redirect, 'error')
   assert.equal((init?.headers as Record<string, string>).authorization, 'Bearer test-key')
   const body = JSON.parse(String(init?.body))
   assert.equal(body.model, 'opaque/model')
@@ -242,4 +243,15 @@ test('OpenAI-compatible stream sanitizes transport failures', async () => {
       )
     },
   )
+})
+
+
+test('provider stream cancels an oversized unterminated event instead of buffering without limit', async () => {
+  const open = open_stream_after_done_response(['data: '+ 'x'.repeat(8*1024*1024)])
+  const deltas:string[]=[]
+  await with_fetch_stub((async()=>open.response) as typeof fetch,async({complete_panel_ai_stream,ProviderHttpError})=>{
+    await assert.rejects(complete_panel_ai_stream(input(),{},delta=>deltas.push(delta)),ProviderHttpError)
+  })
+  assert.equal(open.was_cancelled(),true)
+  assert.deepEqual(deltas,[])
 })

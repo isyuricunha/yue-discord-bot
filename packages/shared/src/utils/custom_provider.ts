@@ -44,6 +44,9 @@ export function custom_provider_endpoint(base_url: string, path: string) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new Error('Custom Provider URL must use HTTP or HTTPS')
   }
+  if (url.username || url.password || url.search || url.hash) {
+    throw new Error('Custom Provider URL must not contain credentials, query parameters or fragments')
+  }
   const normalized = url.toString().replace(/\/$/, '')
   return normalized.endsWith('/v1') ? `${normalized}${path}` : `${normalized}/v1${path}`
 }
@@ -81,4 +84,31 @@ export function extract_custom_provider_text(response: unknown): string {
     throw new Error('Custom Provider returned an empty response')
   }
   return content.trim()
+}
+
+
+// Limit decoded wire bytes, not just Content-Length (which may be absent or
+// describe a compressed response). Error messages never contain upstream data.
+export async function read_custom_provider_json(response: Response, maxBytes = 8 * 1024 * 1024): Promise<unknown> {
+  if (!response.body) return null
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let bytes = 0
+  let text = ''
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      bytes += value.byteLength
+      if (bytes > maxBytes) throw new Error('Custom Provider response exceeds size limit')
+      text += decoder.decode(value, { stream: true })
+    }
+    text += decoder.decode()
+    try { return JSON.parse(text) as unknown } catch { return null }
+  } catch (error) {
+    await reader.cancel().catch(() => undefined)
+    throw error
+  } finally {
+    reader.releaseLock()
+  }
 }

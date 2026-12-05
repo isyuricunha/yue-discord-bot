@@ -47,11 +47,22 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
       DSLIM_NO_HEALTHCHECK: true
       DATABASE_URL: postgresql://yuebot@127.0.0.1:5432/yuebot_test
       RUN_DATABASE_INTEGRATION: "1"
+      RUN_REDIS_INTEGRATION: "1"
+      REDIS_INTEGRATION_URL: redis://127.0.0.1:6379
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7

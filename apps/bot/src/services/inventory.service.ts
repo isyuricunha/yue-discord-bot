@@ -122,15 +122,13 @@ class InventoryService {
           }
 
     const rows = await prisma.inventoryItem.findMany({
-      where,
-      orderBy: [{ createdAt: 'desc' }],
-      take: 50,
+      where: { ...where, usedQuantity: { lt: prisma.inventoryItem.fields.quantity } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 25,
       select: { id: true, title: true, kind: true, expiresAt: true, usedQuantity: true, quantity: true },
     })
 
     return rows
-      .filter((r) => r.usedQuantity < r.quantity)
-      .slice(0, 25)
       .map((r) => ({ id: r.id, title: r.title, kind: r.kind, expiresAt: r.expiresAt }))
   }
 
@@ -157,7 +155,7 @@ class InventoryService {
       })
 
       if (!row || row.userId !== input.userId) return { success: false as const, error: 'not_found' }
-      if (row.guildId && input.guildId && row.guildId !== input.guildId) return { success: false as const, error: 'not_in_guild' }
+      if (row.guildId !== null && row.guildId !== input.guildId) return { success: false as const, error: 'not_in_guild' }
 
       if (row.usedQuantity >= row.quantity) return { success: false as const, error: 'already_used' }
 
@@ -215,7 +213,7 @@ class InventoryService {
       },
     })
 
-    if (!row || row.userId !== input.userId) return { success: false as const, error: 'not_found' }
+    if (!row || row.userId !== input.userId || row.kind !== 'nick_color') return { success: false as const, error: 'not_found' }
     if (row.guildId && row.guildId !== input.guildId) return { success: false as const, error: 'not_in_guild' }
     if (row.usedQuantity >= row.quantity) return { success: false as const, error: 'already_used' }
     if (row.activatedAt) return { success: false as const, error: 'already_active' }
@@ -247,6 +245,7 @@ class InventoryService {
           usedQuantity: { increment: 1 },
           activatedAt: now,
           expiresAt: expires_at,
+          guildId: input.guildId,
           metadata: {
             ...(meta as Prisma.InputJsonObject),
             roleId: role_id,
@@ -277,7 +276,8 @@ class InventoryService {
     })
 
     if (!updated) {
-      await input.remove_role(role_id)
+      // Another activation may own this same role now. A losing CAS cannot
+      // safely compensate an idempotent Discord role add by removing it.
       return { success: false as const, error: 'already_active' }
     }
 
@@ -308,8 +308,8 @@ class InventoryService {
         },
       })
 
-      if (!row || row.userId !== input.userId) return { success: false as const, error: 'not_found' }
-      if (row.guildId && input.guildId && row.guildId !== input.guildId) return { success: false as const, error: 'not_in_guild' }
+      if (!row || row.userId !== input.userId || row.kind !== 'xp_boost') return { success: false as const, error: 'not_found' }
+      if (row.guildId !== null && row.guildId !== input.guildId) return { success: false as const, error: 'not_in_guild' }
       if (row.usedQuantity >= row.quantity) return { success: false as const, error: 'already_used' }
       if (row.activatedAt) return { success: false as const, error: 'already_active' }
 
@@ -380,8 +380,8 @@ class InventoryService {
         },
       })
 
-      if (!row || row.userId !== input.userId) return { success: false as const, error: 'not_found' }
-      if (row.guildId && row.guildId !== input.guildId) return { success: false as const, error: 'not_in_guild' }
+      if (!row || row.userId !== input.userId || row.kind !== 'temp_role') return { success: false as const, error: 'not_found' }
+      if (row.guildId !== input.guildId) return { success: false as const, error: 'not_in_guild' }
       if (row.usedQuantity >= row.quantity) return { success: false as const, error: 'already_used' }
       if (row.activatedAt) return { success: false as const, error: 'already_active' }
 
@@ -430,10 +430,11 @@ class InventoryService {
       where: {
         userId: input.userId,
         kind: 'waifu_reroll_ticket',
+        usedQuantity: { lt: input.tx.inventoryItem.fields.quantity },
         OR: [{ guildId: null }, { guildId: input.guildId }],
       },
-      orderBy: { createdAt: 'asc' },
-      take: 25,
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 1,
       select: { id: true, usedQuantity: true, quantity: true },
     })
 
@@ -465,8 +466,6 @@ class InventoryService {
         activatedAt: { not: null },
         expiresAt: { gt: input.now },
       },
-      orderBy: { expiresAt: 'asc' },
-      take: 10,
       select: { metadata: true },
     })
 
@@ -518,6 +517,12 @@ class InventoryService {
       groupedByGuild.set(key, existing)
     }
 
+    const guilds = await prisma.guild.findMany({
+      where: { id: { in: [...groupedByGuild.keys()].filter((id): id is string => id !== null) } },
+      select: { id: true, name: true, icon: true },
+    })
+    const guildById = new Map(guilds.map(guild => [guild.id, guild]))
+
     const result: Array<{
       guildId: string | null
       guildName: string | null
@@ -534,10 +539,7 @@ class InventoryService {
           items,
         })
       } else {
-        const guild = await prisma.guild.findUnique({
-          where: { id: guildId },
-          select: { name: true, icon: true },
-        })
+        const guild = guildById.get(guildId)
         result.push({
           guildId,
           guildName: guild?.name || 'Servidor Desconhecido',

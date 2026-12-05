@@ -255,7 +255,8 @@ function delivery_key(guild_id: string, giveaway_id: string | number): string {
 
 export class FreeGameScheduler {
   private intervalCheck: NodeJS.Timeout | null = null
-  private running = false
+  private startupTimer: NodeJS.Timeout | null = null
+  private running: Promise<void> | null = null
 
   constructor(_client: Client) {}
 
@@ -264,7 +265,10 @@ export class FreeGameScheduler {
     if (this.intervalCheck) return
 
     this.intervalCheck = setInterval(() => void this.run_once(), intervalMs)
-    setTimeout(() => void this.run_once(), 5000)
+    this.startupTimer = setTimeout(() => {
+      this.startupTimer = null
+      void this.run_once()
+    }, 5000)
 
     logger.info(`🎮 Jogos grátis: scheduler iniciado (${intervalMinutes} min)`)
   }
@@ -274,19 +278,19 @@ export class FreeGameScheduler {
       clearInterval(this.intervalCheck)
       this.intervalCheck = null
     }
+    if (this.startupTimer) clearTimeout(this.startupTimer)
+    this.startupTimer = null
+    await this.running
     logger.info('🎮 Jogos grátis: scheduler parado')
   }
 
-  private async run_once() {
-    if (this.running) return
-    this.running = true
-    try {
-      await this.processGuildNotifications()
-    } catch (error) {
-      logger.error({ err: safe_error_details(error) }, '❌ Jogos grátis: ciclo falhou')
-    } finally {
-      this.running = false
+  private run_once(): Promise<void> {
+    if (!this.running) {
+      this.running = this.processGuildNotifications().catch(error => {
+        logger.error({ err: safe_error_details(error) }, '❌ Jogos grátis: ciclo falhou')
+      }).finally(() => { this.running = null })
     }
+    return this.running
   }
 
   private async processGuildNotifications() {
@@ -501,7 +505,7 @@ export class FreeGameScheduler {
 
           const result = await prisma.$transaction(async (tx) => {
             if (mode === 'reopen') {
-              return await reopen_discord_delivery(tx, input) ? 'reopened' : 'skipped'
+              return await reopen_discord_delivery(tx, input, new Date(reopen_before)) ? 'reopened' : 'skipped'
             }
 
             const reserved = await tx.freeGameGiveaway.createMany({

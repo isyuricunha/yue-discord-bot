@@ -14,40 +14,31 @@ import {
   publish_reaction_role_panel,
   publish_ticket_panel,
 } from '../../internal/bot_internal_api'
+import { parse_query_integer } from '../../utils/pagination'
 import { public_error_message } from '../../utils/public_error'
 import { safe_error_details } from '../../utils/safe_error'
 import { validation_error_details } from '../../utils/validation_error'
 import { requireGuildAdmin } from './authorization'
 import { resolve_user_names } from '../../utils/resolve_user_names'
 
-type suggestion_score_row = {
-  id: string
-  upvotes: number
-  downvotes: number
-  createdAt: Date
+type ranked_suggestion = {
+  id: string; userId: string; sourceChannelId: string; sourceMessageId: string
+  messageId: string; content: string; status: string; upvotes: number; downvotes: number
+  decidedAt: Date | null; decidedByUserId: string | null; decisionNote: string | null
+  createdAt: Date; updatedAt: Date
 }
 
-// Extracted so the score-first ordering can be unit-tested without mocking
-// Prisma/Fastify: the net score (upvotes - downvotes) can only be computed
-// after fetching, so pre-sorting/truncating in SQL by raw upvotes can evict a
-// suggestion with a better net score (audit finding API-002).
-export function sort_suggestions_by_net_score<T extends suggestion_score_row>(
-  items: T[],
-  limit: number
-): T[] {
-  return items
-    .slice()
-    .sort((a, b) => {
-      const score_a = a.upvotes - a.downvotes
-      const score_b = b.upvotes - b.downvotes
-      if (score_a !== score_b) return score_b - score_a
-      if (a.upvotes !== b.upvotes) return b.upvotes - a.upvotes
-      if (a.createdAt.getTime() !== b.createdAt.getTime()) {
-        return b.createdAt.getTime() - a.createdAt.getTime()
-      }
-      return a.id.localeCompare(b.id)
-    })
-    .slice(0, limit)
+// Rank the entire filtered set in PostgreSQL before applying the limit.
+// Cast to bigint before subtraction to avoid integer overflow.
+export async function get_ranked_suggestions(guildId: string, since: Date, limit: number) {
+  return prisma.$queryRaw<ranked_suggestion[]>`SELECT
+    id, "userId", "sourceChannelId", "sourceMessageId", "messageId",
+    content, status, upvotes, downvotes, "decidedAt", "decidedByUserId",
+    "decisionNote", "createdAt", "updatedAt"
+    FROM suggestions
+    WHERE "guildId" = ${guildId} AND "createdAt" >= ${since}
+    ORDER BY (upvotes::bigint - downvotes::bigint) DESC, upvotes DESC, "createdAt" DESC, id ASC
+    LIMIT ${limit}`
 }
 
 export async function guildCommunityRoutes(fastify: FastifyInstance) {
@@ -63,38 +54,11 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
       return reply.code(400).send({ error: 'Invalid timeframe' })
     }
 
-    const limit_raw = query.limit ? Number(query.limit) : 25
-    const limit = Number.isFinite(limit_raw) ? Math.min(Math.max(1, limit_raw), 100) : 25
+    const limit = parse_query_integer(query.limit, { fallback: 25, min: 1, max: 100 })
     const since = get_suggestion_timeframe_start_date(timeframe, new Date())
 
     try {
-      const items = await prisma.suggestion.findMany({
-        where: { guildId, createdAt: { gte: since } },
-        select: {
-          id: true,
-          userId: true,
-          sourceChannelId: true,
-          sourceMessageId: true,
-          messageId: true,
-          content: true,
-          status: true,
-          upvotes: true,
-          downvotes: true,
-          decidedAt: true,
-          decidedByUserId: true,
-          decisionNote: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-        // Bounded well above the max `limit` (100): net score can only be
-        // computed after fetching, so a raw `take: limit` here could evict a
-        // suggestion with a better net score before scoring runs (audit
-        // finding API-002). The cap still keeps the query bounded.
-        take: 1000,
-        orderBy: [{ upvotes: 'desc' }, { downvotes: 'asc' }, { createdAt: 'desc' }],
-      })
-
-      const sorted = sort_suggestions_by_net_score(items, limit)
+      const sorted = await get_ranked_suggestions(guildId, since, limit)
 
       return { success: true, timeframe, since, suggestions: sorted }
     } catch (error: unknown) {
@@ -169,18 +133,17 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
       query.status === 'pending' || query.status === 'accepted' || query.status === 'denied'
         ? query.status
         : undefined
-    const limit_raw = query.limit ? Number(query.limit) : 25
-    const limit = Number.isFinite(limit_raw) ? Math.min(Math.max(1, limit_raw), 100) : 25
+    const limit = parse_query_integer(query.limit, { fallback: 25, min: 1, max: 100 })
     const cursor =
       typeof query.cursor === 'string' && query.cursor.trim().length > 0
         ? query.cursor.trim()
         : undefined
 
     try {
-      const items = await prisma.suggestion.findMany({
+      const rows = await prisma.suggestion.findMany({
         where: { guildId, ...(status ? { status } : {}) },
-        orderBy: { createdAt: 'desc' },
-        take: limit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         select: {
           id: true,
@@ -199,6 +162,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
           updatedAt: true,
         },
       })
+      const items = rows.slice(0, limit)
 
       const suggestion_user_ids = items.flatMap((sugg) => [sugg.userId, sugg.decidedByUserId].filter((id): id is string => typeof id === 'string'))
       const suggestion_names = await resolve_user_names(prisma, guildId, suggestion_user_ids)
@@ -208,7 +172,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
         decidedByUserName: sugg.decidedByUserId ? (suggestion_names.get(sugg.decidedByUserId)?.username ?? null) : null,
       }))
 
-      const nextCursor = items.length === limit ? items[items.length - 1]?.id : null
+      const nextCursor = rows.length > limit ? items[items.length - 1]?.id ?? null : null
       return { success: true, suggestions: suggestions_enriched, nextCursor }
     } catch (error: unknown) {
       request.log.error({ err: safe_error_details(error) }, 'Failed to list suggestions')
@@ -301,17 +265,16 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
     const { guildId } = request.params as { guildId: string }
     const query = request.query as { status?: string; limit?: string; cursor?: string }
     const status = query.status === 'open' || query.status === 'closed' ? query.status : undefined
-    const limit_raw = query.limit ? Number(query.limit) : 25
-    const limit = Number.isFinite(limit_raw) ? Math.min(Math.max(1, limit_raw), 100) : 25
+    const limit = parse_query_integer(query.limit, { fallback: 25, min: 1, max: 100 })
     const cursor =
       typeof query.cursor === 'string' && query.cursor.trim().length > 0
         ? query.cursor.trim()
         : undefined
 
-    const items = await prisma.ticket.findMany({
+    const rows = await prisma.ticket.findMany({
       where: { guildId, ...(status ? { status } : {}) },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       select: {
         id: true,
@@ -324,6 +287,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
         closeReason: true,
       },
     })
+    const items = rows.slice(0, limit)
 
     const ticket_user_ids = items.flatMap((t) => [t.userId, t.closedByUserId].filter((id): id is string => typeof id === 'string'))
     const ticket_names = await resolve_user_names(prisma, guildId, ticket_user_ids)
@@ -333,7 +297,7 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
       closedByUserName: t.closedByUserId ? (ticket_names.get(t.closedByUserId)?.username ?? null) : null,
     }))
 
-    const nextCursor = items.length === limit ? items[items.length - 1]?.id : null
+    const nextCursor = rows.length > limit ? items[items.length - 1]?.id ?? null : null
     return { success: true, tickets: tickets_enriched, nextCursor }
   })
 
@@ -639,18 +603,17 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
   }, async (request, reply) => {
     const { guildId } = request.params as { guildId: string }
     const query = request.query as { limit?: string; cursor?: string }
-    const limit_raw = query.limit ? Number(query.limit) : 25
-    const limit = Number.isFinite(limit_raw) ? Math.min(Math.max(1, limit_raw), 100) : 25
+    const limit = parse_query_integer(query.limit, { fallback: 25, min: 1, max: 100 })
     const cursor =
       typeof query.cursor === 'string' && query.cursor.trim().length > 0
         ? query.cursor.trim()
         : undefined
 
     try {
-      const items = await prisma.starboardPost.findMany({
+      const rows = await prisma.starboardPost.findMany({
         where: { guildId },
-        orderBy: { createdAt: 'desc' },
-        take: limit,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
         ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
         select: {
           id: true,
@@ -664,8 +627,9 @@ export async function guildCommunityRoutes(fastify: FastifyInstance) {
           updatedAt: true,
         },
       })
+      const items = rows.slice(0, limit)
 
-      const nextCursor = items.length === limit ? items[items.length - 1]?.id : null
+      const nextCursor = rows.length > limit ? items[items.length - 1]?.id ?? null : null
       return { success: true, posts: items, nextCursor }
     } catch (error: unknown) {
       request.log.error({ err: safe_error_details(error) }, 'Failed to list starboard posts')

@@ -1,31 +1,37 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { randomUUID } from 'node:crypto'
+import { prisma } from '@yuebot/database'
+import { get_ranked_suggestions } from './community.routes'
 
-import { sort_suggestions_by_net_score } from './community.routes'
+const enabled = process.env.RUN_DATABASE_INTEGRATION === '1'
 
-test('sort_suggestions_by_net_score keeps the best net score even at a tight limit (audit finding API-002)', () => {
-  const rows = [
-    { id: 'A', upvotes: 10, downvotes: 10, createdAt: new Date('2026-01-02') },
-    { id: 'B', upvotes: 9, downvotes: 0, createdAt: new Date('2026-01-01') },
-  ]
-
-  // A previously sorted higher by raw upvotes and could evict B from a
-  // database-side `take: 1`, even though B has the better net score (9 vs 0).
-  const top_one = sort_suggestions_by_net_score(rows, 1)
-  assert.equal(top_one.length, 1)
-  assert.equal(top_one[0]?.id, 'B')
-
-  const top_two = sort_suggestions_by_net_score(rows, 2)
-  assert.deepEqual(top_two.map((row) => row.id), ['B', 'A'])
-})
-
-test('sort_suggestions_by_net_score breaks ties by upvotes, then recency, then id', () => {
-  const rows = [
-    { id: 'tie-newer', upvotes: 5, downvotes: 2, createdAt: new Date('2026-02-01') },
-    { id: 'tie-older', upvotes: 5, downvotes: 2, createdAt: new Date('2026-01-01') },
-    { id: 'lower-score', upvotes: 1, downvotes: 1, createdAt: new Date('2026-03-01') },
-  ]
-
-  const sorted = sort_suggestions_by_net_score(rows, 3)
-  assert.deepEqual(sorted.map((row) => row.id), ['tie-newer', 'tie-older', 'lower-score'])
+test('ranks the complete guild/timeframe by net score even beyond 1000 rows', { skip: !enabled }, async () => {
+  const guildId = randomUUID()
+  const otherGuild = randomUUID()
+  await prisma.guild.createMany({ data: [guildId, otherGuild].map(id => ({ id, name: 'Ranking test', ownerId: 'owner' })) })
+  const now = new Date()
+  const older = new Date(now.getTime() - 1000)
+  const outside = new Date(now.getTime() - 86400000)
+  const make = (id: string, guild: string, upvotes: number, downvotes: number, createdAt: Date) => ({
+    id: guild + '-' + id, guildId: guild, userId: 'user', sourceChannelId: 'channel',
+    sourceMessageId: id, messageId: guild + '-message-' + id, content: 'test', upvotes, downvotes, createdAt,
+  })
+  try {
+    await prisma.suggestion.createMany({ data: [
+      ...Array.from({ length: 1001 }, (_, i) => make('noisy-' + i, guildId, 100, 100, now)),
+      make('winner', guildId, 20, 0, older),
+      make('tie-a', guildId, 25, 10, now),
+      make('tie-b', guildId, 25, 10, now),
+      make('tie-old', guildId, 25, 10, older),
+      make('tie-fewer-upvotes', guildId, 15, 0, now),
+      make('outside', guildId, 999, 0, outside),
+      make('other-guild', otherGuild, 999, 0, now),
+    ] })
+    const rows = await get_ranked_suggestions(guildId, new Date(now.getTime() - 60000), 5)
+    assert.deepEqual(rows.map(row => row.id), ['winner','tie-a','tie-b','tie-old','tie-fewer-upvotes'].map(id => guildId + '-' + id))
+    assert.ok(rows.every(row => row.createdAt instanceof Date && row.content === 'test'))
+  } finally {
+    await prisma.guild.deleteMany({ where: { id: { in: [guildId, otherGuild] } } })
+  }
 })

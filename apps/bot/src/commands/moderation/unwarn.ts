@@ -1,5 +1,6 @@
+import { can_execute_moderation, fetch_moderation_target } from '../../utils/moderation_authorization';
 import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits, EmbedBuilder } from 'discord.js';
-import { prisma } from '@yuebot/database';
+import { remove_warnings } from '../../services/warnPersistence';
 import { logger } from '../../utils/logger';
 import { COLORS, EMOJIS } from '@yuebot/shared';
 import { moderationLogService } from '../../services/moderationLog.service';
@@ -41,66 +42,21 @@ export const unwarnCommand: Command = {
     try {
       await safe_defer_ephemeral(interaction);
 
-      // Buscar membro no banco
-      const member = await prisma.guildMember.findUnique({
-        where: {
-          userId_guildId: {
-            userId: targetUser.id,
-            guildId: interaction.guildId,
-          },
-        },
-      });
-
-      if (!member) {
-        await interaction.editReply({
-          content: `${EMOJIS.INFO} ${targetUser.tag} não possui avisos!`,
-        });
+      const targetMember = await fetch_moderation_target(interaction.guild, targetUser.id);
+      if (!await can_execute_moderation(interaction, targetMember, PermissionFlagsBits.ModerateMembers, targetUser.id)) {
+        await interaction.editReply({ content: `${EMOJIS.ERROR} Você não tem permissão para moderar este usuário.` });
         return;
       }
 
-      if (member.warnings === 0) {
-        await interaction.editReply({
-          content: `${EMOJIS.INFO} ${targetUser.tag} não possui avisos!`,
-        });
+      const result = await remove_warnings({
+        guildId: interaction.guildId, userId: targetUser.id,
+        moderatorId: interaction.user.id, quantity,
+      });
+      if (!result) {
+        await interaction.editReply({ content: `${EMOJIS.INFO} ${targetUser.tag} não possui avisos!` });
         return;
       }
-
-      const previousWarnings = member.warnings;
-      let newWarnings: number;
-
-      if (quantity) {
-        // Remover quantidade específica
-        newWarnings = Math.max(0, member.warnings - quantity);
-      } else {
-        // Remover todos
-        newWarnings = 0;
-      }
-
-      // Atualizar warnings
-      await prisma.guildMember.update({
-        where: {
-          userId_guildId: {
-            userId: targetUser.id,
-            guildId: interaction.guildId,
-          },
-        },
-        data: {
-          warnings: newWarnings,
-        },
-      });
-
-      // Registrar no modlog
-      await prisma.modLog.create({
-        data: {
-          guildId: interaction.guild.id,
-          userId: targetUser.id,
-          moderatorId: interaction.user.id,
-          action: 'unwarn',
-          reason: quantity 
-            ? `Removidos ${previousWarnings - newWarnings} aviso(s)` 
-            : 'Todos os avisos removidos',
-        },
-      });
+      const { previousWarnings, newWarnings } = result;
 
       await moderationLogService.notify({
         guild: interaction.guild,

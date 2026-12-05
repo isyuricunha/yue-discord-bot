@@ -23,7 +23,7 @@ function to_unix_seconds(date: Date) {
 
 export class ScheduledEventScheduler {
   private interval: NodeJS.Timeout | null = null
-  private running = false
+  private running: Promise<void> | null = null
 
   constructor(private client: Client) {}
 
@@ -34,16 +34,19 @@ export class ScheduledEventScheduler {
     logger.info('📅 Scheduler de eventos agendados iniciado')
   }
 
-  stop() {
-    if (!this.interval) return
-    clearInterval(this.interval)
+  async stop() {
+    if (this.interval) clearInterval(this.interval)
     this.interval = null
+    await this.running
     logger.info('📅 Scheduler de eventos agendados parado')
   }
 
-  private async tick() {
-    if (this.running) return
-    this.running = true
+  private tick(): Promise<void> {
+    if (!this.running) this.running = this.run_batch().finally(() => { this.running = null })
+    return this.running
+  }
+
+  private async run_batch() {
     try {
       const now = new Date()
       await this.process_24h(now)
@@ -52,8 +55,6 @@ export class ScheduledEventScheduler {
       await this.mark_due_as_ended(now)
     } catch (error) {
       logger.error({ err: safe_error_details(error) }, 'Erro ao processar scheduler de eventos agendados')
-    } finally {
-      this.running = false
     }
   }
 
@@ -77,6 +78,10 @@ export class ScheduledEventScheduler {
       const claimed = await prisma.scheduledEvent.updateMany({
         where: {
 id: event.id,
+ended: false,
+cancelled: false,
+startsAt: { equals: event.startsAt, gt: now },
+reminder24hAt: { lte: now },
 reminder24hSent: false,
 OR: [{ reminder24hClaimedAt: null }, { reminder24hClaimedAt: { lt: stale_claim } }],
         },
@@ -87,11 +92,11 @@ OR: [{ reminder24hClaimedAt: null }, { reminder24hClaimedAt: { lt: stale_claim }
       try {
         await this.send_reminder_message(event, '⏰ Faltam 24 horas')
         await prisma.scheduledEvent.updateMany({
-where: { id: event.id, reminder24hSent: false },
+where: { id: event.id, reminder24hSent: false, reminder24hClaimedAt: now },
 data: { reminder24hSent: true, reminder24hClaimedAt: null },
         })
       } catch (error) {
-        await prisma.scheduledEvent.updateMany({ where: { id: event.id }, data: { reminder24hClaimedAt: null } }).catch(() => undefined)
+        await prisma.scheduledEvent.updateMany({ where: { id: event.id, reminder24hClaimedAt: now }, data: { reminder24hClaimedAt: null } }).catch(() => undefined)
         logger.error({ err: safe_error_details(error), scheduledEventId: event.id }, 'Falha ao enviar reminder de 24h')
       }
     }
@@ -117,6 +122,10 @@ data: { reminder24hSent: true, reminder24hClaimedAt: null },
       const claimed = await prisma.scheduledEvent.updateMany({
         where: {
 id: event.id,
+ended: false,
+cancelled: false,
+startsAt: { equals: event.startsAt, gt: now },
+reminder1hAt: { lte: now },
 reminder1hSent: false,
 OR: [{ reminder1hClaimedAt: null }, { reminder1hClaimedAt: { lt: stale_claim } }],
         },
@@ -127,11 +136,11 @@ OR: [{ reminder1hClaimedAt: null }, { reminder1hClaimedAt: { lt: stale_claim } }
       try {
         await this.send_reminder_message(event, '⏰ Faltam 1 hora')
         await prisma.scheduledEvent.updateMany({
-where: { id: event.id, reminder1hSent: false },
+where: { id: event.id, reminder1hSent: false, reminder1hClaimedAt: now },
 data: { reminder1hSent: true, reminder1hClaimedAt: null },
         })
       } catch (error) {
-        await prisma.scheduledEvent.updateMany({ where: { id: event.id }, data: { reminder1hClaimedAt: null } }).catch(() => undefined)
+        await prisma.scheduledEvent.updateMany({ where: { id: event.id, reminder1hClaimedAt: now }, data: { reminder1hClaimedAt: null } }).catch(() => undefined)
         logger.error({ err: safe_error_details(error), scheduledEventId: event.id }, 'Falha ao enviar reminder de 1h')
       }
     }
@@ -157,6 +166,10 @@ data: { reminder1hSent: true, reminder1hClaimedAt: null },
       const claimed = await prisma.scheduledEvent.updateMany({
         where: {
 id: event.id,
+ended: false,
+cancelled: false,
+startsAt: { equals: event.startsAt, gt: now },
+reminder10mAt: { lte: now },
 reminder10mSent: false,
 OR: [{ reminder10mClaimedAt: null }, { reminder10mClaimedAt: { lt: stale_claim } }],
         },
@@ -167,11 +180,11 @@ OR: [{ reminder10mClaimedAt: null }, { reminder10mClaimedAt: { lt: stale_claim }
       try {
         await this.send_reminder_message(event, '⏰ Faltam 10 minutos')
         await prisma.scheduledEvent.updateMany({
-where: { id: event.id, reminder10mSent: false },
+where: { id: event.id, reminder10mSent: false, reminder10mClaimedAt: now },
 data: { reminder10mSent: true, reminder10mClaimedAt: null },
         })
       } catch (error) {
-        await prisma.scheduledEvent.updateMany({ where: { id: event.id }, data: { reminder10mClaimedAt: null } }).catch(() => undefined)
+        await prisma.scheduledEvent.updateMany({ where: { id: event.id, reminder10mClaimedAt: now }, data: { reminder10mClaimedAt: null } }).catch(() => undefined)
         logger.error({ err: safe_error_details(error), scheduledEventId: event.id }, 'Falha ao enviar reminder de 10m')
       }
     }

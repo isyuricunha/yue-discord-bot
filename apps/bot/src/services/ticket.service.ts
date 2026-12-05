@@ -4,6 +4,8 @@ import {
   ButtonInteraction,
   ButtonStyle,
   ChannelType,
+  DiscordAPIError,
+  RESTJSONErrorCodes,
   EmbedBuilder,
   ModalBuilder,
   PermissionFlagsBits,
@@ -72,11 +74,15 @@ async function get_text_channel(guild: Guild, channel_id: string | null): Promis
 }
 
 async function fetch_guild_member(guild: Guild, user_id: string) {
-  return await guild.members.fetch(user_id).catch(() => null)
+  return await guild.members.fetch({ user: user_id, force: true }).catch(() => null)
 }
 
 function can_set_channel_name(channel: unknown): channel is { setName: (name: string) => Promise<unknown> } {
   return Boolean(channel && typeof (channel as { setName?: unknown }).setName === 'function')
+}
+
+function is_missing_discord_resource(error: unknown, code: number): boolean {
+  return error instanceof DiscordAPIError && error.code === code
 }
 
 class TicketService {
@@ -161,7 +167,10 @@ class TicketService {
     const components = this.build_panel_components()
 
     if (message_id) {
-      const existing = await channel.messages.fetch(message_id).catch(() => null)
+      const existing = await channel.messages.fetch({ message: message_id, force: true }).catch(error => {
+        if (is_missing_discord_resource(error, RESTJSONErrorCodes.UnknownMessage)) return null
+        throw error
+      })
       if (existing) {
         await existing.edit({ embeds: [embed], components })
         return { channel, messageId: existing.id }
@@ -205,7 +214,17 @@ class TicketService {
     })
 
     if (existing?.channelId) {
-      const existing_channel = await guild.channels.fetch(existing.channelId).catch(() => null)
+      let existing_channel
+      try {
+        existing_channel = await guild.channels.fetch(existing.channelId, { force: true })
+        if (!existing_channel) throw new Error('Ticket channel lookup returned no result')
+      } catch (error) {
+        if (!is_missing_discord_resource(error, RESTJSONErrorCodes.UnknownChannel)) {
+          await interaction.editReply({ content: `${EMOJIS.ERROR} Não foi possível verificar seu ticket atual. Tente novamente em instantes.` })
+          return
+        }
+        existing_channel = null
+      }
       if (existing_channel) {
         await interaction.editReply({ content: `${EMOJIS.INFO} Você já tem um ticket aberto: <#${existing.channelId}>` })
         return
@@ -414,8 +433,8 @@ class TicketService {
     const reason_raw = interaction.fields.getTextInputValue('reason')
     const reason = reason_raw && reason_raw.trim().length > 0 ? reason_raw.trim() : null
 
-    await prisma.ticket.update({
-      where: { id: ticket.id },
+    const closed = await prisma.ticket.updateMany({
+      where: { id: ticket.id, guildId: ticket.guildId, status: 'open' },
       data: {
         status: 'closed',
         closedAt: new Date(),
@@ -423,6 +442,11 @@ class TicketService {
         closeReason: reason,
       },
     })
+
+    if (!closed.count) {
+      await interaction.editReply({ content: `${EMOJIS.INFO} Este ticket já está fechado.` })
+      return
+    }
 
     const channel = await interaction.guild.channels.fetch(ticket.channelId).catch(() => null)
     if (channel && channel.isTextBased() && !channel.isDMBased()) {

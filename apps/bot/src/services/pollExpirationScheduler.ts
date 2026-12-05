@@ -9,7 +9,7 @@ const CLAIM_LEASE_MS = 5 * 60 * 1000
 
 export class PollExpirationScheduler {
   private interval: NodeJS.Timeout | null = null
-  private running = false
+  private running: Promise<void> | null = null
 
   constructor(private client: Client) {}
 
@@ -20,16 +20,19 @@ export class PollExpirationScheduler {
     logger.info('📊 Poll expiration scheduler started')
   }
 
-  stop() {
-    if (!this.interval) return
-    clearInterval(this.interval)
+  async stop() {
+    if (this.interval) clearInterval(this.interval)
     this.interval = null
+    await this.running
     logger.info('📊 Poll expiration scheduler stopped')
   }
 
-  private async tick() {
-    if (this.running) return
-    this.running = true
+  private tick(): Promise<void> {
+    if (!this.running) this.running = this.run_batch().finally(() => { this.running = null })
+    return this.running
+  }
+
+  private async run_batch() {
     try {
       const now = new Date()
       const stale_claim = new Date(now.getTime() - CLAIM_LEASE_MS)
@@ -50,8 +53,6 @@ export class PollExpirationScheduler {
       }
     } catch (error) {
       logger.error({ err: safe_error_details(error) }, 'Error processing poll expiration scheduler')
-    } finally {
-      this.running = false
     }
   }
 
@@ -74,6 +75,8 @@ export class PollExpirationScheduler {
     const claimed = await prisma.poll.updateMany({
       where: {
         id: poll.id,
+        endsAt: { lte: now },
+        AND: [{ OR: [{ ended: false }, { expirationNotifiedAt: null }, { expirationMessageUpdatedAt: null }] }],
         OR: [{ expirationClaimedAt: null }, { expirationClaimedAt: { lt: stale_claim } }],
       },
       data: { ended: true, expirationClaimedAt: now },
@@ -81,6 +84,11 @@ export class PollExpirationScheduler {
     if (claimed.count === 0) return
 
     try {
+      // The due-list snapshot may precede the final accepted vote or another
+      // worker's notification. Read the authoritative state after claiming.
+      const fresh = await prisma.poll.findUnique({ where: { id: poll.id } })
+      if (!fresh || fresh.expirationClaimedAt?.getTime() !== now.getTime()) return
+      poll = fresh
       if (!poll.expirationNotifiedAt) {
         const notified = await pollService.sendPollExpirationNotification(
           this.client as unknown as Parameters<typeof pollService.sendPollExpirationNotification>[0],
@@ -92,7 +100,11 @@ export class PollExpirationScheduler {
           }
         )
         if (!notified) throw new Error('poll expiration notification was not sent')
-        await prisma.poll.update({ where: { id: poll.id }, data: { expirationNotifiedAt: new Date() } })
+        const acknowledged = await prisma.poll.updateMany({
+          where: { id: poll.id, expirationClaimedAt: now, expirationNotifiedAt: null },
+          data: { expirationNotifiedAt: new Date() },
+        })
+        if (!acknowledged.count) return
       }
 
       if (!poll.expirationMessageUpdatedAt) {
@@ -110,7 +122,10 @@ export class PollExpirationScheduler {
           this.client as unknown as Parameters<typeof pollService.updatePollMessage>[1]
         )
         if (!message_updated) throw new Error('poll message was not updated')
-        await prisma.poll.update({ where: { id: poll.id }, data: { expirationMessageUpdatedAt: new Date() } })
+        await prisma.poll.updateMany({
+          where: { id: poll.id, expirationClaimedAt: now, expirationMessageUpdatedAt: null },
+          data: { expirationMessageUpdatedAt: new Date() },
+        })
       }
 
       logger.info({ pollId: poll.id, question: poll.question }, 'Poll expired and delivery completed')

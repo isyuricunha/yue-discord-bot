@@ -1,3 +1,4 @@
+import { record_warning } from './warnPersistence'
 import type { Message, GuildMember } from 'discord.js';
 import { PermissionFlagsBits } from 'discord.js'
 import { prisma } from '@yuebot/database';
@@ -517,37 +518,10 @@ class AutoModService {
   }
 
   private async applyWarn(member: GuildMember, reason: string, metadata: Prisma.InputJsonValue): Promise<void> {
-    const updated = await prisma.guildMember.upsert({
-      where: {
-        userId_guildId: {
-          userId: member.id,
-          guildId: member.guild.id,
-        },
-      },
-      update: {
-        warnings: { increment: 1 },
-        username: member.user.username,
-        avatar: member.user.avatar,
-      },
-      create: {
-        userId: member.id,
-        guildId: member.guild.id,
-        username: member.user.username,
-        avatar: member.user.avatar,
-        joinedAt: member.joinedAt || new Date(),
-        warnings: 1,
-      },
-    });
-
-    await prisma.modLog.create({
-      data: {
-        guildId: member.guild.id,
-        userId: member.id,
-        moderatorId: member.client.user!.id,
-        action: 'warn',
-        reason: `[AutoMod] ${reason}`,
-        metadata,
-      },
+    const updated = await record_warning({
+      guildId: member.guild.id, userId: member.id, username: member.user.username,
+      avatar: member.user.avatar, joinedAt: member.joinedAt || new Date(),
+      moderatorId: member.client.user!.id, reason: `[AutoMod] ${reason}`, metadata,
     });
 
     const warn_service = new WarnService(member.client)

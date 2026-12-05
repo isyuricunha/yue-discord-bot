@@ -3,6 +3,8 @@ import {
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
+  DiscordAPIError,
+  RESTJSONErrorCodes,
   PermissionFlagsBits,
   StringSelectMenuBuilder,
 } from 'discord.js'
@@ -40,7 +42,7 @@ import { CONFIG } from '../../config'
 import { logger } from '../../utils/logger'
 import { safe_error_details } from '../../utils/safe_error'
 import { safe_defer_ephemeral, safe_reply_ephemeral } from '../../utils/interaction'
-import { enqueue_discord_delivery } from '../discordDelivery.service'
+import { enqueue_discord_delivery, reopen_discord_delivery } from '../discordDelivery.service'
 
 const SUPPORT_CUSTOM_ID_PREFIX = 'support:'
 const SUPPORT_PENDING_WINDOW_MS = 15 * 60 * 1000
@@ -122,7 +124,10 @@ function is_payment_final(status: SupportPaymentStatus) {
 }
 
 async function fetch_member(guild: Guild, user_id: string) {
-  return await guild.members.fetch(user_id).catch(() => null)
+  return await guild.members.fetch({ user: user_id, force: true }).catch(error => {
+    if (error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.UnknownMember) return null
+    throw error
+  })
 }
 
 function role_payload(role: Role) {
@@ -228,6 +233,16 @@ class SupportService {
     }
 
     if (payment.status === SupportPaymentStatus.FULFILLED) {
+      if (payment.roleSyncStatus !== SupportRoleSyncStatus.SYNCED) {
+        const entitlement = await prisma.supportEntitlement.findUnique({
+          where: { guildId_userId_roleId: { guildId: guild_id, userId: payment.userId, roleId: payment.roleIdSnapshot } },
+        })
+        if (entitlement?.status === SupportEntitlementStatus.ACTIVE && entitlement.expiresAt.getTime() > Date.now()) {
+          const sync = await this.sync_entitlement_role(client, entitlement.id)
+          if (sync.status !== 'synced') return { success: true, status: 'role_sync_failed', message: 'Pagamento confirmado, mas ainda não consegui sincronizar o cargo.', expiresAt: entitlement.expiresAt }
+          return { success: true, status: 'already_fulfilled', message: 'Pagamento já processado e cargo sincronizado.', expiresAt: entitlement.expiresAt }
+        }
+      }
       return { success: true, status: 'already_fulfilled', message: 'Pagamento já processado.' }
     }
 
@@ -269,8 +284,8 @@ class SupportService {
     }
 
     if (!provider_payment) {
-      await prisma.supportPayment.update({
-        where: { id: payment.id },
+      await prisma.supportPayment.updateMany({
+        where: { id: payment.id, status: payment.status },
         data: {
           status: payment.status === SupportPaymentStatus.CREATING ? SupportPaymentStatus.PENDING : payment.status,
           lastVerifiedAt: new Date(),
@@ -281,21 +296,30 @@ class SupportService {
 
     const mismatch_code = this.get_payment_mismatch_code(payment, provider_payment)
     if (mismatch_code) {
-      await prisma.supportPayment.update({
-        where: { id: payment.id },
+      const changed = await prisma.supportPayment.updateMany({
+        where: { id: payment.id, status: { notIn: [SupportPaymentStatus.FULFILLED, SupportPaymentStatus.MISMATCH] } },
         data: {
           status: SupportPaymentStatus.MISMATCH,
           roleSyncStatus: SupportRoleSyncStatus.FAILED,
           mismatchCode: mismatch_code,
-          livePixPaymentId: provider_payment.id,
           lastVerifiedAt: new Date(),
+          pendingKey: null,
         },
       })
-      await this.audit(payment.guildId, payment.userId, payment.id, 'support.payment_mismatch', { code: mismatch_code })
+      if (changed.count === 0) {
+        const current = await prisma.supportPayment.findUnique({ where: { id: payment.id }, select: { status: true } })
+        if (current?.status === SupportPaymentStatus.FULFILLED) return { success: true, status: 'already_fulfilled', message: 'Pagamento já processado.' }
+      } else {
+        await this.audit(payment.guildId, payment.userId, payment.id, 'support.payment_mismatch', { code: mismatch_code })
+      }
       return { success: true, status: 'mismatch', message: 'Pagamento confirmado com dados divergentes. Nenhum cargo foi concedido.' }
     }
 
-    const fulfilled = await this.fulfill_payment_once(payment.id, provider_payment.id, provider_payment.createdAt)
+    const fulfilled = await this.fulfill_payment_once(payment.id, provider_payment.id, provider_payment.createdAt).catch(error => {
+      if (error instanceof SupportFlowError && error.code === 'payment_mismatch') return null
+      throw error
+    })
+    if (!fulfilled) return { success: true, status: 'mismatch', message: 'Pagamento confirmado com dados divergentes.' }
     const guild = await client.guilds.fetch(payment.guildId).catch(() => null)
     if (!guild) {
       await this.mark_role_sync_failed(fulfilled.entitlementId, payment.id, 'guild_not_found')
@@ -328,12 +352,11 @@ class SupportService {
       return await this.remove_entitlement_role(client, entitlement_id)
     }
 
+    if (entitlement.revokedAt || entitlement.startsAt > new Date()) return { success: true, status: 'failed' }
     if (entitlement.expiresAt.getTime() <= Date.now()) {
-      await prisma.supportEntitlement.update({
-        where: { id: entitlement.id },
-        data: { status: SupportEntitlementStatus.EXPIRED, roleSyncStatus: SupportRoleSyncStatus.PENDING },
-      })
-      return await this.remove_entitlement_role(client, entitlement_id)
+      // Let the expiration scheduler persist both the audit and durable
+      // removal. A stale grant request must not expire a renewed benefit.
+      return { success: true, status: 'failed' }
     }
 
     const guild = await client.guilds.fetch(entitlement.guildId).catch(() => null)
@@ -342,7 +365,14 @@ class SupportService {
       return { success: true, status: 'failed' }
     }
 
-    const member = await fetch_member(guild, entitlement.userId)
+    let member: GuildMember | null
+    try {
+      member = await fetch_member(guild, entitlement.userId)
+    } catch (error) {
+      logger.warn({ err: safe_error_details(error), guildId: entitlement.guildId }, 'Failed to fetch support member')
+      await this.mark_entitlement_sync_failed(entitlement.id, 'discord_member_fetch_failed')
+      return { success: true, status: 'failed' }
+    }
     if (!member) {
       await prisma.supportEntitlement.update({
         where: { id: entitlement.id },
@@ -358,20 +388,37 @@ class SupportService {
     }
 
     try {
+      const now = new Date()
+      const expected = {
+        id: entitlement.id, status: SupportEntitlementStatus.ACTIVE,
+        startsAt: { lte: now }, expiresAt: { equals: entitlement.expiresAt, gt: now }, revokedAt: null,
+      }
+      if (!await prisma.supportEntitlement.findFirst({ where: expected })) {
+        return { success: true, status: 'failed' }
+      }
       await member.roles.add(entitlement.roleId, 'Yue support entitlement')
-      await prisma.supportEntitlement.update({
-        where: { id: entitlement.id },
+      const acknowledged = await prisma.supportEntitlement.updateMany({
+        where: { ...expected, expiresAt: { equals: entitlement.expiresAt, gt: new Date() } },
         data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED, lastRoleSyncAt: new Date() },
       })
+      if (!acknowledged.count) {
+        // A grant that changed while Discord was accepting the request must
+        // be reconciled, rather than marking its replacement synchronized.
+        await prisma.supportEntitlement.updateMany({
+          where: { id: entitlement.id },
+          data: { roleSyncStatus: SupportRoleSyncStatus.PENDING, lastRoleSyncAt: null },
+        })
+        return { success: true, status: 'failed' }
+      }
       await prisma.supportPayment.updateMany({
         where: {
           guildId: entitlement.guildId,
           userId: entitlement.userId,
           roleIdSnapshot: entitlement.roleId,
           status: SupportPaymentStatus.FULFILLED,
-          roleSyncStatus: SupportRoleSyncStatus.PENDING,
+          roleSyncStatus: { not: SupportRoleSyncStatus.SYNCED },
         },
-        data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED },
+        data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED, failureCode: null },
       })
       return { success: true, status: 'synced' }
     } catch (error) {
@@ -394,6 +441,7 @@ class SupportService {
   async remove_entitlement_role(client: Client, entitlement_id: string): Promise<entitlement_sync_result> {
     const entitlement = await prisma.supportEntitlement.findUnique({ where: { id: entitlement_id } })
     if (!entitlement) return { success: true, status: 'not_found' }
+    if (entitlement.status === SupportEntitlementStatus.ACTIVE && entitlement.expiresAt.getTime() > Date.now()) return { success: true, status: 'synced' }
     // A linked website grant can keep this role active beyond the bot's own plan.
     // Unlinked/expired mirrors never override the native Discord entitlement.
     if(await hasSharedNobre(entitlement.guildId,entitlement.userId,entitlement.roleId)){
@@ -419,23 +467,46 @@ class SupportService {
       return { success: true, status: 'failed' }
     }
 
-    const member = await fetch_member(guild, entitlement.userId)
+    let member: GuildMember | null
+    try {
+      member = await fetch_member(guild, entitlement.userId)
+    } catch (error) {
+      logger.warn({ err: safe_error_details(error), guildId: entitlement.guildId }, 'Failed to fetch support member')
+      await this.mark_entitlement_sync_failed(entitlement.id, 'discord_member_fetch_failed')
+      return { success: true, status: 'failed' }
+    }
     if (!member) {
-      await prisma.supportEntitlement.update({
-        where: { id: entitlement.id },
+      const acknowledged = await prisma.supportEntitlement.updateMany({
+        where: { id: entitlement.id, status: entitlement.status, expiresAt: entitlement.expiresAt },
         data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED, lastRoleSyncAt: new Date() },
       })
-      return { success: true, status: 'removed' }
+      return { success: true, status: acknowledged.count ? 'removed' : 'failed' }
     }
 
     try {
+      const expected = { id: entitlement.id, status: entitlement.status, expiresAt: entitlement.expiresAt }
+      const current = await prisma.supportEntitlement.findFirst({ where: expected })
+      if (!current) return { success: true, status: 'failed' }
+      // Recheck the shared grant immediately before a destructive role operation.
+      if (await hasSharedNobre(entitlement.guildId, entitlement.userId, entitlement.roleId)) {
+        return { success: true, status: 'failed' }
+      }
       if (member.roles.cache.has(entitlement.roleId)) {
         await member.roles.remove(entitlement.roleId, 'Yue support entitlement ended')
       }
-      await prisma.supportEntitlement.update({
-        where: { id: entitlement.id },
+      const acknowledged = await prisma.supportEntitlement.updateMany({
+        where: expected,
         data: { roleSyncStatus: SupportRoleSyncStatus.SYNCED, lastRoleSyncAt: new Date() },
       })
+      if (!acknowledged.count) {
+        // The remote removal may have overlapped a renewal. Never acknowledge
+        // the new grant as synced; the active reconciliation batch repairs it.
+        await prisma.supportEntitlement.updateMany({
+          where: { id: entitlement.id, status: SupportEntitlementStatus.ACTIVE, expiresAt: { gt: new Date() } },
+          data: { roleSyncStatus: SupportRoleSyncStatus.PENDING, lastRoleSyncAt: null },
+        })
+        return { success: true, status: 'failed' }
+      }
       return { success: true, status: 'removed' }
     } catch (error) {
       logger.warn({ err: safe_error_details(error), guildId: entitlement.guildId }, 'Failed to remove support role')
@@ -466,40 +537,89 @@ class SupportService {
       where: {
         OR: [
           { status: SupportEntitlementStatus.ACTIVE, expiresAt: { lte: now } },
-          { status: SupportEntitlementStatus.EXPIRED, roleSyncStatus: { not: SupportRoleSyncStatus.SYNCED } },
+          { status: { in: [SupportEntitlementStatus.EXPIRED, SupportEntitlementStatus.REVOKED] }, roleSyncStatus: { not: SupportRoleSyncStatus.SYNCED } },
         ],
       },
       take: 50,
-      orderBy: { expiresAt: 'asc' },
+      orderBy: [{ lastRoleSyncAt: { sort: 'asc', nulls: 'first' } }, { expiresAt: 'asc' }, { id: 'asc' }],
     })
 
     for (const entitlement of expired) {
-      const queued = await prisma.$transaction(async (tx) => {
+      await prisma.$transaction(async (tx) => {
         if (entitlement.status === SupportEntitlementStatus.ACTIVE) {
           const claimed = await tx.supportEntitlement.updateMany({
             where: { id: entitlement.id, status: SupportEntitlementStatus.ACTIVE, expiresAt: { lte: now } },
-            data: { status: SupportEntitlementStatus.EXPIRED, roleSyncStatus: SupportRoleSyncStatus.PENDING },
+            data: { status: SupportEntitlementStatus.EXPIRED, roleSyncStatus: SupportRoleSyncStatus.PENDING, lastRoleSyncAt: now },
           })
           if (claimed.count === 0) return false
         } else {
-          await tx.supportEntitlement.updateMany({
-            where: { id: entitlement.id, status: SupportEntitlementStatus.EXPIRED },
-            data: { roleSyncStatus: SupportRoleSyncStatus.PENDING },
+          const claimed = await tx.supportEntitlement.updateMany({
+            where: { id: entitlement.id, status: entitlement.status, expiresAt: entitlement.expiresAt, roleSyncStatus: { not: SupportRoleSyncStatus.SYNCED } },
+            data: { lastRoleSyncAt: now },
           })
+          if (claimed.count === 0) return false
         }
 
-        await enqueue_discord_delivery(tx, {
+        const delivery = {
           dedupeKey: `support:${entitlement.id}:role-remove:${entitlement.expiresAt.toISOString()}`,
           kind: 'support_role_remove',
           guildId: entitlement.guildId,
           userId: entitlement.userId,
           payload: { entitlementId: entitlement.id, expiresAt: entitlement.expiresAt.toISOString() },
+        }
+        // Reopen exhausted removals only after an hour; do not spin on an
+        // unavailable guild or missing permissions. Reconciliation is idempotent.
+        // A stale Discord grant may have landed after a previous removal was
+        // acknowledged. A non-synced inactive entitlement is a new obligation
+        // to enforce absence, even when the expiry-specific removal is delivered.
+        const rearmed = await tx.discordDelivery.updateMany({
+          where: { dedupeKey: delivery.dedupeKey, kind: 'support_role_remove', deliveredAt: { not: null } },
+          data: {
+            deliveredAt: null, failedAt: null, claimedAt: null,
+            attempts: 0, lastError: null, availableAt: now,
+          },
         })
-        return true
+        if (!rearmed.count) {
+          const reopened = await reopen_discord_delivery(tx, delivery, new Date(now.getTime() - 3600000))
+          if (!reopened) await enqueue_discord_delivery(tx, delivery)
+        }
+        if (entitlement.status === SupportEntitlementStatus.ACTIVE) {
+          await tx.supportAuditEvent.create({
+            data: {
+              guildId: entitlement.guildId, userId: entitlement.userId,
+              action: 'support.entitlement_expired', metadata: { roleId: entitlement.roleId },
+            },
+          })
+        }
       })
+    }
+  }
 
-      if (queued) {
-        await this.audit(entitlement.guildId, entitlement.userId, null, 'support.entitlement_expired', { roleId: entitlement.roleId })
+  async run_role_reconciliation_batch(client: Client) {
+    const now = new Date()
+    const cutoff = new Date(now.getTime() - 5 * 60_000)
+    const due = {
+      status: SupportEntitlementStatus.ACTIVE,
+      startsAt: { lte: now },
+      expiresAt: { gt: now },
+      revokedAt: null,
+      roleSyncStatus: { not: SupportRoleSyncStatus.SYNCED },
+      OR: [{ lastRoleSyncAt: null }, { lastRoleSyncAt: { lte: cutoff } }],
+    }
+    const rows = await prisma.supportEntitlement.findMany({
+      where: due, select: { id: true },
+      orderBy: [{ lastRoleSyncAt: { sort: 'asc', nulls: 'first' } }, { id: 'asc' }],
+      take: 25,
+    })
+    for (const row of rows) {
+      const claim = await prisma.supportEntitlement.updateMany({
+        where: { id: row.id, ...due }, data: { lastRoleSyncAt: now },
+      })
+      if (!claim.count) continue
+      try {
+        await this.sync_entitlement_role(client, row.id)
+      } catch (error) {
+        logger.warn({ err: safe_error_details(error), entitlementId: row.id }, 'Support role reconciliation failed')
       }
     }
   }
@@ -512,15 +632,15 @@ class SupportService {
 
     for (const config of configs) {
       const now = new Date()
-      const window_start = add_days(now, Math.max(1, config.reminderDaysBefore) - 1)
       const window_end = add_days(now, Math.max(1, config.reminderDaysBefore))
       const entitlements = await prisma.supportEntitlement.findMany({
         where: {
           guildId: config.guildId,
           status: SupportEntitlementStatus.ACTIVE,
-          expiresAt: { gte: window_start, lte: window_end },
+          expiresAt: { gt: now, lte: window_end },
           lastReminderAt: null,
         },
+        orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
         take: 25,
       })
 
@@ -531,7 +651,7 @@ class SupportService {
               id: entitlement.id,
               guildId: config.guildId,
               status: SupportEntitlementStatus.ACTIVE,
-              expiresAt: { gte: window_start, lte: window_end },
+              expiresAt: { equals: entitlement.expiresAt, gt: now, lte: window_end },
               lastReminderAt: null,
             },
             data: { lastReminderAt: now },
@@ -902,11 +1022,24 @@ class SupportService {
   private async fulfill_payment_once(payment_id: string, provider_payment_id: string, provider_created_at: string | null) {
     return await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${payment_id}))`
+      // Lock the payment row as well: provider observations use conditional
+      // row updates and must not race the durable fulfillment transaction.
+      await tx.$queryRaw`SELECT id FROM support_payments WHERE id = ${payment_id} FOR UPDATE`
 
       const payment = await tx.supportPayment.findUnique({ where: { id: payment_id } })
       if (!payment) {
         throw new SupportFlowError('payment_not_found', 'Pagamento não encontrado.')
       }
+
+      if (payment.status === SupportPaymentStatus.MISMATCH) {
+        throw new SupportFlowError('payment_mismatch', 'Pagamento com dados divergentes.')
+      }
+
+      // The payment lock prevents replay of one payment. Distinct payments
+      // can renew the same entitlement concurrently, so also serialize the
+      // entitlement's read/extend/write sequence before reading its expiry.
+      const entitlement_lock = JSON.stringify(['support-entitlement', payment.guildId, payment.userId, payment.roleIdSnapshot])
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${entitlement_lock}, 0))`
 
       const existing_entitlement = await tx.supportEntitlement.findUnique({
         where: {
@@ -918,7 +1051,10 @@ class SupportService {
         },
       })
 
-      if (payment.status === SupportPaymentStatus.FULFILLED && existing_entitlement) {
+      if (payment.status === SupportPaymentStatus.FULFILLED) {
+        if (!existing_entitlement) {
+          throw new SupportFlowError('fulfilled_entitlement_missing', 'Benefício de pagamento já processado não encontrado.')
+        }
         return {
           entitlementId: existing_entitlement.id,
           expiresAt: existing_entitlement.expiresAt,

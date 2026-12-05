@@ -1,3 +1,4 @@
+import { record_warning } from '../services/warnPersistence'
 import { Events, AutoModerationActionExecution } from "discord.js";
 import { prisma } from "@yuebot/database";
 import type { Prisma } from "@yuebot/database";
@@ -175,29 +176,11 @@ function normalizeAction(value: string, fallback: automod_action): automod_actio
 }
 
 async function applyWarn(member: import("discord.js").GuildMember, reason: string, metadata: Prisma.InputJsonValue, warnThresholds: Prisma.JsonValue): Promise<void> {
-    const updated = await prisma.guildMember.upsert({
-      where: {
-        userId_guildId: {
-          userId: member.id,
-          guildId: member.guild.id,
-        },
-      },
-      update: {
-        warnings: { increment: 1 },
-        username: member.user.username,
-        avatar: member.user.avatar,
-      },
-      create: {
-        userId: member.id,
-        guildId: member.guild.id,
-        username: member.user.username,
-        avatar: member.user.avatar,
-        joinedAt: member.joinedAt || new Date(),
-        warnings: 1,
-      },
+    const updated = await record_warning({
+      guildId: member.guild.id, userId: member.id, username: member.user.username,
+      avatar: member.user.avatar, joinedAt: member.joinedAt || new Date(),
+      moderatorId: member.client.user!.id, reason: `[AutoMod Nativo] ${reason}`, metadata,
     });
-
-    await generateLog(member, 'warn', reason, metadata);
 
     const warn_service = new WarnService(member.client);
     await warn_service.checkAndApplyThresholds(member.guild.id, member.id, updated.warnings);

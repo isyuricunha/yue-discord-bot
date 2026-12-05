@@ -119,7 +119,7 @@ class AutoroleService {
 
     let member
     try {
-      member = await guild.members.fetch(user_id)
+      member = await guild.members.fetch({ user: user_id, force: true })
       logger.debug({ guildId: guild.id, userId: user_id }, 'Membro recuperado com sucesso')
     } catch (error) {
       logger.warn({ guildId: guild.id, userId: user_id, error }, 'Falha ao buscar membro do guild')
@@ -143,7 +143,11 @@ class AutoroleService {
 
     try {
       logger.info({ guildId: guild.id, userId: user_id, roleIds: role_ids }, 'Adicionando cargos ao membro')
-      await member.roles.add(role_ids, 'autorole')
+      // A multi-role add uses a complete role-set update in discord.js.
+      // Single-role PUTs preserve independently assigned concurrent roles.
+      for (const roleId of new Set(role_ids)) {
+        if (!member.roles.cache.has(roleId)) await member.roles.add(roleId, 'autorole')
+      }
       logger.info({ guildId: guild.id, userId: user_id, roleIds: role_ids }, 'Cargos adicionados com sucesso')
     } catch (error) {
       logger.error({ guildId: guild.id, userId: user_id, error }, 'Falha ao adicionar cargos')
@@ -327,6 +331,7 @@ class AutoroleService {
 
     logger.debug({ count: due.length }, `Encontrados ${due.length} autoroles pendentes para processamento`)
 
+    const guilds = new Map<string, Promise<Guild | null>>()
     for (const pending of due) {
       const guild_id = pending.guildId
       const user_id = pending.userId
@@ -337,24 +342,25 @@ class AutoroleService {
         const config = await this.get_guild_config(guild_id)
         if (!config.enabled || config.roleIds.length === 0) {
           logger.debug({ guildId: guild_id, userId: user_id }, 'Autorole desativado ou sem cargos, removendo pendência')
-          await prisma.guildAutorolePending.delete({ where: { id: pending.id } })
+          await prisma.guildAutorolePending.deleteMany({ where: { id: pending.id, updatedAt: pending.updatedAt } })
           continue
         }
 
-        const guild = await client_guild_fetch(guild_id)
+        let lookup = guilds.get(guild_id)
+        if (!lookup) {
+          lookup = client_guild_fetch(guild_id)
+          guilds.set(guild_id, lookup)
+        }
+        const guild = await lookup
         if (!guild) {
           logger.warn({ guildId: guild_id, userId: user_id }, 'Guild não encontrada, aplicando backoff')
-          const attempts = pending.attempts + 1
+          const attempts = Math.min(pending.attempts + 1, 60)
           const backoff_seconds = Math.min(60 * attempts, 60 * 60)
+          // A missing guild may be a transient gateway/API outage. Keep
+          // the durable obligation instead of discarding it after ten retries.
 
-          if (attempts >= 10) {
-            logger.warn({ guildId: guild_id, userId: user_id }, 'Máximo de tentativas atingido, removendo pendência')
-            await prisma.guildAutorolePending.delete({ where: { id: pending.id } })
-            continue
-          }
-
-          await prisma.guildAutorolePending.update({
-            where: { id: pending.id },
+          await prisma.guildAutorolePending.updateMany({
+            where: { id: pending.id, updatedAt: pending.updatedAt },
             data: {
               attempts,
               lastError: 'guild not found (client fetch returned null)',
@@ -368,16 +374,16 @@ class AutoroleService {
         logger.info({ guildId: guild_id, userId: user_id, roleIds: config.roleIds }, 'Aplicando autorole pendente')
         await this.try_apply_roles(guild, user_id, config.roleIds)
         logger.info({ guildId: guild_id, userId: user_id }, 'Autorole pendente aplicado com sucesso')
-        await prisma.guildAutorolePending.delete({ where: { id: pending.id } })
+        await prisma.guildAutorolePending.deleteMany({ where: { id: pending.id, updatedAt: pending.updatedAt } })
       } catch (error) {
         const err = error as Error
         logger.warn({ err, guildId: guild_id, userId: user_id }, 'Falha ao processar autorole pendente')
 
-        const attempts = pending.attempts + 1
+        const attempts = Math.min(pending.attempts + 1, 60)
         const backoff_seconds = Math.min(60 * attempts, 60 * 60)
 
-        await prisma.guildAutorolePending.update({
-          where: { id: pending.id },
+        await prisma.guildAutorolePending.updateMany({
+          where: { id: pending.id, updatedAt: pending.updatedAt },
           data: {
             attempts,
             lastError: err.message,

@@ -1,3 +1,4 @@
+import { with_serializable_retry } from '../utils/prisma-transaction'
 import { Colors, EmbedBuilder } from 'discord.js';
 import { prisma } from '@yuebot/database';
 
@@ -56,185 +57,51 @@ async function getPollById(pollId: string) {
   });
 }
 
-async function vote(pollId: string, userId: string, optionIds: number[], multiVote: boolean) {
-  const poll = await prisma.poll.findUnique({
-    where: { id: pollId },
-  });
-
-  if (!poll) {
-    throw new Error('Poll not found');
-  }
-
-  if (poll.ended) {
-    throw new Error('Poll has ended');
-  }
-
-  if (new Date() > poll.endsAt) {
-    throw new Error('Poll has expired');
-  }
-
-  const existingVote = await prisma.pollVote.findUnique({
-    where: {
-      pollId_userId: {
-        pollId,
-        userId,
-      },
-    },
-  });
-
-  if (existingVote && !multiVote) {
-    throw new Error('User has already voted');
-  }
-
-  const options = poll.options as poll_option[];
-  
-  if (multiVote) {
-    for (const optionId of optionIds) {
-      const option = options.find(o => o.id === optionId);
-      if (!option) {
-        throw new Error(`Option ${optionId} not found`);
-      }
+async function vote(pollId: string, userId: string, optionIds: number[]) {
+  return with_serializable_retry(async tx => {
+    const poll = await tx.poll.findUnique({ where: { id: pollId } })
+    if (!poll) throw new Error('Poll not found')
+    if (poll.ended || poll.endsAt <= new Date()) throw new Error('Poll has ended')
+    const options = poll.options as poll_option[]
+    const requested = [...new Set(optionIds)]
+    if (!requested.length || requested.some(id => !Number.isInteger(id) || !options.some(o => o.id === id))) {
+      throw new Error('Invalid poll option')
     }
-
-    if (existingVote) {
-      const oldOptionIds = existingVote.optionIds as number[];
-      const newOptionIds = optionIds;
-
-      for (const oldId of oldOptionIds) {
-        if (!newOptionIds.includes(oldId)) {
-          const option = options.find(o => o.id === oldId);
-          if (option) {
-            option.votes = Math.max(0, option.votes - 1);
-          }
-        }
-      }
-
-      for (const newId of newOptionIds) {
-        if (!oldOptionIds.includes(newId)) {
-          const option = options.find(o => o.id === newId);
-          if (option) {
-            option.votes += 1;
-          }
-        }
-      }
-
-      await prisma.pollVote.update({
-        where: { id: existingVote.id },
-        data: {
-          optionIds: newOptionIds,
-        },
-      });
-    } else {
-      for (const optionId of optionIds) {
-        const option = options.find(o => o.id === optionId);
-        if (option) {
-          option.votes += 1;
-        }
-      }
-
-      await prisma.pollVote.create({
-        data: {
-          pollId,
-          userId,
-          optionIds,
-        },
-      });
+    if (!poll.multiVote && requested.length !== 1) throw new Error('Only one option is allowed')
+    const where = { pollId_userId: { pollId, userId } }
+    const existing = await tx.pollVote.findUnique({ where })
+    const previous = new Set((existing?.optionIds as number[] | undefined) ?? [])
+    if (!poll.multiVote && existing && !previous.has(requested[0]!)) throw new Error('User has already voted')
+    const added = requested.filter(id => !previous.has(id))
+    if (!added.length) return options
+    const next = [...previous, ...added]
+    for (const option of options) {
+      if (added.includes(option.id)) option.votes += 1
     }
-  } else {
-    if (existingVote) {
-      const oldOptionId = (existingVote.optionIds as number[])[0];
-      const oldOption = options.find(o => o.id === oldOptionId);
-      if (oldOption) {
-        oldOption.votes = Math.max(0, oldOption.votes - 1);
-      }
-    }
-
-    const newOptionId = optionIds[0];
-    const newOption = options.find(o => o.id === newOptionId);
-    if (newOption) {
-      newOption.votes += 1;
-    }
-
-    if (existingVote) {
-      await prisma.pollVote.update({
-        where: { id: existingVote.id },
-        data: {
-          optionIds: [newOptionId],
-        },
-      });
-    } else {
-      await prisma.pollVote.create({
-        data: {
-          pollId,
-          userId,
-          optionIds: [newOptionId],
-        },
-      });
-    }
-  }
-
-  await prisma.poll.update({
-    where: { id: pollId },
-    data: {
-      options,
-    },
-  });
-
-  return options;
+    await tx.pollVote.upsert({ where, update: { optionIds: next }, create: { pollId, userId, optionIds: next } })
+    await tx.poll.update({ where: { id: pollId }, data: { options } })
+    return options
+  }, { max_attempts: 10 })
 }
 
 async function removeVote(pollId: string, userId: string, optionId: number) {
-  const poll = await prisma.poll.findUnique({
-    where: { id: pollId },
-  });
-
-  if (!poll) {
-    return null;
-  }
-
-  const existingVote = await prisma.pollVote.findUnique({
-    where: {
-      pollId_userId: {
-        pollId,
-        userId,
-      },
-    },
-  });
-
-  if (!existingVote) {
-    return null;
-  }
-
-  const currentOptionIds = existingVote.optionIds as number[];
-  const newOptionIds = currentOptionIds.filter(id => id !== optionId);
-
-  const options = poll.options as poll_option[];
-  const option = options.find(o => o.id === optionId);
-  if (option) {
-    option.votes = Math.max(0, option.votes - 1);
-  }
-
-  if (newOptionIds.length === 0) {
-    await prisma.pollVote.delete({
-      where: { id: existingVote.id },
-    });
-  } else {
-    await prisma.pollVote.update({
-      where: { id: existingVote.id },
-      data: {
-        optionIds: newOptionIds,
-      },
-    });
-  }
-
-  await prisma.poll.update({
-    where: { id: pollId },
-    data: {
-      options,
-    },
-  });
-
-  return options;
+  return with_serializable_retry(async tx => {
+    const poll = await tx.poll.findUnique({ where: { id: pollId } })
+    if (!poll || poll.ended || poll.endsAt <= new Date()) return null
+    const existing = await tx.pollVote.findUnique({ where: { pollId_userId: { pollId, userId } } })
+    if (!existing) return null
+    const previous = existing.optionIds as number[]
+    if (!previous.includes(optionId)) return null
+    const options = poll.options as poll_option[]
+    const option = options.find(o => o.id === optionId)
+    if (!option) return null
+    const next = previous.filter(id => id !== optionId)
+    option.votes = Math.max(0, option.votes - 1)
+    if (!next.length) await tx.pollVote.delete({ where: { id: existing.id } })
+    else await tx.pollVote.update({ where: { id: existing.id }, data: { optionIds: next } })
+    await tx.poll.update({ where: { id: pollId }, data: { options } })
+    return options
+  }, { max_attempts: 10 })
 }
 
 async function endPoll(messageId: string) {
@@ -362,9 +229,9 @@ async function handlePollReactionAdd(
     }
 
     const optionId = emojiIndex;
-    await vote(poll.id, userId, [optionId], poll.multiVote);
+    const updated = await vote(poll.id, userId, [optionId]);
 
-    return poll;
+    return { ...poll, options: updated };
   } catch (error) {
     logger.warn({ err: safe_error_details(error) }, 'Failed to handle poll reaction add');
     return null;
@@ -395,9 +262,9 @@ async function handlePollReactionRemove(
     }
 
     const optionId = emojiIndex;
-    await removeVote(poll.id, userId, optionId);
+    const updated = await removeVote(poll.id, userId, optionId);
 
-    return poll;
+    return updated ? { ...poll, options: updated } : null;
   } catch (error) {
     logger.warn({ err: safe_error_details(error) }, 'Failed to handle poll reaction remove');
     return null;

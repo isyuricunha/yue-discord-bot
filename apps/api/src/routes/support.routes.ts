@@ -19,6 +19,7 @@ import {
   SupportRoleSyncStatus,
   prisma,
 } from '@yuebot/database'
+import { cursorPage } from '../utils/cursor_page'
 import { validation_error_details } from '../utils/validation_error'
 import { safe_error_details } from '../utils/safe_error'
 import {
@@ -264,8 +265,11 @@ export async function supportRoutes(fastify: FastifyInstance) {
           return reply.code(400).send({ error: 'Select a text or announcement channel in this server' })
         }
         const { permissions } = await get_bot_channel_permissions(guildId, data.channelId, request.log)
-        if (!permissions.viewChannel || !permissions.sendMessages) {
-          return reply.code(400).send({ error: 'Yue needs permission to view the channel and send messages' })
+        if (!permissions.viewChannel || !permissions.sendMessages || !permissions.readMessageHistory) {
+          return reply.code(400).send({ error: 'Yue needs View Channel, Send Messages and Read Message History' })
+        }
+        if (data.pinMessage && !permissions.pinMessages) {
+          return reply.code(400).send({ error: 'Yue needs Pin Messages to pin the goal' })
         }
       } catch (error) {
         request.log.warn({ err: safe_error_details(error), guildId }, 'Failed to validate support goal channel')
@@ -520,8 +524,7 @@ export async function supportRoutes(fastify: FastifyInstance) {
       },
     })
 
-    const page = payments.slice(0, limit)
-    const nextCursor = payments.length > limit ? payments[limit]?.id ?? null : null
+    const { page, nextCursor } = cursorPage(payments, limit)
     return reply.send({ success: true, payments: page.map(serialize_payment), nextCursor })
   })
 
@@ -548,8 +551,7 @@ export async function supportRoutes(fastify: FastifyInstance) {
       ...(parsed.data.cursor ? { cursor: { id: parsed.data.cursor }, skip: 1 } : {}),
     })
 
-    const page = entitlements.slice(0, limit)
-    const nextCursor = entitlements.length > limit ? entitlements[limit]?.id ?? null : null
+    const { page, nextCursor } = cursorPage(entitlements, limit)
     return reply.send({ success: true, entitlements: page.map(serialize_entitlement), nextCursor })
   })
 

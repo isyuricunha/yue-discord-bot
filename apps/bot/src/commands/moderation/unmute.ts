@@ -1,3 +1,4 @@
+import { can_execute_moderation, fetch_moderation_target } from '../../utils/moderation_authorization';
 import { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } from 'discord.js';
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { prisma } from '@yuebot/database';
@@ -32,7 +33,7 @@ export const unmuteCommand: Command = {
     const targetUser = interaction.options.getUser('usuario', true);
 
     try {
-      const targetMember = await interaction.guild.members.fetch(targetUser.id);
+      const targetMember = await fetch_moderation_target(interaction.guild, targetUser.id);
 
       if (!targetMember) {
         await safe_reply_ephemeral(interaction, {
@@ -41,8 +42,13 @@ export const unmuteCommand: Command = {
         return;
       }
 
+      if (!await can_execute_moderation(interaction, targetMember, PermissionFlagsBits.ModerateMembers, targetUser.id)) {
+        await safe_reply_ephemeral(interaction, { content: `${EMOJIS.ERROR} Você não tem permissão para moderar este usuário.` });
+        return;
+      }
+
       // Verificar se o usuário está silenciado
-      if (!targetMember.communicationDisabledUntil) {
+      if (!targetMember.isCommunicationDisabled()) {
         await safe_reply_ephemeral(interaction, {
           content: `${EMOJIS.ERROR} Este usuário não está silenciado!`,
         });
