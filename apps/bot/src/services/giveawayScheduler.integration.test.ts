@@ -51,3 +51,24 @@ test('giveaway message retry keeps stable rendering and does not discard transie
   assert.equal(rendered.length,2)
  }finally{await prisma.guild.delete({where:{id:guildId}})}
 })
+
+
+test('giveaway deliveries reject mismatched guilds or recipients and skip cancelled draws', {skip:process.env.RUN_DATABASE_INTEGRATION!=='1'},async()=>{
+ const guildId=randomUUID(),userId=randomUUID()
+ await prisma.guild.create({data:{id:guildId,name:'Giveaway scope test',ownerId:'owner'}})
+ try{
+  const giveaway=await prisma.giveaway.create({data:{guildId,title:'Test',description:'Test',channelId:'channel',creatorId:'owner',maxWinners:1,endsAt:new Date(0),ended:true}})
+  await prisma.giveawayWinner.create({data:{giveawayId:giveaway.id,userId,username:'Winner'}})
+  const {DiscordDeliveryScheduler}=await import('./discordDeliveryScheduler')
+  let calls=0
+  const lookup=async()=>{calls++;throw Error('unexpected Discord lookup')}
+  const scheduler=new DiscordDeliveryScheduler({guilds:{fetch:lookup},users:{fetch:lookup},channels:{fetch:lookup}} as any) as any
+  const row={id:'delivery',guildId,userId,payload:{giveawayId:giveaway.id,userId}}
+  await assert.rejects(scheduler.deliver({...row,guildId:'other',kind:'giveaway_result'}),/scope_mismatch/)
+  await assert.rejects(scheduler.deliver({...row,userId:'other',kind:'giveaway_winner_dm'}),/scope_mismatch/)
+  await prisma.giveaway.update({where:{id:giveaway.id},data:{cancelled:true}})
+  await scheduler.deliver({...row,kind:'giveaway_result'})
+  await scheduler.deliver({...row,kind:'giveaway_winner_dm'})
+  assert.equal(calls,0)
+ }finally{await prisma.guild.delete({where:{id:guildId}})}
+})

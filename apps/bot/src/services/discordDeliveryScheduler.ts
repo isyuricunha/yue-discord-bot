@@ -271,7 +271,8 @@ export class DiscordDeliveryScheduler {
       where: { id: giveaway_id },
       include: { winners: true },
     })
-    if (!giveaway) return
+    if (!giveaway || !giveaway.ended || giveaway.cancelled) return
+    if (row.guildId !== giveaway.guildId) throw new TerminalDeliveryError('giveaway_delivery_scope_mismatch')
 
     const winners = giveaway.winners
     const results = winners.length === 0
@@ -327,7 +328,8 @@ export class DiscordDeliveryScheduler {
       where: { giveawayId_userId: { giveawayId: giveaway_id, userId: user_id } },
       include: { giveaway: true },
     })
-    if (!winner || winner.notified) return
+    if (!winner || winner.notified || !winner.giveaway.ended || winner.giveaway.cancelled) return
+    if (row.guildId !== winner.giveaway.guildId || row.userId !== winner.userId) throw new TerminalDeliveryError('giveaway_delivery_scope_mismatch')
 
     const guild = await this.client.guilds.fetch(winner.giveaway.guildId).catch(() => null)
     const server_name = guild?.name ?? 'Servidor desconhecido'
