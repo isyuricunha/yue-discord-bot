@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits, EmbedBuilder } from 'discord.js';
 import type { GuildMember } from 'discord.js';
-import { prisma } from '@yuebot/database';
+import { record_warning } from '../../services/warnPersistence';
 import { WarnService } from '../../services/warnService';
 import { logger } from '../../utils/logger';
 import { COLORS, EMOJIS } from '@yuebot/shared';
@@ -87,38 +87,10 @@ export const warnCommand: Command = {
 
       // Registrar warn no banco
       // Incrementar contador de warns
-      const updatedMember = await prisma.guildMember.upsert({
-        where: {
-          userId_guildId: {
-            userId: targetUser.id,
-            guildId: interaction.guildId,
-          },
-        },
-        update: {
-          warnings: {
-            increment: 1,
-          },
-          username: targetUser.username,
-          avatar: targetUser.displayAvatarURL(),
-        },
-        create: {
-          userId: targetUser.id,
-          guildId: interaction.guildId,
-          username: targetUser.username,
-          avatar: targetUser.displayAvatarURL(),
-          joinedAt: targetMember.joinedAt || new Date(),
-          warnings: 1,
-        },
-      });
-
-      await prisma.modLog.create({
-        data: {
-          guildId: interaction.guild.id,
-          userId: targetUser.id,
-          moderatorId: interaction.user.id,
-          action: 'warn',
-          reason: reason,
-        },
+      const updatedMember = await record_warning({
+        guildId: interaction.guildId, userId: targetUser.id, username: targetUser.username,
+        avatar: targetUser.displayAvatarURL(), joinedAt: targetMember.joinedAt || new Date(),
+        moderatorId: interaction.user.id, reason,
       });
 
       await moderationLogService.notify({
