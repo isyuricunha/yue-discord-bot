@@ -1,4 +1,4 @@
-import { SectionIndex } from '../components/ui/section_index'
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -155,8 +155,8 @@ export default function AutorolePage() {
         />
       )}
 
-      <SectionIndex sections={[{"id": "lumen-autorole-enable", "label": "Ativação"}, {"id": "lumen-autorole-rules", "label": "Regras"}, {"id": "lumen-autorole-roles", "label": "Cargos"}]} />
-
+      <WorkspaceTabs label="Autorole" panels={[
+        { id: "rules", label: "Regras de entrada", description: "Ative a automação e defina quando ela deve funcionar.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -219,7 +219,8 @@ export default function AutorolePage() {
           )}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "roles", label: "Cargos", description: "Selecione os cargos entregues aos membros.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div>
@@ -288,6 +289,8 @@ export default function AutorolePage() {
           )}
         </CardContent>
       </Card>
+        </>) }
+      ]} />
     </div>
   )
 }

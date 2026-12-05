@@ -48,15 +48,15 @@ export function FormField({ label, hint, error, children, className }: form_fiel
   })
 
   return (
-    <div className={cn('flex w-full flex-col gap-1.5', className)}>
-      <label htmlFor={child_id} className="text-sm font-medium text-muted-foreground">
+    <div className={cn('lunar-field flex w-full flex-col gap-2', className)}>
+      <label htmlFor={child_id} className="text-sm font-medium text-foreground">
         {label}
       </label>
       {control}
       {sub_text && (
         <span
           id={has_error ? error_id : hint_id}
-          className={cn('text-xs', has_error ? 'text-danger' : 'text-muted-foreground/80')}
+          className={cn('text-xs', has_error ? 'text-danger' : 'text-muted-foreground')}
           role={has_error ? 'alert' : undefined}
         >
           {sub_text}

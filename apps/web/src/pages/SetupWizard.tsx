@@ -1,3 +1,4 @@
+import { WizardSteps } from '../components/ui/wizard_steps'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -509,20 +510,7 @@ export default function SetupWizardPage() {
         </div>
       </div>
 
-      <Card className="border-accent/20">
-        <CardContent className="p-6">
-          <div className="flex items-center justify-between">
-            <div className="text-sm font-medium">Progresso</div>
-            <div className="text-sm text-muted-foreground">{Math.round((step / total_steps) * 100)}%</div>
-          </div>
-          <div className="mt-3 h-2 w-full rounded-full bg-surface/70">
-            <div
-              className="h-2 rounded-full bg-accent transition-all duration-300"
-              style={{ width: `${(step / total_steps) * 100}%` }}
-            />
-          </div>
-        </CardContent>
-      </Card>
+      <WizardSteps step={step} steps={["Tickets", "Boas-vindas", "AutoMod", "Autorole", "Experiência", "Conclusão"]} />
 
       {(is_channels_error ||
         is_roles_error ||

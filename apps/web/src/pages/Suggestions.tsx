@@ -1,4 +1,4 @@
-import { SectionIndex } from '../components/ui/section_index'
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -226,57 +226,8 @@ export default function SuggestionsPage() {
         />
       )}
 
-      <SectionIndex sections={[{"id": "lumen-suggestions-enable", "label": "Configuração"}, {"id": "lumen-suggestions-list", "label": "Sugestões"}, {"id": "lumen-suggestions-top", "label": "Mais votadas"}]} />
-
-      <Card>
-        <CardContent className="space-y-4 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <h2 id="lumen-suggestions-enable" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ativar sugestões</h2>
-              <div className="text-xs text-muted-foreground">Permite que membros enviem sugestões em um canal específico.</div>
-            </div>
-
-            <Switch checked={Boolean(config?.enabled)} onCheckedChange={(checked) => config && set_config({ ...config, enabled: checked })} disabled={is_loading} label="Sugestões habilitadas" />
-          </div>
-
-          {is_loading || !config ? (
-            <Skeleton className="h-24 w-full" />
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div>
-                <div className="text-sm font-medium">Canal de sugestões</div>
-                <div className="mt-1 text-xs text-muted-foreground">Canal onde membros escrevem sugestões (obrigatório se ativado).</div>
-                <div className="mt-2">
-                  <Select value={config.channelId ?? ''} onValueChange={(v) => set_config({ ...config, channelId: v || null })}>
-                    <option value="">Selecione um canal</option>
-                    {text_channels.map((ch) => (
-                      <option key={ch.id} value={ch.id}>
-                        {channel_label(ch)}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
-
-              <div>
-                <div className="text-sm font-medium">Canal de logs (opcional)</div>
-                <div className="mt-1 text-xs text-muted-foreground">Onde o bot envia logs de aceite/negação.</div>
-                <div className="mt-2">
-                  <Select value={config.logChannelId ?? ''} onValueChange={(v) => set_config({ ...config, logChannelId: v || null })}>
-                    <option value="">Desativado</option>
-                    {text_channels.map((ch) => (
-                      <option key={ch.id} value={ch.id}>
-                        {channel_label(ch)}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
+      <WorkspaceTabs label="Sugestões" panels={[
+        { id: "list", label: "Sugestões", description: "Acompanhe as propostas da comunidade.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -356,7 +307,8 @@ export default function SuggestionsPage() {
           )}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "top", label: "Mais votadas", description: "Veja o ranking de sugestões.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -421,6 +373,58 @@ export default function SuggestionsPage() {
           )}
         </CardContent>
       </Card>
+        </>) },
+        { id: "config", label: "Configuração", description: "Configure o canal e o comportamento do módulo.", content: (<>
+      <Card>
+        <CardContent className="space-y-4 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 id="lumen-suggestions-enable" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ativar sugestões</h2>
+              <div className="text-xs text-muted-foreground">Permite que membros enviem sugestões em um canal específico.</div>
+            </div>
+
+            <Switch checked={Boolean(config?.enabled)} onCheckedChange={(checked) => config && set_config({ ...config, enabled: checked })} disabled={is_loading} label="Sugestões habilitadas" />
+          </div>
+
+          {is_loading || !config ? (
+            <Skeleton className="h-24 w-full" />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <div className="text-sm font-medium">Canal de sugestões</div>
+                <div className="mt-1 text-xs text-muted-foreground">Canal onde membros escrevem sugestões (obrigatório se ativado).</div>
+                <div className="mt-2">
+                  <Select value={config.channelId ?? ''} onValueChange={(v) => set_config({ ...config, channelId: v || null })}>
+                    <option value="">Selecione um canal</option>
+                    {text_channels.map((ch) => (
+                      <option key={ch.id} value={ch.id}>
+                        {channel_label(ch)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-sm font-medium">Canal de logs (opcional)</div>
+                <div className="mt-1 text-xs text-muted-foreground">Onde o bot envia logs de aceite/negação.</div>
+                <div className="mt-2">
+                  <Select value={config.logChannelId ?? ''} onValueChange={(v) => set_config({ ...config, logChannelId: v || null })}>
+                    <option value="">Desativado</option>
+                    {text_channels.map((ch) => (
+                      <option key={ch.id} value={ch.id}>
+                        {channel_label(ch)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+        </>) }
+      ]} />
     </div>
   )
 }

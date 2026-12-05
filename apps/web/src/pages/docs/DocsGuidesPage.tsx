@@ -119,9 +119,9 @@ const guides: guide[] = [
 
 export default function DocsGuidesPage() {
   return (
-    <div className="space-y-8">
+    <div className="lunar-guide-library space-y-8">
       {guides.map((guide) => (
-        <section key={guide.id} id={guide.id} className="scroll-mt-20 space-y-3">
+        <section key={guide.id} id={guide.id} className="lunar-guide-section scroll-mt-20 space-y-3">
           <h2 className="text-xl font-semibold tracking-tight">{guide.title}</h2>
           <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">{guide.intro}</p>
           <ul className="space-y-2">

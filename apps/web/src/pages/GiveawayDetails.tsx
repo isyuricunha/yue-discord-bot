@@ -221,12 +221,12 @@ export default function GiveawayDetailsPage() {
       ) : !giveaway ? (
         <EmptyState title="Sorteio não encontrado" description="Verifique se o ID é válido." />
       ) : (
-        <div className="space-y-6">
-          <Card>
+        <div className="lunar-campaign space-y-6">
+          <Card className="lunar-campaign-hero">
             <CardContent className="p-6">
               <div className="flex items-start flex-wrap justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="text-2xl font-semibold tracking-tight">{giveaway.title}</div>
+                  <div className="lumen-page-title">{giveaway.title}</div>
                   <div className="mt-2 text-sm text-muted-foreground">{giveaway.description}</div>
                 </div>
                 <div className="shrink-0">

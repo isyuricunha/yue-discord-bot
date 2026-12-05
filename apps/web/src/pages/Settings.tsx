@@ -102,7 +102,7 @@ export default function SettingsPage() {
 
       <Card className="border-border/80 bg-surface">
         <CardContent className="space-y-6 p-6">
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="lunar-preferences">
             <div>
               <div className="flex items-center gap-2 text-sm font-medium">
                 <Globe className="h-4 w-4 text-accent" />
@@ -131,10 +131,10 @@ export default function SettingsPage() {
                   <Skeleton className="h-11 w-full rounded-xl" />
                 ) : (
                   <Select aria-label="Fuso horário" value={timezone} onValueChange={setTimezone}>
-                    <option value="America/Sao_Paulo">São Paulo (BRT)</option>
-                    <option value="America/New_York">New York (EST)</option>
-                    <option value="Europe/London">London (GMT)</option>
-                    <option value="Asia/Tokyo">Tokyo (JST)</option>
+                    <option value="America/Sao_Paulo">São Paulo</option>
+                    <option value="America/New_York">New York</option>
+                    <option value="Europe/London">London</option>
+                    <option value="Asia/Tokyo">Tokyo</option>
                   </Select>
                 )}
               </div>

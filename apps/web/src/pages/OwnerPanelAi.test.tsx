@@ -50,6 +50,7 @@ describe('OwnerPanelAiPage', () => {
 
   test('renders generic page title and populates initial saved settings', async () => {
     renderComponent()
+    fireEvent.click(screen.getByRole("tab", { name: "Runtime e modelos" }))
 
     await waitFor(() => {
       expect(screen.getByText('Assistente do Painel')).toBeInTheDocument()
@@ -63,6 +64,7 @@ describe('OwnerPanelAiPage', () => {
 
   test('reasoning selector contains exactly six exact values and accessible labels', async () => {
     renderComponent()
+    fireEvent.click(screen.getByRole("tab", { name: "Runtime e modelos" }))
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Configuração de raciocínio' })).toBeInTheDocument()
@@ -103,6 +105,7 @@ describe('OwnerPanelAiPage', () => {
     vi.mocked(axios.put).mockResolvedValue({ data: { success: true } })
 
     renderComponent()
+    fireEvent.click(screen.getByRole("tab", { name: "Runtime e modelos" }))
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Modelo' })).toHaveTextContent(
@@ -135,6 +138,7 @@ describe('OwnerPanelAiPage', () => {
     })
 
     renderComponent()
+    fireEvent.click(screen.getByRole("tab", { name: "Runtime e modelos" }))
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Salvar configuração' })).toBeDisabled()
@@ -143,6 +147,7 @@ describe('OwnerPanelAiPage', () => {
 
   test('model change and reasoning mode change both reset local test status', async () => {
     renderComponent()
+    fireEvent.click(screen.getByRole("tab", { name: "Runtime e modelos" }))
 
     await waitFor(() => {
       expect(screen.getByText('Status do teste local:')).toBeInTheDocument()
@@ -167,6 +172,7 @@ describe('OwnerPanelAiPage', () => {
     vi.mocked(axios.post).mockResolvedValue({ data: { success: true, result: { latencyMs: 42 } } })
 
     renderComponent()
+    fireEvent.click(screen.getByRole("tab", { name: "Runtime e modelos" }))
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Testar runtime' })).toBeInTheDocument()
@@ -185,6 +191,7 @@ describe('OwnerPanelAiPage', () => {
     })
 
     renderComponent()
+    fireEvent.click(screen.getByRole("tab", { name: "Runtime e modelos" }))
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Testar modelo selecionado' })).toBeInTheDocument()

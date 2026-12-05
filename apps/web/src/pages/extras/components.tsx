@@ -19,7 +19,7 @@ export function BackLink() {
 
 export function faq_item(props: faq_item_props) {
   return (
-    <details className="group rounded-xl border border-border/70 bg-surface/40 px-4 py-3">
+    <details className="lunar-faq group rounded-xl border border-border/70 bg-surface/40 px-4 py-3">
       <summary className="cursor-pointer list-none text-sm font-medium text-foreground marker:hidden">
         {props.question}
       </summary>

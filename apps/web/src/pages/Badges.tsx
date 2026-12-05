@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
@@ -174,7 +175,8 @@ export default function BadgesPage() {
         />
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <WorkspaceTabs label="Badges" panels={[
+        { id: "catalog", label: "Catálogo e editor", description: "Selecione uma badge existente ou crie uma nova.", content: (<>
         <Card className="stagger-item min-w-0 overflow-hidden border-accent/20 lg:col-span-2">
           <CardContent className="space-y-4 pt-6">
             <div className="text-sm font-medium">Catálogo</div>
@@ -241,7 +243,6 @@ export default function BadgesPage() {
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
           <Card className="border-accent/20">
             <CardContent className="space-y-4 pt-6">
               <div className="flex items-center justify-between gap-3">
@@ -358,7 +359,8 @@ export default function BadgesPage() {
               </div>
             </CardContent>
           </Card>
-
+        </>) },
+        { id: "grants", label: "Concessões", description: "Conceda ou remova badges de usuários.", content: (<>
           <Card className="border-accent/20">
             <CardContent className="space-y-4 pt-6">
               <div className="text-sm font-semibold">Conceder badge</div>
@@ -415,7 +417,8 @@ export default function BadgesPage() {
               </Button>
             </CardContent>
           </Card>
-
+        </>) },
+        { id: "holders", label: "Portadores", description: "Consulte os usuários que possuem uma badge.", content: (<>
           <Card className="border-accent/20">
             <CardContent className="space-y-4 pt-6">
               <div className="text-sm font-semibold">Portadores (admin)</div>
@@ -479,8 +482,8 @@ export default function BadgesPage() {
               )}
             </CardContent>
           </Card>
-        </div>
-      </div>
+        </>) }
+      ]} />
     </div>
   )
 }

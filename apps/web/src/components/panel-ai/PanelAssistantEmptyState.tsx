@@ -18,12 +18,12 @@ type PanelAssistantEmptyStateProps = {
 
 export function PanelAssistantEmptyState({ guildName, quickPrompts, explainPrompts = [], className, disabled = false }: PanelAssistantEmptyStateProps) {
   return (
-    <div className={cn('flex flex-1 flex-col items-center justify-center px-4 py-8', className)}>
+    <div className={cn('lunar-assistant-start flex flex-1 flex-col items-center justify-center px-4 py-8', className)}>
       <div className="mb-4 grid h-14 w-14 place-items-center rounded-full bg-accent/10 text-accent">
         <Sparkles className="h-7 w-7" />
       </div>
 
-      <div className="mb-2 text-lg font-semibold text-strong">
+      <div className="mb-2 lumen-page-title text-strong">
         {guildName ? `Olá, ${guildName}!` : 'Olá!'}
       </div>
 
@@ -32,7 +32,7 @@ export function PanelAssistantEmptyState({ guildName, quickPrompts, explainPromp
       </p>
 
       {quickPrompts.length > 0 && (
-        <div className="flex flex-wrap justify-center gap-2">
+        <div className="lunar-prompt-grid">
           {quickPrompts.map((prompt, idx) => (
             <Button
               key={idx}
@@ -40,7 +40,7 @@ export function PanelAssistantEmptyState({ guildName, quickPrompts, explainPromp
               size="sm"
               onClick={prompt.onClick}
               disabled={disabled}
-              className="rounded-full text-xs"
+              className="min-h-11 whitespace-normal text-left text-xs"
             >
               {prompt.label}
             </Button>
@@ -53,7 +53,7 @@ export function PanelAssistantEmptyState({ guildName, quickPrompts, explainPromp
           <div className="mb-2 text-center text-[11px] font-mono uppercase tracking-wide text-muted-foreground">
             Explique uma configuração
           </div>
-          <div className="flex flex-wrap justify-center gap-2">
+          <div className="lunar-prompt-grid">
             {explainPrompts.map((prompt, idx) => (
               <Button
                 key={idx}

@@ -27,3 +27,19 @@ Accessibility references: https://www.w3.org/WAI/tutorials/forms/grouping/ and h
 The rejected flat layout was replaced with the approved moonlit design: a permanent desktop navigation rail, searchable module overlay on mobile and desktop, a global header, serif titles, deep charcoal panels, lime highlights, and local WebP artwork cropped from the approved concept. The two background assets contain only decorative scenery (no embedded UI), total 24,172 bytes, and are served locally. The server dashboard uses the existing guild stats and public bot stats endpoints; chart values, moderation distribution and recent actions come from those responses. Unavailable metrics are not fabricated. The old owner-only route filtering and all module destinations remain in place.
 
 The authenticated QA fixture uses synthetic data and does not contact Discord or production; it checks all three viewport sizes and verifies artwork responses, the server metric, chart, sidebar navigation, and existing module behavior. Live authentication and real-data checks remain pending.
+
+
+## Lunar task-workspace redesign (December 2026)
+
+The approved lunar artwork, palette and navigation remain the visual foundation. This pass changes the task architecture rather than replacing the backend: focused workspaces for configuration, moderation, community operations, financial records, and owner administration; split editors and previews; step indicators reflecting actual wizard steps; compact mobile layouts; native interactive controls; and distinct reading surfaces for docs and Extras.
+
+Workspace tabs keep panels mounted to preserve local drafts, while hidden panels are excluded from interaction. Keyboard navigation uses roving focus and manual activation (arrow keys, Home/End, Enter/Space). See the [WAI-ARIA tabs pattern](https://www.w3.org/WAI/ARIA/apg/patterns/tabs/). This is not a claim of full WCAG conformance.
+
+### Verification
+
+- Frontend type-check, ESLint, theme guard, Vitest (201 tests) and Knip.
+- Production Vite bundle tested in Chromium at 1440, 768 and 375 px with hermetic read-only API fixtures. Baseline covers login, privacy, documentation navigation, Extras, dashboard, guild dashboard, Atlas, AutoMod, Members, Support, Settings and Welcome.
+- Extended smoke checks cover AntiRaid, HoneyPot, ModLogs, CustomCommands, KeywordTriggers, AuditLogs, Commands, Giveaways, CreateGiveaway, XP, Autorole, Tickets, Suggestions, ReactionRoles, Starboard, FreeGames, SetupWizard, Moderation, Assistant, Overview, Badges, FanArts, Economy, Coinflip, Owner and OwnerPanelAi, including visible task panels and horizontal overflow.
+- Real issues discovered: mobile owner announcement actions and model configuration overflow. Fixed wrapping and workspace min-content sizing, then reran all three viewports.
+- Run `node scripts/visual-qa.mjs` from apps/web after building, with Chromium installed for Playwright. Optional `VISUAL_QA_VIEWPORT=mobile|tablet|desktop` and `VISUAL_QA_ROUTE=/owner/panel-ai` select a viewport and an extended route. Baseline remains active.
+- Fixtures do not prove live Discord OAuth, mutation success, provider connectivity, financial reconciliation, populated records for every module, or full visual/accessibility coverage. Additional fixtures cover the active music player, individual member and giveaway details, public entry editor, Terms, and individual documentation/Extras subpages. All three viewport runs completed successfully. Token login is development-only. No production changes were made by this pass.

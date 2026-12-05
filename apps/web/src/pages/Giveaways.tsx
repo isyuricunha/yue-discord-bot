@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -109,6 +110,65 @@ export default function GiveawaysPage() {
         </Button>
       </PageHeader>
 
+      <WorkspaceTabs label="Sorteios" panels={[
+        { id: "list", label: "Campanhas", description: "Acompanhe os sorteios ativos e finalizados.", content: (<>
+      {is_giveaways_error ? (
+        <ErrorState
+          title="Erro ao carregar sorteios"
+          description="Não foi possível buscar a lista de sorteios."
+          onAction={() => void refetch_giveaways()}
+        />
+      ) : isLoading ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-6">
+                <Skeleton className="h-5 w-1/2" />
+                <Skeleton className="mt-3 h-4 w-2/3" />
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  <Skeleton className="h-10" />
+                  <Skeleton className="h-10" />
+                  <Skeleton className="h-10" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : giveaways.length === 0 ? (
+        <EmptyState title="Nenhum sorteio criado" description="Crie um sorteio para começar." />
+      ) : (
+        <>
+          {activeGiveaways.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Clock className="h-4 w-4 text-accent" />
+                <span>Sorteios ativos ({activeGiveaways.length})</span>
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {activeGiveaways.map((giveaway: Giveaway) => (
+                  <GiveawayCard key={giveaway.id} giveaway={giveaway} guildId={guildId!} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {endedGiveaways.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <CheckCircle className="h-4 w-4 text-muted-foreground" />
+                <span>Sorteios finalizados ({endedGiveaways.length})</span>
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {endedGiveaways.map((giveaway: Giveaway) => (
+                  <GiveawayCard key={giveaway.id} giveaway={giveaway} guildId={guildId!} />
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+        </>) },
+        { id: "config", label: "Canal de sorteios", description: "Escolha o canal e consulte as opções de criação.", content: (<>
       <Card className="border-accent/20">
         <CardContent className="p-6 text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">Dica:</span> você pode criar sorteios via Web ou usar <span className="font-mono text-foreground">/sorteio-wizard</span> no Discord.
@@ -169,62 +229,8 @@ export default function GiveawaysPage() {
           </div>
         </CardContent>
       </Card>
-
-      {is_giveaways_error ? (
-        <ErrorState
-          title="Erro ao carregar sorteios"
-          description="Não foi possível buscar a lista de sorteios."
-          onAction={() => void refetch_giveaways()}
-        />
-      ) : isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Card key={i}>
-              <CardContent className="p-6">
-                <Skeleton className="h-5 w-1/2" />
-                <Skeleton className="mt-3 h-4 w-2/3" />
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  <Skeleton className="h-10" />
-                  <Skeleton className="h-10" />
-                  <Skeleton className="h-10" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : giveaways.length === 0 ? (
-        <EmptyState title="Nenhum sorteio criado" description="Crie um sorteio para começar." />
-      ) : (
-        <>
-          {activeGiveaways.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <Clock className="h-4 w-4 text-accent" />
-                <span>Sorteios ativos ({activeGiveaways.length})</span>
-              </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {activeGiveaways.map((giveaway: Giveaway) => (
-                  <GiveawayCard key={giveaway.id} giveaway={giveaway} guildId={guildId!} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {endedGiveaways.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <CheckCircle className="h-4 w-4 text-muted-foreground" />
-                <span>Sorteios finalizados ({endedGiveaways.length})</span>
-              </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {endedGiveaways.map((giveaway: Giveaway) => (
-                  <GiveawayCard key={giveaway.id} giveaway={giveaway} guildId={guildId!} />
-                ))}
-              </div>
-            </div>
-          )}
-        </>
-      )}
+        </>) }
+      ]} />
     </ModuleLayout>
   )
 }

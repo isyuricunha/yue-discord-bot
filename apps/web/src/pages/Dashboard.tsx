@@ -78,11 +78,11 @@ export default function DashboardPage() {
       <Seo />
       <div className="mx-auto w-full max-w-7xl space-y-6">
         {/* Header de boas-vindas */}
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <header className="lunar-home-hero flex flex-col gap-4">
           <div>
-            <div className="lumen-page-title">
+            <h1 className="lumen-page-title">
               {greeting}, {user?.username ?? 'Administrador'}
-            </div>
+            </h1>
             <div className="mt-1 text-sm text-muted-foreground">
               {user?.isOwner
                 ? 'Você está em modo owner - acesso total aos servidores onde o bot está instalado.'
@@ -122,11 +122,11 @@ export default function DashboardPage() {
               <span>Adicionar servidor</span>
             </Button>
           </div>
-        </div>
+        </header>
 
         {/* Stats do bot */}
         <div
-          className="grid grid-cols-2 gap-6 border-b border-border pb-6"
+          className="lunar-home-stats grid grid-cols-2 gap-4"
           role="region"
           aria-label="Estatísticas do bot"
           aria-live="polite"
@@ -147,6 +147,7 @@ export default function DashboardPage() {
           />
         </div>
 
+        <div className="flex items-baseline justify-between gap-3"><h2 className="lunar-section-title">Seus servidores</h2><span className="text-sm text-muted-foreground">{isLoading ? "Carregando…" : (filteredGuilds?.length ?? 0) + " disponíveis"}</span></div>
         {isLoading ? (
           <SkeletonDashboard />
         ) : (

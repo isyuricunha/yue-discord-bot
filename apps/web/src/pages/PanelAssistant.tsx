@@ -100,7 +100,7 @@ export default function PanelAssistantPage() {
   const hasMessages = messages.length > 0
 
   return (
-    <div className="lumen-conversation flex min-h-0 flex-col">
+    <div className="lunar-chat-room lumen-conversation flex min-h-0 flex-col">
       <div className="lumen-conversation-header shrink-0 px-4 py-4 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -109,7 +109,7 @@ export default function PanelAssistantPage() {
             </span>
             <div>
               <h1 className="lumen-page-title text-foreground">Ella</h1>
-              <div className="text-sm text-muted-foreground">Assistente deste servidor</div>
+              <div className="text-sm text-muted-foreground">Seu espaço de conversa e ações neste servidor</div>
             </div>
           </div>
           <Button
@@ -133,7 +133,7 @@ export default function PanelAssistantPage() {
             aria-modal="true"
             aria-labelledby={dialogTitleId}
             aria-describedby={dialogDescriptionId}
-            className="mt-3 flex items-center gap-3 rounded-lg border border-border/60 bg-surface-raised px-4 py-3 text-sm"
+            className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-surface-raised px-4 py-3 text-sm"
           >
             <span id={dialogTitleId} className="sr-only">Encerrar conversa</span>
             <span id={dialogDescriptionId} className="text-muted-foreground">
@@ -205,7 +205,7 @@ export default function PanelAssistantPage() {
             loading={operation === 'sending' || operation === 'retrying' || operation === 'confirming-sensitive'}
             className="shadow-innerBorder"
           />
-          <div className="mt-1.5 px-1 text-[11px] text-muted-foreground/50">
+          <div className="mt-2 px-1 text-xs text-muted-foreground">
             Enter para enviar · Shift+Enter para quebrar linha
           </div>
         </div>

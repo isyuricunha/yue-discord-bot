@@ -132,7 +132,7 @@ export default function EconomyPage() {
             Atualizar
           </Button>
 
-          <Card className="border-accent/20 min-w-[220px]">
+          <Card className="lunar-wallet border-accent/20 min-w-[220px]">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
@@ -161,7 +161,7 @@ export default function EconomyPage() {
         />
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="lunar-studio-split">
         <Card className="stagger-item">
           <CardHeader className="space-y-1">
             <div className="flex items-center gap-2">

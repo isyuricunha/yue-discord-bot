@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
@@ -134,7 +135,8 @@ export default function FanArtsPage() {
         />
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <WorkspaceTabs label="Fan Arts" panels={[
+        { id: "gallery", label: "Galeria", description: "Explore as obras aprovadas da comunidade.", content: (<>
         <Card className="stagger-item border-accent/20 lg:col-span-2">
           <CardContent className="space-y-4 pt-6">
             <div className="text-sm font-medium">Aprovadas</div>
@@ -146,11 +148,11 @@ export default function FanArtsPage() {
                 ))}
               </div>
             ) : approved.length === 0 ? (
-              <div className="max-h-[500px] overflow-y-auto">
+              <div className="">
                 <EmptyState title="Nenhuma fan art aprovada" description="As fan arts aprovadas aparecerão aqui." />
               </div>
             ) : (
-              <div className="max-h-[500px] overflow-y-auto grid grid-cols-1 gap-3 md:grid-cols-2">
+              <div className="lunar-gallery-grid grid grid-cols-1 gap-3 md:grid-cols-2">
                 {approved.map((fa) => (
                   <a
                     key={fa.id}
@@ -162,14 +164,14 @@ export default function FanArtsPage() {
                     <div className="aspect-video w-full overflow-hidden bg-black/10">
                       <img
                         src={fa.imageUrl}
-                        alt={fa.title ?? fa.id}
+                        loading="lazy" decoding="async" alt={fa.title ?? fa.id}
                         className="h-full w-full object-cover transition-opacity group-hover:opacity-90"
                       />
                     </div>
                     <div className="space-y-1 p-4">
                       <div className="flex items-center justify-between gap-2">
                         <div className="truncate text-sm font-semibold">{fa.title ?? 'Sem título'}</div>
-                        <Badge variant="accent">approved</Badge>
+                        <Badge variant="accent">Aprovada</Badge>
                       </div>
                       <div className="text-xs text-muted-foreground">{fa.user.username ?? fa.user.id}</div>
                     </div>
@@ -179,7 +181,8 @@ export default function FanArtsPage() {
             )}
           </CardContent>
         </Card>
-
+        </>) },
+        { id: "review", label: "Revisão", description: "Selecione uma obra pendente e revise seu conteúdo.", content: (<>
         <div className="space-y-6">
           <Card className="border-accent/20">
             <CardContent className="space-y-4 pt-6">
@@ -212,7 +215,7 @@ export default function FanArtsPage() {
                           <div className="truncate text-sm font-semibold">{fa.title ?? 'Sem título'}</div>
                           <div className="truncate text-xs text-muted-foreground">{fa.user.username ?? fa.user.id}</div>
                         </div>
-                        <Badge variant="neutral">pending</Badge>
+                        <Badge variant="neutral">Pendente</Badge>
                       </div>
                     </button>
                   ))}
@@ -271,7 +274,8 @@ export default function FanArtsPage() {
             </CardContent>
           </Card>
         </div>
-      </div>
+        </>) }
+      ]} />
     </div>
   )
 }

@@ -18,7 +18,7 @@ export default function ExtrasAboutPage() {
   const invite_url = client_id ? build_invite_url(client_id) : null
 
   return (
-    <div className="space-y-6">
+    <article className="lunar-reading-article space-y-6">
       <BackLink />
       <div>
         <h1 className="lumen-page-title">Sobre a Yue</h1>
@@ -29,7 +29,7 @@ export default function ExtrasAboutPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Começando</div>
+          <h2 className="lunar-reading-heading">Começando</h2>
           <div className="mt-1 text-sm text-muted-foreground">
             A Yue é um bot para Discord com foco em utilidades, personalização e módulos para servidores.
           </div>
@@ -67,7 +67,7 @@ export default function ExtrasAboutPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">FAQ</div>
+          <h2 className="lunar-reading-heading">FAQ</h2>
           <div className="mt-1 text-sm text-muted-foreground">Respostas rápidas para dúvidas comuns.</div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -136,6 +136,6 @@ export default function ExtrasAboutPage() {
           })}
         </CardContent>
       </Card>
-    </div>
+    </article>
   )
 }

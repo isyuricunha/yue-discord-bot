@@ -1,4 +1,4 @@
-import { SectionIndex } from '../components/ui/section_index'
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -195,8 +195,8 @@ export default function StarboardPage() {
         />
       )}
 
-      <SectionIndex sections={[{"id": "lumen-starboard-enable", "label": "Configuração"}, {"id": "lumen-starboard-posts", "label": "Posts"}]} />
-
+      <WorkspaceTabs label="Starboard" panels={[
+        { id: "config", label: "Configuração", description: "Escolha o canal e os critérios para destacar mensagens.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -263,7 +263,8 @@ export default function StarboardPage() {
           )}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "posts", label: "Publicações", description: "Consulte as mensagens destacadas.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div>
@@ -323,6 +324,8 @@ export default function StarboardPage() {
           )}
         </CardContent>
       </Card>
+        </>) }
+      ]} />
     </ModuleLayout>
   )
 }

@@ -21,6 +21,7 @@ async function fixture(context, authenticated) {
     const url = new URL(route.request().url())
     if (url.origin !== base) return route.abort()
     const path = url.pathname
+    if (path.startsWith('/api/') && route.request().method() !== 'GET') return route.fulfill({status:405,json:{error:'Read-only visual fixture'}})
     if (path === '/env.js') return route.fulfill({ contentType:'application/javascript', body:'window.__ENV__ = {apiUrl: "https://luminous.test", discordClientId: "10000"}' })
     if (path === '/api/auth/me') return route.fulfill(authenticated ? {json:user} : {status:401,json:{error:'Unauthorized'}})
     if (path === '/api/bot/stats') return route.fulfill({json:{servers:12,users:4321,version:'1.0.0'}})
@@ -38,6 +39,58 @@ async function fixture(context, authenticated) {
     if (path === '/api/guilds/10002/roles') return route.fulfill({json:{roles:[]}})
     if (path === '/api/guilds/10002/settings-config') return route.fulfill({json:{success:true,config:{locale:'pt-BR',timezone:'America/Sao_Paulo',prefix:'!'}}})
     if (path === '/api/guilds/10002/welcome-config') return route.fulfill({json:{success:true,config:{welcomeChannelId:null,leaveChannelId:null,welcomeMessage:'Olá!',leaveMessage:'Até logo!'}}})
+    const giveaway = {id:'qa-giveaway',publicId:'qa-giveaway',title:'Sorteio de demonstração',description:'Prêmios da comunidade',channelId:'10003',messageId:null,maxWinners:1,format:'list',availableItems:['Prêmio A','Prêmio B'],minChoices:1,maxChoices:2,endsAt:'2027-01-01T00:00:00Z',ended:false,cancelled:false,requiredRoleIds:[],roleChances:[],createdAt:'2026-12-01T00:00:00Z',entries:[],winners:[]}
+    if (path === '/api/guilds/10002/giveaways/qa-giveaway') return route.fulfill({json:{success:true,giveaway}})
+    if (path === '/api/giveaway-entry-edit/qa-token') return route.fulfill({json:{success:true,giveaway,tokenExpiresAt:'2027-01-01T00:00:00Z',entry:{userId:'10011',username:'Membro Alfa',choices:['Prêmio A']},availableItems:giveaway.availableItems}})
+    if (path === '/api/guilds/10002/members/10011') return route.fulfill({json:{success:true,member:{id:'1',guildId:'10002',userId:'10011',username:'Membro Alfa',avatar:null,joinedAt:'2026-12-01T00:00:00Z',warnings:2,notes:'Nota de teste',modLogs:[]}}})
+    if (path === '/api/guilds/10002/music') return route.fulfill({json:{hasSession:true,playing:true,paused:false,volume:60,current:{title:'Faixa de demonstração',uri:'https://luminous.test/demo',author:'Artista de teste',duration:200000,position:50000,thumbnail:null},queue:[]}})
+    const guildFixtures = {
+      'antiraid-config': {config:{enabled:false,joinThreshold:10,joinTimeWindow:60,action:'mute',exemptRoles:[]}},
+      'autorole-config': {config:{enabled:false,delaySeconds:0,onlyAfterFirstMessage:false},roleIds:[]},
+      'free-games-config': {config:{isEnabled:true,channelId:null,roleIds:[],platforms:[],giveawayTypes:[]}},
+      'ticket-config': {config:{enabled:false,supportRoleIds:[],categoryId:null}},
+      tickets: {tickets:[],nextCursor:null},
+      'suggestion-config': {config:{enabled:false,channelId:null}},
+      suggestions: {suggestions:[],nextCursor:null},
+      'suggestions/top': {suggestions:[]},
+      'starboard-config': {config:{enabled:false,channelId:null,threshold:3}},
+      'starboard/posts': {posts:[],nextCursor:null},
+      'xp-config': {config:{enabled:false},rewards:[]},
+      'xp-me': {xp:0,level:0,position:null},
+      'xp-leaderboard': {leaderboard:[],total:0},
+      'modlog-config': {config:{modLogChannelId:null}},
+      'announcement-config': {config:{}},
+      modlogs: {logs:[],total:0},
+      'honeypot-config': {config:{channelId:null}},
+      'giveaway-config': {config:{}},
+      giveaways: {giveaways:[]},
+      'custom-commands': {commands:[]},
+      triggers: {triggers:[]},
+      'reaction-roles/panels': {panels:[]},
+      audit: {logs:[]},
+      commands: {slashCommands:[],contextMenuCommands:[]},
+      'commands-config': {overrides:[]}
+    }
+    const suffix=path.replace('/api/guilds/10002/','')
+    if (path.startsWith('/api/guilds/10002/') && Object.hasOwn(guildFixtures,suffix)) return route.fulfill({json:{success:true,...guildFixtures[suffix]}})
+    const globalFixtures={
+      '/api/xp/global-me':{xp:0,level:0,position:null},
+      '/api/xp/global-leaderboard':{leaderboard:[],total:0},
+      '/api/economy/me':{balance:'1000'},
+      '/api/economy/transactions':{transactions:[],total:0},
+      '/api/coinflip/stats/me':{played:0,wins:0,losses:0},
+      '/api/coinflip/games':{games:[],total:0},
+      '/api/badges':{badges:[]},
+      '/api/fanarts':{fanArts:[],total:0},
+      '/api/fanarts/pending':{fanArts:[],total:0},
+      '/api/owner/guilds/blocked':{blockedGuildIds:[]},
+      '/api/owner/diagnostics':{guilds:[],internalBotApi:{status:'up'}},
+      '/api/owner/bot/presence':{presence:{status:'online',activities:[]}},
+      '/api/owner/bot/app-description':{appDescription:null},
+      '/api/owner/panel-ai':{settings:{},catalog:{models:[],refreshing:false},runtimes:{customProviderConfigured:false}},
+      '/api/owner/panel-ai/metrics':{}
+    }
+    if (Object.hasOwn(globalFixtures,path)) return route.fulfill({json:{success:true,...globalFixtures[path]}})
     if (path.startsWith('/api/')) return route.fulfill({status:404,json:{error:'No fixture for endpoint'}})
     const candidate = resolve(dist, '.'+path)
     if (!candidate.startsWith(resolve(dist)+sep) && candidate !== resolve(dist)) return route.abort()
@@ -49,6 +102,7 @@ const opts = process.env.CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROM
 const browser = await chromium.launch({headless:true,...opts})
 try {
   for (const [width,height,label] of [[1440,900,'desktop'],[768,900,'tablet'],[375,812,'mobile']]) {
+    if (process.env.VISUAL_QA_VIEWPORT && process.env.VISUAL_QA_VIEWPORT !== label) continue
     const context = await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'})
     try {
       await fixture(context,false)
@@ -78,6 +132,17 @@ try {
       await page.getByRole('heading',{name:'Extras',exact:true}).waitFor()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Extras overflow '+label)
       await page.screenshot({path:resolve(out,'extras-'+label+'.png')})
+      for(const path of ['/termos','/docs/comandos','/docs/guias','/extras/sobre','/extras/moderacao','/extras/placeholders','/extras/apelo-de-ban','/giveaways/entry/qa-token']){
+        await page.goto(base+path)
+        await page.locator('main').waitFor()
+        await page.locator('main h1, main h2').first().waitFor()
+        await page.waitForLoadState('networkidle')
+        if(path.startsWith('/giveaways/entry/')) await page.getByText('Sorteio de demonstração',{exact:true}).first().waitFor()
+        assert.equal(new URL(page.url()).pathname,path)
+        assert.ok(await page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Public route overflow '+path+' '+label)
+        await page.screenshot({path:resolve(out,'public'+path.replaceAll('/','-')+'-'+label+'.png')})
+        console.log('PASS public route '+path+' '+label)
+      }
       assert.deepEqual(errors,[])
       console.log('PASS public login, privacy, tokens, reduced motion '+label)
     } finally { await context.close() }
@@ -93,7 +158,7 @@ try {
       page.on('pageerror',e=>errors.push(e.message))
       page.on('dialog', dialog=>dialog.accept())
       await page.goto(base)
-      await page.getByRole('button',{name:'Abrir configurações do servidor Comunidade de teste'}).waitFor()
+      await page.getByRole('link',{name:'Abrir configurações do servidor Comunidade de teste'}).waitFor()
       const trigger=page.getByRole('button',{name:'Abrir menu de navegação'})
       assert.ok(await trigger.isVisible())
       await page.screenshot({path:resolve(out,'dashboard-'+label+'.png')})
@@ -108,7 +173,7 @@ try {
       await atlas.waitFor({state:'hidden'})
       assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Focus was not restored '+label)
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Dashboard overflow '+label)
-      await page.getByRole('button',{name:'Abrir configurações do servidor Comunidade de teste'}).click()
+      await page.getByRole('link',{name:'Abrir configurações do servidor Comunidade de teste'}).click()
       await page.getByRole('heading',{name:'Painel do Servidor'}).waitFor()
       await page.getByRole('heading',{name:'Comunidade de teste'}).waitFor()
       await page.locator('.lunar-metric').getByText('3.742',{exact:true}).waitFor()
@@ -148,23 +213,60 @@ try {
         }
         if (route==='automod') {
           await page.getByText(ready,{exact:true}).waitFor()
-          const index=page.getByRole('navigation',{name:'Seções desta página'})
+          const index=page.getByRole('tablist',{name:'AutoMod'})
           const input=page.getByPlaceholder('Digite uma palavra...')
           await input.fill('rascunho')
-          await index.getByRole('button',{name:'CAPS',exact:true}).click()
-          assert.ok(await page.locator('#lumen-automod-caps').evaluate(el=>el===document.activeElement))
+          await index.getByRole('tab',{name:'CAPS',exact:true}).click()
+          assert.ok(await page.getByRole('tabpanel',{name:'CAPS'}).isVisible())
+          assert.ok(!(await input.isVisible()))
+          await index.getByRole('tab',{name:'Palavras',exact:true}).click()
           assert.equal(await input.inputValue(),'rascunho')
           await page.evaluate(()=>document.querySelector('.scrollbar-yue').scrollTop=0)
         }
         if (route==='support') {
+          await page.getByRole('tab',{name:'Meta da comunidade'}).click()
           await page.getByRole('progressbar',{name:'Progresso da meta'}).waitFor()
           assert.equal(await page.getByRole('progressbar',{name:'Progresso da meta'}).getAttribute('aria-valuenow'),'34')
-          await page.getByRole('navigation',{name:'Seções desta página'}).getByRole('button',{name:'Pagamentos',exact:true}).click()
-          assert.ok(await page.locator('#lumen-support-payments').evaluate(el=>el===document.activeElement))
+          await page.getByRole('tab',{name:'Histórico financeiro'}).click()
+          assert.ok(await page.getByRole('tabpanel',{name:'Histórico financeiro'}).isVisible())
+          await page.getByRole('tab',{name:'Meta da comunidade'}).click()
           await page.evaluate(()=>document.querySelector('.scrollbar-yue').scrollTop=0)
         }
         assert.ok(await page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Main overflow '+route+' '+label)
         await page.screenshot({path:resolve(out,route+'-'+label+'.png')})
+      }
+      // Broad route smoke: wait for actual route content and fixture queries, exercise every tab.
+      for (const route of [
+        'antiraid','honeypot','modlogs','custom-commands','keyword-triggers','audit','commands',
+        'giveaways','giveaways/create','xp','autorole','tickets','suggestions','reaction-roles',
+        'starboard','free-games','setup','moderation','assistant','overview','music','members/10011','giveaways/qa-giveaway',
+        '/badges','/fanarts','/economy','/coinflip','/owner','/owner/panel-ai'
+      ]) {
+        if(process.env.VISUAL_QA_ROUTE && route!==process.env.VISUAL_QA_ROUTE) continue
+        const path=route.startsWith('/')?route:'/guild/10002/'+route
+        await page.goto(base+path)
+        await page.locator('main').waitFor()
+        await page.locator('main h1, main h2').first().waitFor()
+        await page.waitForLoadState('networkidle')
+        if(route==='music') await page.getByText('Faixa de demonstração',{exact:true}).waitFor()
+        if(route==='members/10011') await page.getByText('Membro Alfa',{exact:true}).first().waitFor()
+        if(route==='giveaways/qa-giveaway') await page.getByText('Sorteio de demonstração',{exact:true}).first().waitFor()
+        const tabs=page.locator('main [role=tablist] [role=tab]')
+        const count=await tabs.count()
+        for(let i=0;i<count;i++){
+          const tab=tabs.nth(i)
+          await tab.click()
+          assert.equal(await tab.getAttribute('aria-selected'),'true',path)
+          const panelId=await tab.getAttribute('aria-controls')
+          assert.ok(await page.locator('[id='+JSON.stringify(panelId)+']').isVisible(),path)
+          assert.ok(await page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Tab overflow '+path+' '+label+' '+i)
+        }
+        if(count) await tabs.first().click()
+        assert.equal(new URL(page.url()).pathname,path,'Unexpected redirect')
+        assert.ok(await page.locator('main').evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Route overflow '+path+' '+label)
+        assert.deepEqual(errors,[],path)
+        await page.screenshot({path:resolve(out,'route-'+route.replaceAll('/','-')+'-'+label+'.png')})
+        console.log('PASS route '+path+' '+label+' tabs='+count)
       }
       assert.deepEqual(errors,[])
       console.log('PASS authenticated fixture dashboard, atlas, Escape and focus '+label)

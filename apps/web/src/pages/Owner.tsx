@@ -1,4 +1,4 @@
-import { SectionIndex } from '../components/ui/section_index'
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -409,8 +409,8 @@ export default function OwnerPage() {
         <Button type="button" variant="outline" onClick={() => navigate('/owner/panel-ai')}>Ella no Painel</Button>
       </div>
 
-      <SectionIndex sections={[{"id": "lumen-owner-diagnostics", "label": "Diagnósticos"}, {"id": "lumen-owner-presence", "label": "Presença"}, {"id": "lumen-owner-bio", "label": "Bio"}, {"id": "lumen-owner-announcement", "label": "Anúncio"}]} />
-
+      <WorkspaceTabs label="Administração" panels={[
+        { id: "diagnostics", label: "Diagnósticos", description: "Acompanhe o estado dos serviços.", content: (<>
       <Card className="border-accent/20">
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -476,7 +476,8 @@ export default function OwnerPage() {
           ) : null}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "identity", label: "Identidade do bot", description: "Gerencie a presença e a descrição pública.", content: (<>
       <Card className="border-accent/20">
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -588,7 +589,8 @@ export default function OwnerPage() {
           <div className="text-xs text-muted-foreground">{app_description.trim().length}/4000</div>
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "announcement", label: "Comunicados", description: "Prepare e revise anúncios antes de publicar.", content: (<>
       <Card className="border-accent/20">
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -598,7 +600,7 @@ export default function OwnerPage() {
                 Envia uma mensagem para as guilds filtradas. Preview é obrigatório.
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -712,7 +714,8 @@ export default function OwnerPage() {
           )}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "guilds", label: "Servidores", description: "Consulte e gerencie os servidores da instalação.", content: (<>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative w-full sm:max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -940,6 +943,8 @@ export default function OwnerPage() {
           </CardContent>
         </Card>
       )}
+        </>) }
+      ]} />
     </div>
   )
 }

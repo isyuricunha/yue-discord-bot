@@ -52,7 +52,7 @@ export default function OverviewPage() {
   const is_error = isGuildError || isStatsError
 
   return (
-    <div className="lumen-workspace lumen-insights mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-insights lunar-analytics mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}`)} className="h-11 lg:h-10">
@@ -144,7 +144,7 @@ export default function OverviewPage() {
       </Card>
 
       {is_loading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="lunar-kpi-grid">
           {Array.from({ length: 4 }).map((_, i) => (
             <Card key={i}>
               <CardContent className="p-6">
@@ -155,7 +155,7 @@ export default function OverviewPage() {
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="lunar-kpi-grid">
           <Card className="stagger-item">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
@@ -202,7 +202,7 @@ export default function OverviewPage() {
       {!is_loading && stats?.chartData && stats.chartData.length > 0 && (
         <Suspense
           fallback={
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="lunar-analytics-grid">
               {[0, 1].map((index) => (
                 <Card key={index}>
                   <CardContent className="p-6">

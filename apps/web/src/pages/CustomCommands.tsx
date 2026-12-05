@@ -148,8 +148,8 @@ export default function CustomCommandsPage() {
 
       <SectionIndex sections={[{"id": "lumen-customcommands-create", "label": "Criar"}, {"id": "lumen-customcommands-active", "label": "Comandos ativos"}]} />
 
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
-        <Card className="stagger-item border-accent/20 lg:col-span-2 h-fit">
+      <div className="lunar-studio-split">
+        <Card className="stagger-item border-accent/20 h-fit">
           <CardContent className="space-y-4 p-6">
             <div>
               <h2 id="lumen-customcommands-create" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Novo Comando</h2>
@@ -193,7 +193,7 @@ export default function CustomCommandsPage() {
           </CardContent>
         </Card>
 
-        <Card className="stagger-item border-accent/20 lg:col-span-3">
+        <Card className="stagger-item border-accent/20">
           <CardContent className="space-y-4 p-6">
             <div>
               <h2 id="lumen-customcommands-active" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Comandos Ativos</h2>

@@ -169,8 +169,8 @@ export default function GiveawayEntryEditPage() {
       ) : !giveaway ? (
         <EmptyState title="Link inválido" description="Verifique se o token está correto." />
       ) : (
-        <div className="space-y-6">
-          <Card>
+        <div className="lunar-choice-editor space-y-6">
+          <Card className="lunar-campaign-hero">
             <CardContent className="p-6 space-y-3">
               <div className="text-lg font-semibold">{giveaway.title}</div>
               <div className="text-sm text-muted-foreground">{giveaway.description}</div>
@@ -224,7 +224,7 @@ export default function GiveawayEntryEditPage() {
                   {choices.map((choice, idx) => (
                     <li
                       key={`${idx}-${choice}`}
-                      className="flex items-center justify-between gap-3 rounded-2xl border border-border/70 bg-surface/40 px-4 py-3"
+                      className="lunar-choice-row"
                     >
                       <div className="min-w-0">
                         <div className="text-xs text-muted-foreground">#{idx + 1}</div>
@@ -236,7 +236,7 @@ export default function GiveawayEntryEditPage() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-9"
+                          aria-label={`Subir escolha ${idx+1}`} className="h-11"
                           onClick={() => move_choice(idx, -1)}
                           disabled={idx === 0}
                         >
@@ -246,7 +246,7 @@ export default function GiveawayEntryEditPage() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-9"
+                          aria-label={`Descer escolha ${idx+1}`} className="h-11"
                           onClick={() => move_choice(idx, 1)}
                           disabled={idx === choices.length - 1}
                         >
@@ -256,7 +256,7 @@ export default function GiveawayEntryEditPage() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="h-9"
+                          aria-label={`Remover escolha ${idx+1}`} className="h-11"
                           onClick={() => remove_choice(idx)}
                         >
                           <Trash2 className="h-4 w-4" />
