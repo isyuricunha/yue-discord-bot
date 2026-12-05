@@ -47,10 +47,18 @@ export class AniListWatchlistScheduler {
       const now = new Date()
       const now_sec = to_unix_seconds(now)
       const due = await anilistWatchlistService.get_due_anime_items(now)
+      // One lookup per anime per cycle, including failed lookups. A provider
+      // outage must not multiply requests by the number of subscribers.
+      const airing = new Map<number, ReturnType<typeof aniListService.get_anime_next_airing_episode>>()
       for (const item of due) {
         const claimed = await anilistWatchlistService.claim_for_tick({ id: item.id, now })
         if (!claimed) continue
-        await this.process_one({ now, now_sec, item })
+        let lookup = airing.get(item.mediaId)
+        if (!lookup) {
+          lookup = aniListService.get_anime_next_airing_episode({ animeId: item.mediaId })
+          airing.set(item.mediaId, lookup)
+        }
+        await this.process_one({ now, now_sec, item, lookup })
       }
     } catch (error) {
       logger.error({ err: safe_error_details(error) }, 'Erro ao processar AniList watchlist scheduler')
@@ -60,6 +68,7 @@ export class AniListWatchlistScheduler {
   private async process_one(input: {
     now: Date
     now_sec: number
+    lookup: ReturnType<typeof aniListService.get_anime_next_airing_episode>
     item: {
       id: string
       userId: string
@@ -75,7 +84,7 @@ export class AniListWatchlistScheduler {
     const { now, now_sec, item } = input
 
     try {
-      const next = await aniListService.get_anime_next_airing_episode({ animeId: item.mediaId })
+      const next = await input.lookup
       const outcome = compute_watchlist_scheduler_outcome({
         nowMs: now.getTime(),
         nowSec: now_sec,
