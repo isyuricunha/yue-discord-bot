@@ -186,3 +186,15 @@ test('expiration reconciliation reopens old failed removals but not recent failu
     assert.equal(await prisma.supportAuditEvent.count({where:{guildId,action:'support.entitlement_expired'}}),1)
   })
 })
+
+
+test('concurrent expiration scans commit one audit event and one durable removal', {skip:!enabled},async()=>{
+ await fixture(async(guildId,payments)=>{
+  const grant=await fulfill(payments[0]!.id,payments[0]!.providerId)
+  await prisma.supportEntitlement.update({where:{id:grant.entitlementId},data:{startsAt:new Date(0),expiresAt:new Date(1000)}})
+  await Promise.all(Array.from({length:4},()=>supportService.run_expiration_batch({} as Client)))
+  assert.equal(await prisma.supportAuditEvent.count({where:{guildId,action:'support.entitlement_expired'}}),1)
+  assert.equal(await prisma.discordDelivery.count({where:{guildId,kind:'support_role_remove'}}),1)
+  assert.equal((await prisma.supportEntitlement.findUniqueOrThrow({where:{id:grant.entitlementId}})).status,'EXPIRED')
+ })
+})

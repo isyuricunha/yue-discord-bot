@@ -513,7 +513,7 @@ class SupportService {
     })
 
     for (const entitlement of expired) {
-      const newlyExpired = await prisma.$transaction(async (tx) => {
+      await prisma.$transaction(async (tx) => {
         if (entitlement.status === SupportEntitlementStatus.ACTIVE) {
           const claimed = await tx.supportEntitlement.updateMany({
             where: { id: entitlement.id, status: SupportEntitlementStatus.ACTIVE, expiresAt: { lte: now } },
@@ -539,12 +539,15 @@ class SupportService {
         // unavailable guild or missing permissions. Reconciliation is idempotent.
         const reopened = await reopen_discord_delivery(tx, delivery, new Date(now.getTime() - 3600000))
         if (!reopened) await enqueue_discord_delivery(tx, delivery)
-        return entitlement.status === SupportEntitlementStatus.ACTIVE
+        if (entitlement.status === SupportEntitlementStatus.ACTIVE) {
+          await tx.supportAuditEvent.create({
+            data: {
+              guildId: entitlement.guildId, userId: entitlement.userId,
+              action: 'support.entitlement_expired', metadata: { roleId: entitlement.roleId },
+            },
+          })
+        }
       })
-
-      if (newlyExpired) {
-        await this.audit(entitlement.guildId, entitlement.userId, null, 'support.entitlement_expired', { roleId: entitlement.roleId })
-      }
     }
   }
 
