@@ -2,6 +2,7 @@ import {
   type custom_provider_reasoning_mode,
   normalize_custom_provider_reasoning_mode,
   build_custom_provider_payload,
+  custom_provider_endpoint,
   extract_custom_provider_text
 } from '@yuebot/shared'
 
@@ -61,12 +62,7 @@ export type panel_ai_completion_input = {
 }
 
 function custom_provider_chat_endpoint() {
-  const raw = CONFIG.panelAi.customProviderBaseUrl.trim().replace(/\/+$/, '')
-  if (!raw) return null
-  const url = new URL(raw)
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Custom Provider URL must use HTTP or HTTPS')
-  const base = url.toString().replace(/\/$/, '')
-  return base.endsWith('/v1') ? `${base}/chat/completions` : `${base}/v1/chat/completions`
+  return custom_provider_endpoint(CONFIG.panelAi.customProviderBaseUrl, '/chat/completions')
 }
 
 async function request_json(url: string, init: RequestInit, timeout_ms: number) {

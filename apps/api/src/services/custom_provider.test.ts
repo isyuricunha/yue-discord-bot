@@ -207,3 +207,11 @@ test('test_custom_provider_model response validation handling', async () => {
     /Custom Provider HTTP 500/,
   )
 })
+
+
+test('provider endpoint rejects URL credentials and ambiguous query or fragment suffixes', () => {
+  for (const base of ['https://user:pass@provider.example/v1','https://provider.example/v1?route=other','https://provider.example/v1#fragment']) {
+    assert.throws(() => custom_provider_endpoint(base,'/models'), /must not contain/)
+  }
+  assert.equal(custom_provider_endpoint('http://localhost:8080/proxy/v1/','/models'),'http://localhost:8080/proxy/v1/models')
+})

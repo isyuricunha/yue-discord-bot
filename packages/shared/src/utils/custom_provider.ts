@@ -44,6 +44,9 @@ export function custom_provider_endpoint(base_url: string, path: string) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new Error('Custom Provider URL must use HTTP or HTTPS')
   }
+  if (url.username || url.password || url.search || url.hash) {
+    throw new Error('Custom Provider URL must not contain credentials, query parameters or fragments')
+  }
   const normalized = url.toString().replace(/\/$/, '')
   return normalized.endsWith('/v1') ? `${normalized}${path}` : `${normalized}/v1${path}`
 }

@@ -15,24 +15,8 @@ type custom_provider_models_response = {
   data?: Array<{ id?: unknown }>
 }
 
-function normalized_base_url() {
-  const raw = CONFIG.panelAi.customProviderBaseUrl.trim().replace(/\/+$/, '')
-  if (!raw) return null
-
-  const url = new URL(raw)
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new Error('Custom Provider URL must use HTTP or HTTPS')
-  }
-
-  return url.toString().replace(/\/$/, '')
-}
-
-
-
 function endpoint(path: string) {
-  const base = normalized_base_url()
-  if (!base) return null
-  return custom_provider_endpoint(base, path)
+  return custom_provider_endpoint(CONFIG.panelAi.customProviderBaseUrl, path)
 }
 
 function group_and_label(id: string) {
@@ -92,7 +76,7 @@ function authorization_headers() {
 
 export function custom_provider_is_configured() {
   try {
-    return Boolean(normalized_base_url())
+    return Boolean(endpoint('/models'))
   } catch {
     return false
   }
