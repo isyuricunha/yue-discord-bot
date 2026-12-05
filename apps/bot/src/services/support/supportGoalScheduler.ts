@@ -63,6 +63,7 @@ export class SupportGoalScheduler {
     let messageId = goal.messageId
     let publishedChannelId = goal.publishedChannelId
     let pinnedByGoal = goal.pinnedByGoal
+    let pendingNonce = goal.pendingNonce
     // Retire the old message instead of leaving stale public progress behind.
     if (messageId && publishedChannelId && (!goal.enabled || publishedChannelId !== goal.channelId)) {
       if (goal.renderHash === 'paused' && !goal.enabled) return
@@ -80,10 +81,15 @@ export class SupportGoalScheduler {
         await this.db.guildSupportGoal.update({ where, data: { renderHash: 'paused', pinnedByGoal: false, lastError: null, lastSyncedAt: new Date() } })
         return
       }
+      const retired = await this.db.guildSupportGoal.updateMany({
+        where: { ...where, enabled: true, channelId: goal.channelId, messageId, publishedChannelId, pendingNonce },
+        data: { messageId: null, publishedChannelId: null, renderHash: null, pendingNonce: null, pinnedByGoal: false },
+      })
+      if (!retired.count) return
       messageId = null
       publishedChannelId = null
+      pendingNonce = null
       pinnedByGoal = false
-      await this.db.guildSupportGoal.update({ where, data: { messageId, publishedChannelId, renderHash: null, pendingNonce: null, pinnedByGoal: false } })
     }
     if (!goal.enabled || !goal.channelId) return
 
@@ -105,11 +111,11 @@ export class SupportGoalScheduler {
     if (!message) {
       // Reuse a persisted nonce on transient retries; use a new nonce when
       // publishing after a previous message was successfully recorded.
-      const nonce = goal.pendingNonce && publishedChannelId === goal.channelId ? goal.pendingNonce : randomBytes(12).toString('hex')
+      const nonce = pendingNonce && publishedChannelId === goal.channelId ? pendingNonce : randomBytes(12).toString('hex')
       const reserved = await this.db.guildSupportGoal.updateMany({
         where: {
           ...where, enabled: true, channelId: goal.channelId,
-          pendingNonce: goal.pendingNonce, messageId, publishedChannelId,
+          pendingNonce, messageId, publishedChannelId,
         },
         data: { pendingNonce: nonce, publishedChannelId: channel.id, messageId: null, renderHash: null },
       })

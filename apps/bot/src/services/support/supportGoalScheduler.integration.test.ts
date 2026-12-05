@@ -30,3 +30,21 @@ test('concurrent goal publication snapshots reserve a single new nonce in Postgr
   assert.equal(saved.publishedChannelId,channelId)
  } finally {await prisma.guild.delete({where:{id:guildId}})}
 })
+
+
+test('moving a goal retires its old message without clearing a concurrent new publication', {skip:process.env.RUN_DATABASE_INTEGRATION==='1'?false:true},async()=>{
+ const guildId=randomUUID(),oldChannel=randomUUID(),newChannel=randomUUID()
+ await prisma.guild.create({data:{id:guildId,name:'Goal move test',ownerId:'owner'}})
+ try{
+  const snapshot=await prisma.guildSupportGoal.create({data:{guildId,channelId:newChannel,enabled:true,publishedChannelId:oldChannel,messageId:'old-message'}})
+  let sends=0
+  const oldMessage={id:'old-message',author:{id:'bot'},pinned:false,edit:async()=>{}}
+  const makeChannel=(id:string)=>({id,guildId,type:ChannelType.GuildText,permissionsFor:()=>({has:(p:bigint)=>p!==PermissionFlagsBits.AttachFiles}),messages:{fetch:async()=>oldMessage},send:async()=>{sends++;return {id:'new-message',author:{id:'bot'},pinned:false}}})
+  const client={user:{id:'bot'},channels:{fetch:async(id:string)=>makeChannel(id)}} as unknown as Client
+  await Promise.all(Array.from({length:6},()=> (new SupportGoalScheduler(client) as any).update(snapshot)))
+  assert.equal(sends,1)
+  const saved=await prisma.guildSupportGoal.findUniqueOrThrow({where:{guildId}})
+  assert.equal(saved.messageId,'new-message')
+  assert.equal(saved.publishedChannelId,newChannel)
+ }finally{await prisma.guild.delete({where:{id:guildId}})}
+})
