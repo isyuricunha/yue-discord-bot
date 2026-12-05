@@ -1,3 +1,4 @@
+import { draw_giveaway_winners } from '../services/giveawayDraw.logic'
 import {
   SlashCommandBuilder,
   ChatInputCommandInteraction,
@@ -385,8 +386,7 @@ async function handleEnd(interaction: ChatInputCommandInteraction) {
 
     // Sortear vencedores
     const winnerCount = Math.min(resolved_giveaway.maxWinners, eligibleEntries.length)
-    const shuffled = eligibleEntries.sort(() => Math.random() - 0.5)
-    const selectedWinners = shuffled.slice(0, winnerCount)
+    const selectedWinners = draw_giveaway_winners(eligibleEntries, winnerCount)
 
     // Distribuir prêmios se for lista
     let winnersData: any[] = []
@@ -537,8 +537,7 @@ async function handleReroll(interaction: ChatInputCommandInteraction) {
     // Selecionar novos vencedores
     const eligibleEntries = resolved_giveaway.entries.filter(e => !e.disqualified)
     const winnerCount = Math.min(resolved_giveaway.maxWinners, eligibleEntries.length)
-    const shuffled = eligibleEntries.sort(() => Math.random() - 0.5)
-    const winners = shuffled.slice(0, winnerCount)
+    const winners = draw_giveaway_winners(eligibleEntries, winnerCount)
 
     // Salvar novos vencedores
     await prisma.$transaction(
