@@ -48,7 +48,7 @@ export const unmuteCommand: Command = {
       }
 
       // Verificar se o usuário está silenciado
-      if (!targetMember.communicationDisabledUntil) {
+      if (!targetMember.isCommunicationDisabled()) {
         await safe_reply_ephemeral(interaction, {
           content: `${EMOJIS.ERROR} Este usuário não está silenciado!`,
         });
