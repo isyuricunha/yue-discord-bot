@@ -11,6 +11,7 @@ import { COLORS, EMOJIS } from '@yuebot/shared'
 
 import type { Command } from './index'
 import { shopService } from '../services/shop.service'
+import { CONFIG } from '../config'
 import { format_bigint } from '../utils/bigint'
 import { safe_defer_ephemeral, safe_reply_ephemeral } from '../utils/interaction'
 
@@ -310,6 +311,14 @@ export const lojaCommand: Command = {
       }
 
       const is_global = interaction.options.getBoolean('global') ?? false
+      if (is_global && !CONFIG.admin.ownerUserIds.includes(interaction.user.id)) {
+        await interaction.editReply({ content: `${EMOJIS.ERROR} Apenas proprietários do bot podem criar itens globais.` })
+        return
+      }
+      if (is_global && kind === 'temp_role') {
+        await interaction.editReply({ content: `${EMOJIS.ERROR} Cargos temporários devem pertencer a um servidor específico.` })
+        return
+      }
       const stackable = interaction.options.getBoolean('stackable') ?? true
       const multiplier = interaction.options.getNumber('multiplier')
       const duration_minutes = interaction.options.getInteger('duracao_minutos')
