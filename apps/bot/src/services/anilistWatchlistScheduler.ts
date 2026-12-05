@@ -99,6 +99,7 @@ export class AniListWatchlistScheduler {
           logger.error({ anilistWatchlistItemId: item.id, outcome }, 'Invalid AniList notification outcome')
           await anilistWatchlistService.update_airing_cache({
             id: item.id,
+            claimedAt: now,
             nextAiringAt: outcome.nextAiringAt,
             nextAiringEpisode: outcome.nextAiringEpisode,
             nextCheckAt: new Date(outcome.nextCheckAtMs),
@@ -108,6 +109,7 @@ export class AniListWatchlistScheduler {
 
         await anilistWatchlistService.queue_episode_notifications({
           id: item.id,
+          claimedAt: now,
           userId: item.userId,
           title: item.title,
           siteUrl: item.siteUrl,
@@ -123,6 +125,7 @@ export class AniListWatchlistScheduler {
 
       await anilistWatchlistService.update_airing_cache({
         id: item.id,
+        claimedAt: now,
         nextAiringAt: outcome.nextAiringAt,
         nextAiringEpisode: outcome.nextAiringEpisode,
         nextCheckAt: new Date(outcome.nextCheckAtMs),
@@ -131,6 +134,7 @@ export class AniListWatchlistScheduler {
       logger.error({ err: safe_error_details(error), anilistWatchlistItemId: item.id }, 'Erro ao processar item da watchlist AniList')
       await anilistWatchlistService.update_airing_cache({
         id: item.id,
+        claimedAt: now,
         nextAiringAt: item.nextAiringAt,
         nextAiringEpisode: item.nextAiringEpisode,
         nextCheckAt: new Date(now.getTime() + 15 * 60 * 1000),
