@@ -108,3 +108,14 @@ test('live guild authorization propagates lookup failures to the API boundary', 
   )
   assert.equal(can_access_guild(user, 'guild-1'), false)
 })
+
+
+test('rechecking an already verified guild revokes the previous grant before a failure',async()=>{
+  const user={userId:'user-1',isOwner:false,verifiedGuildIds:['guild-1','guild-2']}
+  assert.equal(await verify_live_guild_access(user,'guild-1',log,async()=>({isAdmin:false})),false)
+  assert.equal(can_access_guild(user,'guild-1'),false)
+  assert.equal(can_access_guild(user,'guild-2'),true)
+  assert.equal(await verify_live_guild_access(user,'guild-1',log,async()=>({isAdmin:true})),true)
+  await assert.rejects(verify_live_guild_access(user,'guild-1',log,async()=>{throw Error('unavailable')}),/unavailable/)
+  assert.equal(can_access_guild(user,'guild-1'),false)
+})

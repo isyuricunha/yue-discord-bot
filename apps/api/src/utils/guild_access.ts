@@ -44,6 +44,9 @@ export async function verify_live_guild_access(
 
   const normalized_guild_id = guild_id.trim()
   const user_id = typeof user.userId === 'string' ? user.userId.trim() : ''
+  // A repeated check on a request object must not retain a former grant.
+  user.verifiedGuildIds = (Array.isArray(user.verifiedGuildIds) ? user.verifiedGuildIds : [])
+    .filter(id => id !== normalized_guild_id)
   if (!normalized_guild_id || !user_id) return false
 
   const { isAdmin } = await check_admin(normalized_guild_id, user_id, log)
