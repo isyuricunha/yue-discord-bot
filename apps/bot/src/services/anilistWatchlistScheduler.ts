@@ -15,28 +15,38 @@ export class AniListWatchlistScheduler {
   private queue: Queue
   private worker: Worker
 
-  constructor(_client: Client) {
-    const redis_connection = get_redis_connection()
-    this.queue = new Queue('anilist-queue', { connection: redis_connection as any })
+  constructor(_client: Client, options: { connection?: ReturnType<typeof get_redis_connection>; queueName?: string } = {}) {
+    const redis_connection = options.connection ?? get_redis_connection()
+    const queueName = options.queueName ?? 'anilist-queue'
+    this.queue = new Queue(queueName, { connection: redis_connection as any })
     this.worker = new Worker(
-      'anilist-queue',
+      queueName,
       async (job: Job) => {
         if (job.name === 'tick') await this.tick()
       },
       { connection: redis_connection as any },
     )
+    this.queue.on('error', err => logger.warn({ err: safe_error_details(err) }, 'AniList queue error'))
+    this.worker.on('error', err => logger.warn({ err: safe_error_details(err) }, 'AniList worker error'))
     this.worker.on('failed', (job, err) => {
-      logger.error({ err, jobId: job?.id }, '❌ Erro no Worker do AniList Watchlist')
+      logger.error({ err: safe_error_details(err), jobId: job?.id }, '❌ Erro no Worker do AniList Watchlist')
     })
   }
 
   async start() {
-    await this.queue.add('tick', {}, { jobId: 'anilist-tick', repeat: { every: 60_000 } })
+    // Migrate only the legacy repeat configuration owned by this scheduler.
+    await this.queue.removeRepeatable('tick', { every: 60_000 }, 'anilist-tick')
+    await this.queue.upsertJobScheduler('anilist-watchlist-v2', { every: 60_000 }, {
+      name: 'tick', data: {}, opts: {
+        removeOnComplete: true,
+        removeOnFail: { count: 100, age: 24 * 60 * 60 },
+      },
+    })
     logger.info('📺 AniList watchlist scheduler (BullMQ) started')
   }
 
   async stop() {
-    await this.queue.removeRepeatableByKey('tick')
+    // Do not delete a shared recurring schedule when one worker exits.
     await this.worker.close()
     await this.queue.close()
     logger.info('📺 AniList watchlist scheduler (BullMQ) stopped')
