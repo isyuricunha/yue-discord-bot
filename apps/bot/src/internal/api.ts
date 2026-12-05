@@ -1,3 +1,4 @@
+import { can_moderate_target, fetch_moderation_target } from '../utils/moderation_authorization'
 import http from 'node:http';
 import { PermissionFlagsBits, DiscordAPIError, RESTJSONErrorCodes } from 'discord.js';
 import type { Client, GuildBasedChannel, GuildMember, Role, User, RESTPostAPIApplicationCommandsJSONBody } from 'discord.js';
@@ -991,18 +992,18 @@ export function start_internal_api(client: Client, options: internal_api_options
 
           const is_owner_moderator = CONFIG.admin.ownerUserIds.includes(body.moderatorId)
 
-          const guild = await client.guilds.fetch(moderation_params.guildId).catch(() => null)
+          const guild = await client.guilds.fetch({ guild: moderation_params.guildId, force: true })
           if (!guild) {
             return send_json(res, 404, { error: 'Guild not found' } satisfies api_error_body)
           }
 
+          await guild.roles.fetch()
           const required = required_permission_for_action(moderation_params.action)
           let moderator: GuildMember | null = null
           let staff_user: User | null = null
-          let moderator_position: number | null = null
 
           if (!is_owner_moderator) {
-            moderator = await guild.members.fetch(body.moderatorId).catch(() => null)
+            moderator = await fetch_moderation_target(guild, body.moderatorId)
             if (!moderator) {
               return send_json(res, 404, { error: 'Moderator not found' } satisfies api_error_body)
             }
@@ -1012,7 +1013,6 @@ export function start_internal_api(client: Client, options: internal_api_options
             }
 
             staff_user = moderator.user
-            moderator_position = moderator.roles.highest.position
           } else {
             staff_user = await client.users.fetch(body.moderatorId).catch(() => null)
             if (!staff_user) {
@@ -1020,7 +1020,7 @@ export function start_internal_api(client: Client, options: internal_api_options
             }
           }
 
-          const me = await guild.members.fetchMe().catch(() => null)
+          const me = await guild.members.fetchMe({ force: true })
           if (!me || !me.permissions.has(required)) {
             return send_json(res, 403, { error: 'Bot lacks permissions' } satisfies api_error_body)
           }
@@ -1033,6 +1033,10 @@ export function start_internal_api(client: Client, options: internal_api_options
             return send_json(res, 400, { error: 'Cannot target bot' } satisfies api_error_body)
           }
 
+          if (body.userId === guild.ownerId) {
+            return send_json(res, 403, { error: 'Cannot target guild owner' } satisfies api_error_body)
+          }
+
           const reason = typeof body.reason === 'string' && body.reason.trim().length > 0 ? body.reason.trim() : undefined
           const effective_reason = reason ?? 'Não especificada'
 
@@ -1042,15 +1046,14 @@ export function start_internal_api(client: Client, options: internal_api_options
           }
 
           if (moderation_params.action === 'ban') {
-            const target_member = await guild.members.fetch(body.userId).catch(() => null)
+            const target_member = await fetch_moderation_target(guild, body.userId)
             if (target_member) {
-              const target_position = target_member.roles.highest.position
 
-              if (!is_owner_moderator && moderator_position !== null && target_position >= moderator_position) {
+              if (!is_owner_moderator && (!moderator || !can_moderate_target(moderator, target_member))) {
                 return send_json(res, 403, { error: 'Target has higher or equal role' } satisfies api_error_body)
               }
 
-              if (target_position >= (me?.roles.highest.position ?? 0)) {
+              if (!can_moderate_target(me, target_member)) {
                 return send_json(res, 403, { error: 'Bot cannot moderate this target' } satisfies api_error_body)
               }
             }
@@ -1127,18 +1130,16 @@ export function start_internal_api(client: Client, options: internal_api_options
           }
 
           if (moderation_params.action === 'kick') {
-            const target_member = await guild.members.fetch(body.userId).catch(() => null)
+            const target_member = await fetch_moderation_target(guild, body.userId)
             if (!target_member) {
               return send_json(res, 404, { error: 'Target not found' } satisfies api_error_body)
             }
 
-            const target_position = target_member.roles.highest.position
-
-            if (!is_owner_moderator && moderator_position !== null && target_position >= moderator_position) {
+            if (!is_owner_moderator && (!moderator || !can_moderate_target(moderator, target_member))) {
               return send_json(res, 403, { error: 'Target has higher or equal role' } satisfies api_error_body)
             }
 
-            if (target_position >= (me?.roles.highest.position ?? 0)) {
+            if (!can_moderate_target(me, target_member)) {
               return send_json(res, 403, { error: 'Bot cannot moderate this target' } satisfies api_error_body)
             }
 
@@ -1175,7 +1176,7 @@ export function start_internal_api(client: Client, options: internal_api_options
           }
 
           if (moderation_params.action === 'timeout') {
-            const target_member = await guild.members.fetch(body.userId).catch(() => null)
+            const target_member = await fetch_moderation_target(guild, body.userId)
             if (!target_member) {
               return send_json(res, 404, { error: 'Target not found' } satisfies api_error_body)
             }
@@ -1188,13 +1189,11 @@ export function start_internal_api(client: Client, options: internal_api_options
               return send_json(res, 400, { error: 'Invalid duration' } satisfies api_error_body)
             }
 
-            const target_position = target_member.roles.highest.position
-
-            if (!is_owner_moderator && moderator_position !== null && target_position >= moderator_position) {
+            if (!is_owner_moderator && (!moderator || !can_moderate_target(moderator, target_member))) {
               return send_json(res, 403, { error: 'Target has higher or equal role' } satisfies api_error_body)
             }
 
-            if (target_position >= (me?.roles.highest.position ?? 0)) {
+            if (!can_moderate_target(me, target_member)) {
               return send_json(res, 403, { error: 'Bot cannot moderate this target' } satisfies api_error_body)
             }
 
@@ -1232,18 +1231,16 @@ export function start_internal_api(client: Client, options: internal_api_options
           }
 
           // untimeout
-          const target_member = await guild.members.fetch(body.userId).catch(() => null)
+          const target_member = await fetch_moderation_target(guild, body.userId)
           if (!target_member) {
             return send_json(res, 404, { error: 'Target not found' } satisfies api_error_body)
           }
 
-          const target_position = target_member.roles.highest.position
-
-          if (!is_owner_moderator && moderator_position !== null && target_position >= moderator_position) {
+          if (!is_owner_moderator && (!moderator || !can_moderate_target(moderator, target_member))) {
             return send_json(res, 403, { error: 'Target has higher or equal role' } satisfies api_error_body)
           }
 
-          if (target_position >= (me?.roles.highest.position ?? 0)) {
+          if (!can_moderate_target(me, target_member)) {
             return send_json(res, 403, { error: 'Bot cannot moderate this target' } satisfies api_error_body)
           }
 

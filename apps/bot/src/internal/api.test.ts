@@ -178,3 +178,34 @@ test('admin authorization refreshes guild, roles and member and propagates tempo
     assert.equal(memberFetches,3)
   }finally{await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
 })
+
+
+test('panel moderation refuses a ban when target membership lookup fails temporarily',async()=>{
+  const credential='synthetic-local-test-value'
+  const guildId='300000000000000001', moderatorId='200000000000000001', userId='200000000000000002'
+  let bans=0,lookups=0
+  const guild={
+    id:guildId,ownerId:'200000000000000003',
+    roles:{fetch:async()=>{}},
+    members:{
+      fetch:async({user,force}:{user:string;force:boolean})=>{
+        assert.equal(force,true)
+        lookups++
+        if(user===userId)throw Error('temporary lookup failure')
+        return {id:moderatorId,user:{id:moderatorId},guild,permissions:{has:()=>true},roles:{highest:{comparePositionTo:()=>1}}}
+      },
+      fetchMe:async()=>({permissions:{has:()=>true}}),
+      ban:async()=>{bans++},
+    }
+  }
+  const client={user:{id:'bot'},guilds:{fetch:async()=>guild},users:{fetch:async()=>({id:userId})}} as unknown as Client
+  const server=start_internal_api(client,{host:'127.0.0.1',port:0,secret:credential,maxBodyBytes:4096})
+  if(!server.listening)await once(server,'listening')
+  try{
+    const url=`http://127.0.0.1:${(server.address() as AddressInfo).port}/internal/guilds/${guildId}/moderation/ban`
+    const response=await fetch(url,{method:'POST',headers:{authorization:`Bearer ${credential}`,'content-type':'application/json'},body:JSON.stringify({userId,moderatorId,reason:'test'})})
+    assert.equal(response.status,500)
+    assert.equal(lookups,2)
+    assert.equal(bans,0)
+  }finally{await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
+})
