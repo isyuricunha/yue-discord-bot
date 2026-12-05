@@ -2,6 +2,8 @@ import {
   ChannelType,
   EmbedBuilder,
   PermissionFlagsBits,
+  type Role,
+  type GuildMember,
   SlashCommandBuilder,
 } from 'discord.js'
 import type { AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js'
@@ -14,6 +16,15 @@ import { shopService } from '../services/shop.service'
 import { CONFIG } from '../config'
 import { format_bigint } from '../utils/bigint'
 import { safe_defer_ephemeral, safe_reply_ephemeral } from '../utils/interaction'
+
+export function can_offer_temporary_role(role: Role, actor: GuildMember, bot: GuildMember): boolean {
+  if (role.guild.id !== actor.guild.id || role.guild.id !== bot.guild.id || role.id === role.guild.id || role.managed) return false
+  if (!actor.permissions.has(PermissionFlagsBits.ManageRoles) || !bot.permissions.has(PermissionFlagsBits.ManageRoles)) return false
+  if (bot.roles.highest.comparePositionTo(role) <= 0) return false
+  if (actor.id !== actor.guild.ownerId && actor.roles.highest.comparePositionTo(role) <= 0) return false
+  // Do not let the bot delegate permissions that the creator does not hold.
+  return actor.permissions.has(role.permissions)
+}
 
 function clamp_autocomplete_name(input: string): string {
   return input.length > 100 ? input.slice(0, 100) : input
@@ -351,7 +362,21 @@ export const lojaCommand: Command = {
           return
         }
 
-        metadata.roleId = role.id
+        const guild = interaction.guild
+        if (!guild) {
+          await interaction.editReply({ content: `${EMOJIS.ERROR} Servidor indisponível.` })
+          return
+        }
+        const [target, actor, bot] = await Promise.all([
+          guild.roles.fetch(role.id, { force: true }),
+          guild.members.fetch({ user: interaction.user.id, force: true }),
+          guild.members.fetchMe({ force: true }),
+        ]).catch(() => [null, null, null] as const)
+        if (!target || !actor || !bot || !can_offer_temporary_role(target, actor, bot)) {
+          await interaction.editReply({ content: `${EMOJIS.ERROR} Você ou a Yue não pode gerenciar esse cargo.` })
+          return
+        }
+        metadata.roleId = target.id
         metadata.durationMinutes = duration_minutes
       }
 
