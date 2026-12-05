@@ -1,5 +1,5 @@
+import { can_execute_moderation, fetch_moderation_target } from '../../utils/moderation_authorization';
 import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits, EmbedBuilder } from 'discord.js';
-import type { GuildMember } from 'discord.js';
 import { record_warning } from '../../services/warnPersistence';
 import { WarnService } from '../../services/warnService';
 import { logger } from '../../utils/logger';
@@ -7,13 +7,6 @@ import { COLORS, EMOJIS } from '@yuebot/shared';
 import { moderationLogService } from '../../services/moderationLog.service';
 import { safe_reply_ephemeral } from '../../utils/interaction';
 import type { Command } from '../index';
-
-function is_guild_member(member: ChatInputCommandInteraction['member']): member is GuildMember {
-  if (!member) return false;
-
-  const roles = (member as { roles?: unknown }).roles;
-  return roles !== undefined && !Array.isArray(roles);
-}
 
 export const warnCommand: Command = {
   data: new SlashCommandBuilder()
@@ -61,7 +54,7 @@ export const warnCommand: Command = {
     }
 
     try {
-      const targetMember = await interaction.guild.members.fetch(targetUser.id).catch(() => null);
+      const targetMember = await fetch_moderation_target(interaction.guild, targetUser.id);
 
       if (!targetMember) {
         await safe_reply_ephemeral(interaction, {
@@ -70,18 +63,8 @@ export const warnCommand: Command = {
         return;
       }
 
-      // Verificar hierarquia
-      const actorMember = is_guild_member(interaction.member)
-        ? interaction.member
-        : await interaction.guild.members.fetch(interaction.user.id);
-
-      const memberPosition = actorMember.roles.highest.position;
-      const targetPosition = targetMember.roles.highest.position;
-
-      if (targetPosition >= memberPosition) {
-        await safe_reply_ephemeral(interaction, {
-          content: `${EMOJIS.ERROR} Você não pode advertir este usuário pois ele tem uma role igual ou superior à sua!`,
-        });
+      if (!await can_execute_moderation(interaction, targetMember, PermissionFlagsBits.ModerateMembers, targetUser.id)) {
+        await safe_reply_ephemeral(interaction, { content: `${EMOJIS.ERROR} Você não tem permissão para moderar este usuário.` });
         return;
       }
 

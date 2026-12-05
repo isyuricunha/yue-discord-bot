@@ -1,3 +1,4 @@
+import { can_execute_moderation, fetch_moderation_target } from '../../utils/moderation_authorization';
 import { SlashCommandBuilder, PermissionFlagsBits, EmbedBuilder } from 'discord.js';
 import type { ChatInputCommandInteraction } from 'discord.js';
 import { prisma } from '@yuebot/database';
@@ -53,7 +54,7 @@ export const kickCommand: Command = {
     }
 
     try {
-      const targetMember = await interaction.guild.members.fetch(targetUser.id);
+      const targetMember = await fetch_moderation_target(interaction.guild, targetUser.id);
 
       if (!targetMember) {
         await safe_reply_ephemeral(interaction, {
@@ -62,14 +63,8 @@ export const kickCommand: Command = {
         return;
       }
 
-      // Verificar hierarquia de roles
-      const memberPosition = (interaction.member as any).roles.highest.position;
-      const targetPosition = targetMember.roles.highest.position;
-
-      if (targetPosition >= memberPosition) {
-        await safe_reply_ephemeral(interaction, {
-          content: `${EMOJIS.ERROR} Você não pode expulsar este usuário pois ele tem uma role igual ou superior à sua!`,
-        });
+      if (!await can_execute_moderation(interaction, targetMember, PermissionFlagsBits.KickMembers, targetUser.id)) {
+        await safe_reply_ephemeral(interaction, { content: `${EMOJIS.ERROR} Você não tem permissão para moderar este usuário.` });
         return;
       }
 

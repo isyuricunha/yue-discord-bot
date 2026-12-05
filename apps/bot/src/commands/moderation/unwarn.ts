@@ -1,3 +1,4 @@
+import { can_execute_moderation, fetch_moderation_target } from '../../utils/moderation_authorization';
 import { SlashCommandBuilder, ChatInputCommandInteraction, PermissionFlagsBits, EmbedBuilder } from 'discord.js';
 import { remove_warnings } from '../../services/warnPersistence';
 import { logger } from '../../utils/logger';
@@ -40,6 +41,12 @@ export const unwarnCommand: Command = {
 
     try {
       await safe_defer_ephemeral(interaction);
+
+      const targetMember = await fetch_moderation_target(interaction.guild, targetUser.id);
+      if (!await can_execute_moderation(interaction, targetMember, PermissionFlagsBits.ModerateMembers, targetUser.id)) {
+        await interaction.editReply({ content: `${EMOJIS.ERROR} Você não tem permissão para moderar este usuário.` });
+        return;
+      }
 
       const result = await remove_warnings({
         guildId: interaction.guildId, userId: targetUser.id,
