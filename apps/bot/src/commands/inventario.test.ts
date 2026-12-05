@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import type { ChatInputCommandInteraction } from 'discord.js'
+import { PermissionFlagsBits, PermissionsBitField, type Role, type ChatInputCommandInteraction } from 'discord.js'
 import { prisma } from '@yuebot/database'
-import { inventarioCommand } from './inventario'
+import { inventarioCommand, is_safe_color_role } from './inventario'
 
 test('inventory command does not burn reroll tickets before reroll', { skip: process.env.RUN_DATABASE_INTEGRATION !== '1' }, async () => {
   const userId=randomUUID(),guildId=randomUUID()
@@ -21,4 +21,13 @@ test('inventory command does not burn reroll tickets before reroll', { skip: pro
     await prisma.user.delete({where:{id:userId}})
     await prisma.guild.delete({where:{id:guildId}})
   }
+})
+
+
+test('cosmetic color role reuse refuses privileged, managed, uneditable or mismatched roles',()=>{
+ const role={id:'role',guild:{id:'guild'},name:'Yue Color #123456',color:0x123456,editable:true,managed:false,mentionable:false,permissions:new PermissionsBitField(0n)} as unknown as Role
+ assert.equal(is_safe_color_role(role,'#123456'),true)
+ for(const changed of [{permissions:new PermissionsBitField(PermissionFlagsBits.Administrator)},{managed:true},{editable:false},{mentionable:true},{color:0},{id:'guild'}]){
+  assert.equal(is_safe_color_role({...role,...changed} as Role,'#123456'),false)
+ }
 })

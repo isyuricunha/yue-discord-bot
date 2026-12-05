@@ -1,4 +1,4 @@
-import { EmbedBuilder, SlashCommandBuilder } from 'discord.js'
+import { EmbedBuilder, SlashCommandBuilder, type Role } from 'discord.js'
 import type { AutocompleteInteraction, ChatInputCommandInteraction } from 'discord.js'
 
 import { COLORS, EMOJIS } from '@yuebot/shared'
@@ -12,6 +12,12 @@ function normalize_hex_color(input: string): string | null {
   const normalized = trimmed.startsWith('#') ? trimmed : `#${trimmed}`
   if (!/^#[0-9a-fA-F]{6}$/.test(normalized)) return null
   return normalized.toUpperCase()
+}
+
+export function is_safe_color_role(role: Role, color: string): boolean {
+  return role.name === `Yue Color ${color}` && role.color === Number.parseInt(color.slice(1), 16)
+    && role.id !== role.guild.id && !role.managed && role.editable
+    && role.permissions.bitfield === 0n && !role.mentionable
 }
 
 function clamp_autocomplete_name(input: string): string {
@@ -247,8 +253,12 @@ export const inventarioCommand: Command = {
             const color = normalize_hex_color(color_raw)
             if (!color) return null
 
-            const existing = guild.roles.cache.find((r) => r.name === `Yue Color ${color}`)
+            // Names alone are not provenance: a similarly named privileged
+            // role must never be granted as a cosmetic shop item.
+            const roles = await guild.roles.fetch()
+            const existing = roles.find(r => is_safe_color_role(r, color))
             if (existing) return existing.id
+            if (roles.some(r => r.name === `Yue Color ${color}`)) return null
 
             const parsed = Number.parseInt(color.slice(1), 16)
             if (!Number.isFinite(parsed)) return null
@@ -257,6 +267,8 @@ export const inventarioCommand: Command = {
               const created = await guild.roles.create({
                 name: `Yue Color ${color}`,
                 color: parsed,
+                permissions: [],
+                mentionable: false,
                 reason: 'inventory nick_color activation',
               })
               return created.id
