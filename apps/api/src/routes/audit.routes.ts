@@ -35,6 +35,12 @@ export async function auditRoutes(fastify: FastifyInstance) {
     const { limit: take, offset: skip } = parse_pagination_query(query, { defaultLimit: 50, maxLimit: 200 })
     const { action, actorUserId, targetUserId, targetChannelId, targetMessageId } = query
 
+    if ([action, actorUserId, targetUserId, targetChannelId, targetMessageId].some(
+      value => value !== undefined && (typeof value !== 'string' || value.length > 100)
+    )) {
+      return reply.code(400).send({ error: 'Invalid audit filter' })
+    }
+
     const where: Prisma.AuditLogWhereInput = {
       guildId,
     }

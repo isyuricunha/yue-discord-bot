@@ -154,6 +154,9 @@ export async function exportRoutes(fastify: FastifyInstance) {
     }
 
     try {
+      if (action !== undefined && (typeof action !== 'string' || action.length > 100)) {
+        return reply.code(400).send({ error: 'Invalid moderation log filter' })
+      }
       const where: Prisma.ModLogWhereInput = { guildId }
       
       if (action) {
