@@ -44,15 +44,6 @@ async function with_serializable_retry<T>(fn: (tx: tx_client) => Promise<T>, max
   }
 }
 
-function normalize_quantity(input: number): number {
-  if (!Number.isFinite(input)) return 0
-  return Math.max(0, Math.floor(input))
-}
-
-function clamp_quantity(input: number): number {
-  return Math.min(Math.max(input, 0), 50)
-}
-
 class ShopService {
   async list_items(input: { guildId: string | null; include_disabled?: boolean }): Promise<
     Array<{
@@ -96,8 +87,8 @@ class ShopService {
     quantity: number
     reason?: string | null
   }): Promise<shop_purchase_result> {
-    const quantity = clamp_quantity(normalize_quantity(input.quantity))
-    if (quantity <= 0) return { success: false as const, error: 'invalid_quantity' }
+    const quantity = input.quantity
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 50) return { success: false as const, error: 'invalid_quantity' }
 
     return await with_serializable_retry(async (tx) => {
       await tx.user.upsert({ where: { id: input.userId }, update: {}, create: { id: input.userId } })
