@@ -31,3 +31,19 @@ test('purchase rejects noninteger and out-of-range quantities without charging',
     assert.equal(await prisma.purchase.count({where:{userId}}),0)
   })
 })
+
+
+test('each purchased timed effect can be activated independently', {skip:!enabled}, async()=>{
+  await fixture(async(userId,guildId)=>{
+    const item=await prisma.shopItem.create({data:{guildId,name:'Boost',kind:'xp_boost',price:10n,stackable:true,metadata:{durationMinutes:60,multiplier:2}}})
+    const result=await shopService.purchase({userId,guildId,shopItemId:item.id,quantity:3})
+    assert.equal(result.success,true)
+    if(!result.success)throw Error('purchase failed')
+    assert.equal(result.inventoryItemIds.length,3)
+    assert.equal(result.balance,970n)
+    for(const inventoryItemId of result.inventoryItemIds) {
+      assert.equal((await inventoryService.activate_xp_boost({userId,guildId,inventoryItemId})).success,true)
+    }
+    assert.equal(await prisma.inventoryItem.count({where:{userId,usedQuantity:1,quantity:1}}),3)
+  })
+})

@@ -149,7 +149,7 @@ class ShopService {
 
       const inventory_item_ids: string[] = []
 
-      if (item.stackable) {
+      if (item.stackable && !['xp_boost', 'temp_role', 'nick_color'].includes(item.kind)) {
         const created = await tx.inventoryItem.create({
           data: {
             userId: input.userId,
