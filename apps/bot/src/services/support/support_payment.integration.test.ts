@@ -125,8 +125,8 @@ test('outbox expiration respects an active shared Nobre grant and transfers remo
       await prisma.sharedNobreMirror.create({data:{guildId:sharedGuild,discordId:sharedUser,roleId:sharedRole,linked:true,expiresAt:new Date(Date.now()+86400000)}})
       let discordCalls=0
       const client={guilds:{fetch:async()=>{discordCalls++;throw Error('unexpected Discord call')}}} as unknown as Client
-      const scheduler=new DiscordDeliveryScheduler(client) as unknown as {deliver_support_role_remove(payload:Record<string,unknown>):Promise<void>}
-      await scheduler.deliver_support_role_remove({entitlementId:entitlement.id,expiresAt:entitlement.expiresAt.toISOString()})
+      const scheduler=new DiscordDeliveryScheduler(client) as unknown as {deliver_support_role_remove(row:{guildId:string;userId:string},payload:Record<string,unknown>):Promise<void>}
+      await scheduler.deliver_support_role_remove({guildId:sharedGuild,userId:sharedUser},{entitlementId:entitlement.id,expiresAt:entitlement.expiresAt.toISOString()})
       assert.equal(discordCalls,0)
       assert.equal((await prisma.sharedNobreMirror.findUniqueOrThrow({where:{guildId_discordId:{guildId:sharedGuild,discordId:sharedUser}}})).roleManagedByBridge,true)
       assert.equal((await prisma.supportEntitlement.findUniqueOrThrow({where:{id:entitlement.id}})).roleSyncStatus,'SYNCED')
@@ -269,5 +269,23 @@ test('a reminder scan cannot claim a different renewal expiry from its original 
   await supportService.run_reminder_batch({} as Client)
   const row=await prisma.discordDelivery.findFirstOrThrow({where:{guildId,kind:'support_reminder_dm'}})
   assert.equal((row.payload as {expiresAt:string}).expiresAt,second.toISOString())
+ })
+})
+
+
+test('support deliveries validate recipient scope and ignore expired confirmations or obsolete removal snapshots', {skip:!enabled},async()=>{
+ await fixture(async(guildId,payments)=>{
+  const grant=await fulfill(payments[0]!.id,payments[0]!.providerId)
+  const id=grant.entitlementId
+  let calls=0
+  const scheduler=new DiscordDeliveryScheduler({guilds:{fetch:async()=>{calls++;throw Error('unexpected Discord call')}}} as unknown as Client) as any
+  const row={id:'delivery',guildId,userId:'support-user',kind:'support_payment_dm',payload:{entitlementId:id,expiresAt:grant.expiresAt.toISOString()}}
+  await assert.rejects(scheduler.deliver({...row,userId:'other'}),/scope_mismatch/)
+  await assert.rejects(scheduler.deliver({...row,guildId:'other',kind:'support_reminder_dm'}),/scope_mismatch/)
+  await assert.rejects(scheduler.deliver({...row,guildId:'other',kind:'support_role_remove'}),/scope_mismatch/)
+  await prisma.supportEntitlement.update({where:{id},data:{startsAt:new Date(0),expiresAt:new Date(1000),roleSyncStatus:'SYNCED'}})
+  await scheduler.deliver(row)
+  await scheduler.deliver({...row,kind:'support_role_remove'})
+  assert.equal(calls,0)
  })
 })

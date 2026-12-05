@@ -259,7 +259,7 @@ export class DiscordDeliveryScheduler {
     }
 
     if (row.kind === 'support_role_remove') {
-      await this.deliver_support_role_remove(payload)
+      await this.deliver_support_role_remove(row, payload)
       return
     }
 
@@ -363,11 +363,19 @@ export class DiscordDeliveryScheduler {
     return embed
   }
 
+  private assert_entitlement_scope(row: DiscordDelivery, entitlement: { guildId: string; userId: string }) {
+    if (row.guildId !== entitlement.guildId || row.userId !== entitlement.userId) {
+      throw new TerminalDeliveryError('support_delivery_scope_mismatch')
+    }
+  }
+
   private async deliver_support_payment_dm(row: DiscordDelivery, payload: Record<string, unknown>) {
     const entitlement_id = required_string(payload.entitlementId, 'entitlement_id')
     const entitlement = await prisma.supportEntitlement.findUnique({ where: { id: entitlement_id } })
     if (!entitlement) return
-    if (entitlement.status !== SupportEntitlementStatus.ACTIVE) return
+    this.assert_entitlement_scope(row, entitlement)
+    const now = new Date()
+    if (entitlement.status !== SupportEntitlementStatus.ACTIVE || entitlement.revokedAt || entitlement.startsAt > now || entitlement.expiresAt <= now) return
     if (entitlement.roleSyncStatus !== SupportRoleSyncStatus.SYNCED) throw new Error('support_role_not_synced')
 
     const guild = await this.client.guilds.fetch(required_string(row.guildId, 'guild_id')).catch(() => null)
@@ -385,7 +393,9 @@ export class DiscordDeliveryScheduler {
     const entitlement_id = required_string(payload.entitlementId, 'entitlement_id')
     const expected_expiration = required_string(payload.expiresAt, 'expires_at')
     const entitlement = await prisma.supportEntitlement.findUnique({ where: { id: entitlement_id } })
-    if (!entitlement || entitlement.status !== SupportEntitlementStatus.ACTIVE) return
+    if (!entitlement) return
+    this.assert_entitlement_scope(row, entitlement)
+    if (entitlement.status !== SupportEntitlementStatus.ACTIVE || entitlement.revokedAt || entitlement.startsAt > new Date()) return
     if (entitlement.expiresAt.toISOString() !== expected_expiration || entitlement.expiresAt.getTime() <= Date.now()) return
 
     const guild = await this.client.guilds.fetch(required_string(row.guildId, 'guild_id')).catch(() => null)
@@ -407,10 +417,13 @@ export class DiscordDeliveryScheduler {
     })
   }
 
-  private async deliver_support_role_remove(payload: Record<string, unknown>) {
+  private async deliver_support_role_remove(row: DiscordDelivery, payload: Record<string, unknown>) {
     const entitlement_id = required_string(payload.entitlementId, 'entitlement_id')
     const entitlement = await prisma.supportEntitlement.findUnique({ where: { id: entitlement_id } })
     if (!entitlement) return
+
+    this.assert_entitlement_scope(row, entitlement)
+    if (entitlement.expiresAt.toISOString() !== required_string(payload.expiresAt, 'expires_at')) return
 
     if (entitlement.status === SupportEntitlementStatus.ACTIVE && entitlement.expiresAt.getTime() > Date.now()) {
       return
