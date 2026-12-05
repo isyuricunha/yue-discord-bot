@@ -38,7 +38,7 @@ export class GiveawayScheduler {
             },
           })
 
-          if (giveaway && !giveaway.ended && !giveaway.cancelled) {
+          if (giveaway && !giveaway.ended && !giveaway.cancelled && !giveaway.suspended && giveaway.endsAt <= new Date()) {
             await this.endGiveaway(giveaway)
           }
         }
@@ -249,8 +249,8 @@ export class GiveawayScheduler {
           ended: false,
           cancelled: false,
           suspended: false,
-          messageId: { not: null },
           endsAt: { lte: schedulingHorizon },
+          OR: [{ messageId: { not: null } }, { endsAt: { lte: now } }],
         },
         select: {
           id: true,
@@ -271,7 +271,7 @@ export class GiveawayScheduler {
              where: { id: giveaway.id },
              include: { entries: { where: { disqualified: false } } }
           })
-          if(giveawayContext && !giveawayContext.ended) {
+          if(giveawayContext && !giveawayContext.ended && !giveawayContext.cancelled && !giveawayContext.suspended && giveawayContext.endsAt <= now) {
             await this.endGiveaway(giveawayContext)
           }
           continue
@@ -307,7 +307,7 @@ export class GiveawayScheduler {
       if (eligibleEntries.length === 0) {
         await prisma.$transaction(async (tx) => {
           const claimed = await tx.giveaway.updateMany({
-            where: { id: giveaway.id, ended: false, cancelled: false },
+            where: { id: giveaway.id, ended: false, cancelled: false, suspended: false, endsAt: { lte: new Date() }, updatedAt: giveaway.updatedAt },
             data: { ended: true },
           })
           if (claimed.count === 0) return
@@ -350,7 +350,7 @@ export class GiveawayScheduler {
 
       const persisted = await prisma.$transaction(async (tx) => {
         const claimed = await tx.giveaway.updateMany({
-          where: { id: giveaway.id, ended: false, cancelled: false },
+          where: { id: giveaway.id, ended: false, cancelled: false, suspended: false, endsAt: { lte: new Date() }, updatedAt: giveaway.updatedAt },
           data: { ended: true },
         })
         if (claimed.count === 0) return false
