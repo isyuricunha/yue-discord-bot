@@ -138,7 +138,7 @@ test('core runtime retry and idempotency guards', async (t) => {
 
   await t.test('poll expiration retries only the delivery step that failed', async () => {
     const original_update_many = (prisma.poll as any).updateMany
-    const original_update = (prisma.poll as any).update
+    const original_find_unique = (prisma.poll as any).findUnique
     const original_notify = (pollService as any).sendPollExpirationNotification
     const original_message_update = (pollService as any).updatePollMessage
 
@@ -162,15 +162,19 @@ test('core runtime retry and idempotency guards', async (t) => {
     }
 
     try {
-      ;(prisma.poll as any).updateMany = async ({ data }: any) => {
-        if (data.expirationClaimedAt === null) claim_releases += 1
-        return { count: 1 }
-      }
-      ;(prisma.poll as any).update = async ({ data }: any) => {
+      let lease: Date | null = null
+      ;(prisma.poll as any).updateMany = async ({ where, data }: any) => {
+        if (data.expirationClaimedAt instanceof Date) lease = data.expirationClaimedAt
+        else if (where.expirationClaimedAt?.getTime() !== lease?.getTime()) return { count: 0 }
+        if (data.expirationClaimedAt === null) { claim_releases += 1; lease = null }
         if (data.expirationNotifiedAt instanceof Date) notified_at = data.expirationNotifiedAt
         if (data.expirationMessageUpdatedAt instanceof Date) message_updated_at = data.expirationMessageUpdatedAt
-        return {}
+        return { count: 1 }
       }
+      ;(prisma.poll as any).findUnique = async () => ({
+        ...poll, expirationClaimedAt: lease, expirationNotifiedAt: notified_at,
+        expirationMessageUpdatedAt: message_updated_at,
+      })
       ;(pollService as any).sendPollExpirationNotification = async () => {
         notify_calls += 1
         return true
@@ -200,7 +204,7 @@ test('core runtime retry and idempotency guards', async (t) => {
       assert.equal(claim_releases, 2)
     } finally {
       ;(prisma.poll as any).updateMany = original_update_many
-      ;(prisma.poll as any).update = original_update
+      ;(prisma.poll as any).findUnique = original_find_unique
       ;(pollService as any).sendPollExpirationNotification = original_notify
       ;(pollService as any).updatePollMessage = original_message_update
     }

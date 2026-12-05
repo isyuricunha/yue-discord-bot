@@ -42,3 +42,31 @@ test('multi-vote reactions accumulate distinct choices and duplicate removal is 
   assert.deepEqual((await totals(id)).map(o=>o.votes),[0,1])
  })
 })
+
+
+test('poll expiration uses committed totals and cannot acknowledge another worker lease', {skip:!enabled},async()=>{
+ const { PollExpirationScheduler }=await import('./pollExpirationScheduler')
+ await fixture(true,async(id)=>{
+  const stale=await prisma.poll.findUniqueOrThrow({where:{id}})
+  await pollService.vote(id,'voter',[1])
+  await prisma.poll.update({where:{id},data:{endsAt:new Date(0)}})
+  const now=new Date(), successor=new Date(now.getTime()+1000)
+  const notify=pollService.sendPollExpirationNotification,edit=pollService.updatePollMessage
+  let seen:number[]|undefined,edits=0
+  try{
+   pollService.sendPollExpirationNotification=async(_client,data)=>{
+    seen=data.options.map(o=>o.votes)
+    await prisma.poll.update({where:{id},data:{expirationClaimedAt:successor}})
+    return true
+   }
+   pollService.updatePollMessage=async()=>{edits++;return true}
+   const scheduler=new PollExpirationScheduler({} as any) as any
+   await scheduler.handlePollExpiration(stale,now,new Date(0))
+   const row=await prisma.poll.findUniqueOrThrow({where:{id}})
+   assert.deepEqual(seen,[0,1])
+   assert.equal(row.expirationNotifiedAt,null)
+   assert.equal(row.expirationClaimedAt?.getTime(),successor.getTime())
+   assert.equal(edits,0)
+  }finally{pollService.sendPollExpirationNotification=notify;pollService.updatePollMessage=edit}
+ })
+})
