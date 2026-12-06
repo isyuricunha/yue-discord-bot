@@ -9,7 +9,7 @@ import {
 } from 'discord.js'
 import { prisma } from '@yuebot/database'
 import { getSendableChannel } from '../utils/discord'
-import { generate_public_id, parseDurationMs, parse_giveaway_items_input } from '@yuebot/shared'
+import { generate_public_id, parseDurationExpiry, parse_giveaway_items_input } from '@yuebot/shared'
 import { safe_defer_ephemeral } from '../utils/interaction'
 
 export const data = new SlashCommandBuilder()
@@ -75,10 +75,10 @@ export const data = new SlashCommandBuilder()
       .setRequired(false)
   )
 
-function parseDuration(duration: string): number {
-  const ms = parseDurationMs(duration)
-  if (!ms) throw new Error('Formato inválido. Use: 1s, 5m, 1h, 3d, 1w')
-  return ms
+function parseExpiry(duration: string): Date {
+  const expiry = parseDurationExpiry(duration)
+  if (!expiry) throw new Error('Formato inválido. Use: 1s, 5m, 1h, 3d, 1w')
+  return expiry
 }
 
 export async function execute(interaction: ChatInputCommandInteraction) {
@@ -116,8 +116,7 @@ export async function execute(interaction: ChatInputCommandInteraction) {
   }
   
   try {
-    const duration = parseDuration(durationStr)
-    const endsAt = new Date(Date.now() + duration)
+    const endsAt = parseExpiry(durationStr)
     
     // Criar embed do sorteio
     const embed = new EmbedBuilder()

@@ -21,7 +21,7 @@ import {
   StringSelectMenuBuilder
 } from 'discord.js'
 import { prisma } from '@yuebot/database'
-import { generate_public_id, parseDurationMs, parse_giveaway_items_input } from '@yuebot/shared'
+import { generate_public_id, parseDurationExpiry, parse_giveaway_items_input } from '@yuebot/shared'
 
 import { safe_reply_ephemeral } from '../utils/interaction'
 
@@ -48,10 +48,10 @@ interface WizardState {
 
 const wizardSessions = new Map<string, WizardState>()
 
-function parseDuration(duration: string): number {
-  const ms = parseDurationMs(duration)
-  if (!ms) throw new Error('Formato inválido. Use: 1s, 5m, 1h, 3d, 1w')
-  return ms
+function parseExpiry(duration: string): Date {
+  const expiry = parseDurationExpiry(duration)
+  if (!expiry) throw new Error('Formato inválido. Use: 1s, 5m, 1h, 3d, 1w')
+  return expiry
 }
 
 export async function execute(interaction: ChatInputCommandInteraction) {
@@ -190,7 +190,7 @@ export async function handleBasicInfo(interaction: ModalSubmitInteraction) {
   
   // Validar duração
   try {
-    parseDuration(state.duration)
+    parseExpiry(state.duration)
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Erro desconhecido'
     return safe_reply_ephemeral(interaction, { content: `❌ ${message}` })
@@ -402,8 +402,7 @@ export async function handleFinish(interaction: RoleSelectMenuInteraction | Butt
   
   try {
     if (!interaction.guild) throw new Error('Este comando só funciona em servidores.')
-    const duration = parseDuration(state.duration!)
-    const endsAt = new Date(Date.now() + duration)
+    const endsAt = parseExpiry(state.duration!)
     const channel = await interaction.guild.channels.fetch(state.channelId!)
     
     if (!channel || !channel.isTextBased()) {
@@ -699,8 +698,7 @@ export async function handleContinueAfterChances(interaction: ButtonInteraction)
   await interaction.deferUpdate()
   
   try {
-    const duration = parseDuration(state.duration!)
-    const endsAt = new Date(Date.now() + duration)
+    const endsAt = parseExpiry(state.duration!)
     const channel = await interaction.guild.channels.fetch(state.channelId!)
     
     if (!channel || !channel.isTextBased()) {
