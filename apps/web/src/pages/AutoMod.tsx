@@ -1,6 +1,6 @@
 import { WorkspaceTabs } from '../components/ui/workspace_tabs'
-import { useMemo, useRef, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
 import {
@@ -22,8 +22,10 @@ import { normalize_link_domain } from '@yuebot/shared'
 
 import { getApiUrl } from '../env'
 import { Badge, Button, Card, CardContent, ErrorState, FormField, Input, Select, Skeleton, Switch, PageHeader, ModuleLayout } from '../components/ui'
-import { toast_error, toast_success } from '../store/toast'
+import { toast_error } from '../store/toast'
 import { UnsavedChangesGuard } from '../components/layout/unsaved_changes_guard'
+import { useConfigDraft } from '../lib/use_config_draft'
+import { useGuildSettingsSave } from '../lib/use_guild_settings_save'
 import { validate_timeout_duration } from '../lib/duration'
 import {
   action_label,
@@ -76,16 +78,22 @@ interface GuildConfig {
   aiModerationFallback?: boolean
 }
 
+type GuildConfigResponse = { success: boolean; config: Partial<GuildConfig> }
+const emptyConfig: Partial<GuildConfig> = {}
+
 export default function AutoModPage() {
   const { guildId } = useParams()
-  const queryClient = useQueryClient()
 
   const [newWord, setNewWord] = useState('')
   const [newWordAction, setNewWordAction] = useState('warn')
   const [newBlockedDomain, setNewBlockedDomain] = useState('')
   const [newTrustedDomain, setNewTrustedDomain] = useState('')
-  const [config, setConfig] = useState<Partial<GuildConfig>>({})
-  const initial_config_ref = useRef<Partial<GuildConfig> | null>(null)
+  const queryKey = ['automod-config', guildId] as const
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => (await axios.get<GuildConfigResponse>(`${API_URL}/api/guilds/${guildId}/automod-config`, { signal })).data,
+  })
+  const { config, setConfig, changes, hasChanges: has_changes, clearDraft } = useConfigDraft(data?.config, emptyConfig)
 
   const caps_action = String(config.capsAction ?? 'warn')
   const link_action = String(config.linkAction ?? 'delete')
@@ -103,66 +111,10 @@ export default function AutoModPage() {
       Boolean(link_no_role_timeout_validation.error))
   const link_protection_enabled = Boolean(config.linkFilterEnabled) || Boolean(config.linkNoRoleEnabled)
 
-  const {
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery({
-    queryKey: ['automod-config', guildId],
-    queryFn: async () => {
-      const response = await axios.get(`${API_URL}/api/guilds/${guildId}/automod-config`)
-      const initialConfig = response.data.config || {
-        wordFilterEnabled: false,
-        bannedWords: [],
-        capsEnabled: false,
-        capsThreshold: 70,
-        capsMinLength: 10,
-        capsAction: 'warn',
-        linkFilterEnabled: false,
-        linkBlockAll: false,
-        bannedDomains: [],
-        allowedDomains: [],
-        linkAction: 'delete',
-        linkTimeoutDuration: '5m',
-        linkNoRoleEnabled: false,
-        linkNoRoleAction: 'mute',
-        linkNoRoleTimeoutDuration: '10m',
-        linkNotifyEnabled: true,
-        aiModerationEnabled: false,
-        aiModerationAction: 'delete',
-        aiModerationLevel: 'medio',
-      }
 
-      if (!initial_config_ref.current) {
-        initial_config_ref.current = initialConfig
-      }
-      setConfig(initialConfig)
-      return response.data
-    },
-  })
-
-  const has_changes = useMemo(() => {
-    const initial = initial_config_ref.current
-    if (!initial) return false
-
-    return JSON.stringify(initial) !== JSON.stringify(config)
-  }, [config])
-
-  const mutation = useMutation({
-    mutationFn: async (data: Partial<GuildConfig>) => {
-      await axios.put(`${API_URL}/api/guilds/${guildId}/automod-config`, data)
-    },
-    onSuccess: (_data, variables) => {
-      initial_config_ref.current = variables
-      setConfig(variables)
-      queryClient.invalidateQueries({ queryKey: ['automod-config', guildId] })
-      toast_success('Configurações salvas com sucesso!')
-    },
-    onError: (error: any) => {
-      toast_error(error.response?.data?.error || error.message || 'Erro ao salvar configurações')
-    },
-  })
-
+  const mutation = useGuildSettingsSave<GuildConfigResponse, Partial<GuildConfig>>(
+    queryKey, `${API_URL}/api/guilds/${guildId}/automod-config`, clearDraft,
+  )
   const handleSave = () => {
     if (has_link_timeout_error) {
       toast_error('Corrija a duração do timeout antes de salvar.')
@@ -170,11 +122,13 @@ export default function AutoModPage() {
     }
 
     mutation.mutate({
-      ...config,
-      linkTimeoutDuration: link_timeout_validation.error ? '5m' : link_timeout_validation.normalized,
-      linkNoRoleTimeoutDuration: link_no_role_timeout_validation.error
-        ? '10m'
-        : link_no_role_timeout_validation.normalized,
+      ...changes,
+      ...(changes.linkTimeoutDuration !== undefined && {
+        linkTimeoutDuration: link_timeout_validation.error ? '5m' : link_timeout_validation.normalized,
+      }),
+      ...(changes.linkNoRoleTimeoutDuration !== undefined && {
+        linkNoRoleTimeoutDuration: link_no_role_timeout_validation.error ? '10m' : link_no_role_timeout_validation.normalized,
+      }),
     })
   }
 
@@ -228,7 +182,7 @@ export default function AutoModPage() {
 
   return (
     <ModuleLayout className="lumen-workspace lumen-rules">
-      <UnsavedChangesGuard dirty={has_changes} />
+      <UnsavedChangesGuard dirty={has_changes} saving={mutation.isPending} />
       <PageHeader
         icon={Shield}
         title="AutoMod"
@@ -262,6 +216,7 @@ export default function AutoModPage() {
         <div><span>Palavras cadastradas</span><strong>{(config.bannedWords || []).length}</strong></div>
       </div>}
 
+      <fieldset className="contents" disabled={mutation.isPending}>
       <WorkspaceTabs label="AutoMod" panels={[
         { id: "words", label: "Palavras", description: "Configure as palavras proibidas e a ação correspondente.", content: (<>
       <Card>
@@ -777,6 +732,7 @@ export default function AutoModPage() {
       </Card>
         </>) }
       ]} />
+      </fieldset>
     </ModuleLayout>
   )
 }

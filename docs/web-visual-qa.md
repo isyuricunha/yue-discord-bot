@@ -25,8 +25,17 @@ browser Back/Forward to leave the editor asks whether to discard the draft.
 Continuing to edit (or pressing Escape) keeps the draft and the current route;
 discarding continues the original navigation without saving. A same-page tab,
 query string, or fragment does not discard the mounted editor or require a prompt.
-After a successful save or when nothing changed, navigate normally. Refreshing
+After a successful save or when nothing changed, navigate normally. If a save
+is still pending, the editor waits for the outcome before proceeding instead
+of offering to discard a request already sent. Refreshing
 or closing a dirty document uses the browser's native unsaved-changes prompt
 when available; browsers control its wording and may require prior interaction.
 The offline browser suite exercises link and history cancellation, a canceled
 reload, persistence after saving, and leaving without saving.
+
+A reconnect or a retry refreshes settings from the server without replacing
+locally edited fields. Untouched fields follow the latest server response;
+saving sends only edited fields and uses the saved response as the new baseline.
+If the server already matches a local edit, that field is no longer pending.
+The browser fixtures cover reconnection with pending edits, rejection followed
+by a successful save, and entering a different guild without the prior draft.

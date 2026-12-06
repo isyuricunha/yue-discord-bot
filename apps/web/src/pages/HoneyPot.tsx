@@ -1,13 +1,14 @@
-import { useMemo, useRef, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
 import { Save, Shield, Info } from 'lucide-react'
 
 import { getApiUrl } from '../env'
 import { Badge, Button, Card, CardContent, ErrorState, Select, Switch } from '../components/ui'
-import { toast_error, toast_success } from '../store/toast'
+import { toast_error } from '../store/toast'
 import { UnsavedChangesGuard } from '../components/layout/unsaved_changes_guard'
+import { useConfigDraft } from '../lib/use_config_draft'
+import { useGuildSettingsSave } from '../lib/use_guild_settings_save'
 
 const API_URL = getApiUrl()
 
@@ -15,30 +16,18 @@ interface HoneyPotConfig {
     channelId: string | null
 }
 
+type HoneyPotConfigResponse = { success: boolean; config: Partial<HoneyPotConfig> }
+const emptyConfig: Partial<HoneyPotConfig> = {}
+
 export default function HoneyPotPage() {
     const { guildId } = useParams()
-    const queryClient = useQueryClient()
 
-    const [config, setConfig] = useState<Partial<HoneyPotConfig>>({})
-    const initial_config_ref = useRef<Partial<HoneyPotConfig> | null>(null)
-
-    const {
-        isLoading,
-        isError,
-        refetch,
-    } = useQuery({
-        queryKey: ['honeypot-config', guildId],
-        queryFn: async () => {
-            const response = await axios.get(`${API_URL}/api/guilds/${guildId}/honeypot-config`)
-            const initialConfig = response.data.config || { channelId: null }
-
-            if (!initial_config_ref.current) {
-                initial_config_ref.current = initialConfig
-            }
-            setConfig(initialConfig)
-            return response.data
-        },
+    const queryKey = ['honeypot-config', guildId] as const
+    const { data, isLoading, isError, refetch } = useQuery({
+        queryKey,
+        queryFn: async ({ signal }) => (await axios.get<HoneyPotConfigResponse>(`${API_URL}/api/guilds/${guildId}/honeypot-config`, { signal })).data,
     })
+    const { config, setConfig, hasChanges: has_changes, clearDraft } = useConfigDraft(data?.config, emptyConfig)
 
     const { data: channelsRes } = useQuery({
         queryKey: ['channels', guildId],
@@ -50,28 +39,9 @@ export default function HoneyPotPage() {
 
     const text_channels = (channelsRes?.channels || []).filter((c: any) => c.type === 0)
 
-    const has_changes = useMemo(() => {
-        const initial = initial_config_ref.current
-        if (!initial) return false
-
-        return JSON.stringify(initial) !== JSON.stringify(config)
-    }, [config])
-
-    const mutation = useMutation({
-        mutationFn: async (data: Partial<HoneyPotConfig>) => {
-            await axios.put(`${API_URL}/api/guilds/${guildId}/honeypot-config`, data)
-        },
-        onSuccess: (_data, variables) => {
-            initial_config_ref.current = variables
-            setConfig(variables)
-            queryClient.invalidateQueries({ queryKey: ['honeypot-config', guildId] })
-            toast_success('Configurações salvas com sucesso!')
-        },
-        onError: (error: any) => {
-            toast_error(error.response?.data?.error || error.message || 'Erro ao salvar configurações')
-        },
-    })
-
+    const mutation = useGuildSettingsSave<HoneyPotConfigResponse, Partial<HoneyPotConfig>>(
+        queryKey, `${API_URL}/api/guilds/${guildId}/honeypot-config`, clearDraft,
+    )
     const handleSave = () => {
         if (config.channelId === '') {
             toast_error('Selecione um canal para a armadilha antes de salvar.')
@@ -88,7 +58,7 @@ export default function HoneyPotPage() {
 
     return (
         <div className="lumen-workspace lumen-rules mx-auto w-full max-w-7xl space-y-6">
-            <UnsavedChangesGuard dirty={has_changes} />
+            <UnsavedChangesGuard dirty={has_changes} saving={mutation.isPending} />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
@@ -140,7 +110,7 @@ export default function HoneyPotPage() {
                             checked={config.channelId !== null && config.channelId !== undefined}
                             onCheckedChange={handleToggle}
                             label="Habilitar canal armadilha"
-                            disabled={isLoading}
+                            disabled={isLoading || mutation.isPending}
                         />
                     </div>
                 </CardContent>
@@ -157,7 +127,7 @@ export default function HoneyPotPage() {
                             <Select
                                 aria-label="Canal da armadilha" value={config.channelId || ''}
                                 onValueChange={(v) => setConfig({ channelId: v || '' })}
-                                disabled={isLoading}
+                                disabled={isLoading || mutation.isPending}
                             >
                                 <option value="">Escolher canal</option>
                                 {text_channels.map((c: any) => (

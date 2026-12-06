@@ -1,14 +1,14 @@
 import { WorkspaceTabs } from '../components/ui/workspace_tabs'
-import { useMemo, useRef, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
 import { Save, Shield, AlertTriangle, Bell, Users, Ban } from 'lucide-react'
 
 import { getApiUrl } from '../env'
 import { Badge, Button, Card, CardContent, ErrorState, Input, Select, Skeleton, Switch } from '../components/ui'
-import { toast_error, toast_success } from '../store/toast'
 import { UnsavedChangesGuard } from '../components/layout/unsaved_changes_guard'
+import { useConfigDraft } from '../lib/use_config_draft'
+import { useGuildSettingsSave } from '../lib/use_guild_settings_save'
 import { X } from 'lucide-react'
 
 const API_URL = getApiUrl()
@@ -43,41 +43,18 @@ interface AntiRaidConfig {
     lastRaidAt: Date | null
 }
 
+type AntiRaidConfigResponse = { success: boolean; config: Partial<AntiRaidConfig> }
+const emptyConfig: Partial<AntiRaidConfig> = {}
+
 export default function AntiRaidPage() {
     const { guildId } = useParams()
-    const queryClient = useQueryClient()
 
-    const [config, setConfig] = useState<Partial<AntiRaidConfig>>({})
-    const initial_config_ref = useRef<Partial<AntiRaidConfig> | null>(null)
-
-    const {
-        isLoading,
-        isError,
-        refetch,
-    } = useQuery({
-        queryKey: ['antiraid-config', guildId],
-        queryFn: async () => {
-            const response = await axios.get(`${API_URL}/api/guilds/${guildId}/antiraid-config`)
-            const initialConfig = response.data.config || {
-                enabled: false,
-                joinThreshold: 10,
-                joinTimeWindow: 60,
-                action: 'mute',
-                duration: 10,
-                exemptRoles: [],
-                cooldown: 300,
-                notificationChannelId: null,
-                raidActive: false,
-                locked: false,
-            }
-
-            if (!initial_config_ref.current) {
-                initial_config_ref.current = initialConfig
-            }
-            setConfig(initialConfig)
-            return response.data
-        },
+    const queryKey = ['antiraid-config', guildId] as const
+    const { data, isLoading, isError, refetch } = useQuery({
+        queryKey,
+        queryFn: async ({ signal }) => (await axios.get<AntiRaidConfigResponse>(`${API_URL}/api/guilds/${guildId}/antiraid-config`, { signal })).data,
     })
+    const { config, setConfig, changes, hasChanges: has_changes, clearDraft } = useConfigDraft(data?.config, emptyConfig)
 
     const { data: channelsRes } = useQuery({
         queryKey: ['channels', guildId],
@@ -98,30 +75,11 @@ export default function AntiRaidPage() {
     const channels = channelsRes?.channels || []
     const roles = rolesRes?.roles || []
 
-    const has_changes = useMemo(() => {
-        const initial = initial_config_ref.current
-        if (!initial) return false
-
-        return JSON.stringify(initial) !== JSON.stringify(config)
-    }, [config])
-
-    const mutation = useMutation({
-        mutationFn: async (data: Partial<AntiRaidConfig>) => {
-            await axios.put(`${API_URL}/api/guilds/${guildId}/antiraid-config`, data)
-        },
-        onSuccess: (_data, variables) => {
-            initial_config_ref.current = variables
-            setConfig(variables)
-            queryClient.invalidateQueries({ queryKey: ['antiraid-config', guildId] })
-            toast_success('Configurações salvas com sucesso!')
-        },
-        onError: (error: any) => {
-            toast_error(error.response?.data?.error || error.message || 'Erro ao salvar configurações')
-        },
-    })
-
+    const mutation = useGuildSettingsSave<AntiRaidConfigResponse, Partial<AntiRaidConfig>>(
+        queryKey, `${API_URL}/api/guilds/${guildId}/antiraid-config`, clearDraft,
+    )
     const handleSave = () => {
-        mutation.mutate(config)
+        mutation.mutate(changes)
     }
 
     const is_disabled = isLoading || isError || mutation.isPending
@@ -170,7 +128,7 @@ export default function AntiRaidPage() {
 
     return (
         <div className="lumen-workspace lumen-rules mx-auto w-full max-w-7xl space-y-6">
-            <UnsavedChangesGuard dirty={has_changes} />
+            <UnsavedChangesGuard dirty={has_changes} saving={mutation.isPending} />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
@@ -204,6 +162,7 @@ export default function AntiRaidPage() {
                 />
             )}
 
+      <fieldset className="contents" disabled={mutation.isPending}>
       <WorkspaceTabs label="Anti-Raide" panels={[
         { id: "protection", label: "Proteção", description: "Ative a proteção e configure o comportamento básico.", content: (<>
             <Card>
@@ -496,6 +455,7 @@ export default function AntiRaidPage() {
             </Card>
         </>) }
       ]} />
+      </fieldset>
         </div>
     )
 }
