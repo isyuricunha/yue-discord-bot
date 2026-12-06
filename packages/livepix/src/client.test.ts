@@ -6,6 +6,8 @@ import {
   LivePixApiError,
   LivePixClient,
   LivePixClientCredentialsTokenCache,
+  LivePixNetworkError,
+  LivePixResponseError,
 } from './client'
 
 test('LivePix authorization URL uses required OAuth fields and deduplicated scopes', () => {
@@ -138,4 +140,24 @@ test('LivePix client credentials cache deduplicates concurrent token requests', 
   assert.equal(second, 'cached-token')
   assert.equal(third, 'cached-token')
   assert.equal(tokenRequests, 1)
+})
+
+test('an interrupted successful response remains a retryable transport error', async () => {
+  const client = new LivePixClient({
+    fetchImpl: async () => new Response(new ReadableStream({
+      start(controller) { controller.error(new TypeError('connection closed')) },
+    })),
+  })
+  await assert.rejects(() => client.getAccount('fixture'), (error) => {
+    assert.ok(error instanceof LivePixNetworkError)
+    return error.retryable
+  })
+})
+
+test('a completed but malformed success response is a non-retryable response error', async () => {
+  const client = new LivePixClient({ fetchImpl: async () => new Response('not JSON') })
+  await assert.rejects(() => client.getAccount('fixture'), (error) => {
+    assert.ok(error instanceof LivePixResponseError)
+    return !error.retryable
+  })
 })
