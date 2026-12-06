@@ -135,7 +135,7 @@ export default function OwnerPage() {
     },
   })
 
-  const { data: diagnostics_data, isLoading: isDiagnosticsLoading, refetch: refetchDiagnostics } = useQuery({
+  const { data: diagnostics_data, isFetching: isDiagnosticsLoading, isError: diagnosticsFailed, refetch: refetchDiagnostics } = useQuery({
     queryKey: ['owner', 'diagnostics'],
     queryFn: async () => {
       const response = await axios.get(`${API_URL}/api/owner/diagnostics`)
@@ -422,11 +422,20 @@ export default function OwnerPage() {
             </Button>
           </div>
 
+          <p role="status" className="text-sm text-muted-foreground">
+            {diagnosticsFailed
+              ? 'Diagnósticos indisponíveis. Atualize para tentar novamente.'
+              : isDiagnosticsLoading ? 'Consultando diagnósticos…' : ''}
+            {diagnostics_data?.timestamp && (
+              <> Última leitura: <time dateTime={diagnostics_data.timestamp}>{new Date(diagnostics_data.timestamp).toLocaleString('pt-BR')}</time>.</>
+            )}
+          </p>
+          {!diagnosticsFailed && diagnostics_data && (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div className="rounded-2xl border border-border/80 bg-surface/40 px-4 py-3">
-              <div className="text-xs text-muted-foreground">Internal bot API</div>
+              <div className="text-xs text-muted-foreground">API interna do bot</div>
               <div className="mt-1 text-sm font-semibold">
-                {diagnostics_data?.internalBotApi?.status === 'down' ? 'Indisponível' : 'OK'}
+                {diagnostics_data.internalBotApi?.status === 'ok' ? 'OK' : 'Indisponível'}
               </div>
               {diagnostics_data?.internalBotApi?.status === 'down' && diagnostics_data.internalBotApi.error ? (
                 <div className="mt-1 text-xs text-muted-foreground">{diagnostics_data.internalBotApi.error}</div>
@@ -434,18 +443,19 @@ export default function OwnerPage() {
             </div>
 
             <div className="rounded-2xl border border-border/80 bg-surface/40 px-4 py-3">
-              <div className="text-xs text-muted-foreground">Issues</div>
+              <div className="text-xs text-muted-foreground">Inconsistências</div>
               <div className="mt-1 text-sm font-semibold">
-                {(() => {
-                  const total = diagnostics_data?.guilds?.reduce((acc, g) => acc + (g.issues?.length ?? 0), 0) ?? 0
-                  return total
-                })()}
+                {diagnostics_data.internalBotApi?.status === 'ok' && Array.isArray(diagnostics_data.guilds)
+                  ? diagnostics_data.guilds.reduce((sum, guild) => sum + guild.issues.length, 0)
+                  : 'Não aferido'}
               </div>
               <div className="mt-1 text-xs text-muted-foreground">Somatório de inconsistências encontradas.</div>
             </div>
           </div>
 
-          {diagnostics_data?.guilds?.length ? (
+          )}
+
+          {!diagnosticsFailed && diagnostics_data?.internalBotApi?.status === 'ok' && diagnostics_data.guilds?.length ? (
             <div className="space-y-3">
               {diagnostics_data.guilds
                 .filter((g) => (g.issues?.length ?? 0) > 0)
@@ -921,7 +931,9 @@ export default function OwnerPage() {
                     onClick={(event) => {
                       event.preventDefault()
                       event.stopPropagation()
-                      leaveGuildMutation.mutate(g.id)
+                      if (window.confirm(`Retirar a Yue de “${g.name}”? O bot deixará de funcionar nesse servidor até ser convidado de novo.`)) {
+                        leaveGuildMutation.mutate(g.id)
+                      }
                     }}
                     title="Retira o bot deste servidor no Discord"
                     isLoading={leaveGuildMutation.isPending}

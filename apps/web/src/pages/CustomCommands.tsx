@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 
 import { getApiUrl } from '../env'
-import { Button, Card, CardContent, EmptyState, FormField, Input, Skeleton, Textarea } from '../components/ui'
+import { Button, Card, CardContent, EmptyState, ErrorState, FormField, Input, Skeleton, Textarea } from '../components/ui'
 import { toast_error, toast_success } from '../store/toast'
 
 const API_URL = getApiUrl()
@@ -31,7 +31,7 @@ export default function CustomCommandsPage() {
   const [editResponse, setEditResponse] = useState('')
 
   // Buscando os comandos de acordo com a API
-  const { data: commands, isLoading } = useQuery<CustomCommand[]>({
+  const { data: commands, isLoading, isError, refetch } = useQuery<CustomCommand[]>({
     queryKey: ['custom-commands', guildId],
     queryFn: async () => {
       const res = await axios.get(`${API_URL}/api/guilds/${guildId}/custom-commands`)
@@ -206,6 +206,8 @@ export default function CustomCommandsPage() {
                    <Skeleton key={i} className="h-20 w-full rounded-2xl" />
                  ))}
                </div>
+            ) : isError ? (
+               <ErrorState title="Não foi possível carregar os comandos" onAction={() => void refetch()} />
             ) : !commands?.length ? (
                <EmptyState title="Nenhum comando criado" description="Adicione seu primeiro comando ao lado." />
             ) : (

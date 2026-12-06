@@ -95,7 +95,7 @@ export default function OwnerPanelAiPage() {
   success: true
   metrics: {
     since: string
-    turns: { total: number; ok: number; failed: number; avgLatencyMs: number | null; maxLatencyMs: number | null }
+    turns: { total: number; ok: number; failed: number; avgLatencyMs: number | null; maxLatencyMs: number | null; latencySampleCount?: number; latencySampleLimit?: number }
   }
 }
 
@@ -126,7 +126,9 @@ const metricsQuery = useQuery({
             </Button>
           </div>
 
-          {!metrics ? (
+          {metricsQuery.isError ? (
+            <p role="alert" className="text-sm text-muted-foreground">Métricas indisponíveis. Use Atualizar para tentar novamente.{metricsQuery.dataUpdatedAt > 0 && <> Última leitura: {new Date(metricsQuery.dataUpdatedAt).toLocaleString('pt-BR')}.</>}</p>
+          ) : !metrics ? (
             <div className="text-sm text-muted-foreground">{metricsQuery.isFetching ? 'Carregando ...' : 'Sem dados de uso.'}</div>
           ) : (
             <div className="space-y-4">
@@ -153,7 +155,10 @@ const metricsQuery = useQuery({
               </div>
 
               <p className="text-muted-foreground text-xs">
-                Contadores desde {new Date(metrics.since).toLocaleString()} (reiniciam com o processo da API).
+                Contadores desde {new Date(metrics.since).toLocaleString('pt-BR')} (reiniciam com o processo da API).
+                {' '}{metrics.turns.latencySampleCount !== undefined && metrics.turns.latencySampleLimit !== undefined
+                  ? `Latência média e máxima: ${metrics.turns.latencySampleCount} amostra(s) mais recente(s), até ${metrics.turns.latencySampleLimit}.`
+                  : 'A API não informou o tamanho da amostra de latência.'}
               </p>
             </div>
           )}

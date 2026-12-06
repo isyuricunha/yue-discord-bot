@@ -57,7 +57,7 @@ describe('OwnerPanelAiPage', () => {
     })
 
     expect(screen.getByText('Runtime OpenAI-Compatible')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Modelo' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Modelo / })).toBeInTheDocument()
     expect(screen.getByText('Status do teste local:')).toBeInTheDocument()
     expect(screen.getByText('Não testado')).toBeInTheDocument()
   })
@@ -67,10 +67,10 @@ describe('OwnerPanelAiPage', () => {
     fireEvent.click(screen.getByRole("tab", { name: "Runtime e modelos" }))
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Configuração de raciocínio' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /^Configuração de raciocínio / })).toBeInTheDocument()
     })
 
-    const reasoningBtn = screen.getByRole('button', { name: 'Configuração de raciocínio' })
+    const reasoningBtn = screen.getByRole('button', { name: /^Configuração de raciocínio / })
     fireEvent.click(reasoningBtn)
 
     const options = screen.getAllByRole('option')
@@ -108,7 +108,7 @@ describe('OwnerPanelAiPage', () => {
     fireEvent.click(screen.getByRole("tab", { name: "Runtime e modelos" }))
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Modelo' })).toHaveTextContent(
+      expect(screen.getByRole('button', { name: /^Modelo / })).toHaveTextContent(
         'opaque · test-model — opaque/test-model',
       )
     })
@@ -155,13 +155,13 @@ describe('OwnerPanelAiPage', () => {
 
     expect(screen.getByText('Não testado')).toBeInTheDocument()
 
-    const reasoningBtn = screen.getByRole('button', { name: 'Configuração de raciocínio' })
+    const reasoningBtn = screen.getByRole('button', { name: /^Configuração de raciocínio / })
     fireEvent.click(reasoningBtn)
     const highOption = screen.getByRole('option', { name: 'Alto' })
     fireEvent.click(highOption)
     expect(screen.getByText('Não testado')).toBeInTheDocument()
 
-    const modelBtn = screen.getByRole('button', { name: 'Modelo' })
+    const modelBtn = screen.getByRole('button', { name: /^Modelo / })
     fireEvent.click(modelBtn)
     const model2Option = screen.getByRole('option', { name: 'opaque · model-2 — opaque/model-2' })
     fireEvent.click(model2Option)
@@ -201,7 +201,7 @@ describe('OwnerPanelAiPage', () => {
     // settings effect to land in the model select before clicking so the
     // assertion never races the store update (flaky under CI load).
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Modelo' })).toHaveTextContent(
+      expect(screen.getByRole('button', { name: /^Modelo / })).toHaveTextContent(
         'opaque · test-model — opaque/test-model',
       )
     })

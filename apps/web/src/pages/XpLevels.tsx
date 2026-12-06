@@ -347,7 +347,7 @@ export default function XpLevelsPage() {
   })
 
   const handle_save = () => {
-    if (!config) return
+    if (!config || !xp_data?.config || is_xp_error) return
     mutation.mutate({ config, rewards })
   }
 
@@ -476,7 +476,7 @@ export default function XpLevelsPage() {
         <Button
           onClick={handle_save}
           isLoading={mutation.isPending}
-          disabled={Boolean(level_up_message_validation)}
+          disabled={!config || !xp_data?.config || is_xp_error || Boolean(level_up_message_validation)}
           className="shrink-0"
         >
           <Save className="h-4 w-4" />
