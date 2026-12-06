@@ -167,5 +167,5 @@ The entrypoint applies pending migrations before the processes start. Rollback: 
 ## Known gotchas
 
 - **`DATABASE_URL` and `POSTGRES_PASSWORD` are coupled in the internal-db variants.** The Compose default `DATABASE_URL` only matches the built-in default password. The moment you set `POSTGRES_PASSWORD`, update `DATABASE_URL` to the same password, or the API and bot fail to authenticate to the database.
-- **The four published variants do not forward the LivePix variables.** `LIVEPIX_*` settings exist in `.env.docker.example`, but only `docker-compose.example.yml` (which forwards the whole file via `env_file`) passes them through. To use support payments on a published variant, add the `LIVEPIX_*` entries to its `environment` block or switch to an `env_file`.
+- **LivePix is opt-in.** All published variants forward the eight `LIVEPIX_*` settings shown in `.env.docker.example`. Set the credentials, callback URLs and encryption key in your private environment before enabling payments.
 - **The API port is published on the loopback interface** (`127.0.0.1:${HOST_API_PORT:-3000}:3000`) on purpose: the API is meant to be reached through the panel's nginx same-origin proxy, not directly from the network.
