@@ -156,6 +156,10 @@ Before updating production:
 
 Preserve the previous deployment image and document rollback conditions. A rollback may require reconciling scheduler metadata as well as restoring the previous runtime; inspect durable state before acting.
 
+## LivePix payment webhooks
+
+Apply the normal database migrations before serving webhooks. Failed payment verification or an active processing attempt returns HTTP 503 so LivePix can redeliver. Only terminal results are acknowledged as processed or duplicate. An expired claim can be taken over without allowing the old worker to overwrite the result. Deployment does not replay historical events; an operator must use the existing manual payment verification flow after LivePix's retry window ends.
+
 ## Guild removal and retention
 
 In the owner panel, **Sincronizar** refreshes server metadata from Discord without deleting stored data. A missing server, lost access, network failure or timeout leaves the stored record intact. **Sair** remains a separate owner-only action that removes the bot from the Discord server. A confirmed removal event continues to apply the normal retention policy below.

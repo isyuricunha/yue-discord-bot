@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { FastifyInstance } from 'fastify'
 import { Prisma, prisma } from '@yuebot/database'
 import { z } from 'zod'
@@ -41,6 +42,46 @@ function build_webhook_dedupe_key(input: {
     input.resourceType,
     input.resourceId ?? input.reference ?? 'unknown-resource',
   ].join(':')
+}
+
+// Longer than the API-to-bot verification deadline (20s). Redelivery can
+// recover a process crash; a replaced claim cannot finish the newer attempt.
+const webhook_claim_ms = 60_000
+
+type webhook_event = Pick<Prisma.LivePixWebhookEventUncheckedCreateInput,
+  'dedupeKey' | 'clientId' | 'event' | 'resourceType' | 'resourceId' | 'reference'
+> & { guildId: string; supportPaymentId: string }
+
+async function claim_webhook_event(db: livepix_routes_dependencies['db'], event: webhook_event) {
+  const now = new Date()
+  const claimToken = randomUUID()
+  const claim = { status: 'RECEIVED' as const, claimToken, claimExpiresAt: new Date(now.getTime() + webhook_claim_ms) }
+  try {
+    const created = await db.livePixWebhookEvent.create({ data: { ...event, ...claim }, select: { id: true } })
+    return { state: 'claimed', id: created.id, claimToken } as const
+  } catch (error: unknown) {
+    if (!is_unique_constraint_error(error)) throw error
+  }
+
+  const where = { dedupeKey: event.dedupeKey, guildId: event.guildId, supportPaymentId: event.supportPaymentId }
+  const [claimed] = await db.livePixWebhookEvent.updateManyAndReturn({
+    where: {
+      ...where,
+      OR: [
+        { status: 'RETRYABLE_FAILURE' },
+        { status: 'RECEIVED', OR: [{ claimExpiresAt: null }, { claimExpiresAt: { lte: now } }] },
+      ],
+    },
+    data: { ...claim, failureCode: null, processedAt: null },
+    select: { id: true },
+  })
+  if (claimed) return { state: 'claimed', id: claimed.id, claimToken } as const
+
+  const current = await db.livePixWebhookEvent.findUnique({ where, select: { status: true } })
+  if (current?.status === 'PROCESSED' || current?.status === 'PERMANENT_FAILURE' || current?.status === 'IGNORED') {
+    return { state: 'terminal' } as const
+  }
+  return { state: 'pending' } as const
 }
 
 function html(body: string) {
@@ -155,7 +196,7 @@ export function createLivePixRoutes(
       // the event table (audit finding API-001). Fulfillment still only runs
       // for references that resolve to a real support payment and is
       // re-verified against the LivePix API.
-      if (resourceType !== 'payment' || !reference) {
+      if (resourceType !== 'payment' || payload.event !== 'new' || !reference) {
         return reply.send({ success: true, ignored: true })
       }
 
@@ -168,56 +209,57 @@ export function createLivePixRoutes(
         return reply.send({ success: true, ignored: true })
       }
 
-      let event_id: string
+      let claim
       try {
-        const created = await dependencies.db.livePixWebhookEvent.create({
-          data: {
-            dedupeKey,
-            clientId,
-            event: payload.event,
-            resourceType,
-            resourceId,
-            reference,
-            guildId: payment.guildId,
-            supportPaymentId: payment.id,
-          },
-          select: { id: true },
+        claim = await claim_webhook_event(dependencies.db, {
+          dedupeKey, clientId, event: payload.event, resourceType, resourceId, reference,
+          guildId: payment.guildId, supportPaymentId: payment.id,
         })
-        event_id = created.id
-      } catch (error) {
-        if (is_unique_constraint_error(error)) {
-          return reply.send({ success: true, duplicate: true })
-        }
-
-        request.log.error({ err: safe_error_details(error) }, 'Failed to persist LivePix webhook event')
+      } catch (error: unknown) {
+        request.log.error({ err: safe_error_details(error) }, 'Failed to claim LivePix webhook event')
         return reply.code(503).send({ error: 'Temporary failure' })
       }
 
+      if (claim.state === 'terminal') {
+        return reply.send({ success: true, duplicate: true })
+      }
+      if (claim.state === 'pending') {
+        return reply.code(503).send({ error: 'Temporary failure' })
+      }
+
+      const where = { id: claim.id, claimToken: claim.claimToken, status: 'RECEIVED' as const }
+      const release = { claimToken: null, claimExpiresAt: null }
       try {
         const fulfillment = await dependencies.verifyAndFulfillSupportPayment(
           { guildId: payment.guildId, paymentId: payment.id },
           request.log
         )
 
-        await dependencies.db.livePixWebhookEvent.update({
-          where: { id: event_id },
+        const mismatch = fulfillment.status === 'mismatch'
+        const fulfilled = fulfillment.status === 'fulfilled' || fulfillment.status === 'already_fulfilled'
+        const terminal = mismatch || fulfilled
+        const result = await dependencies.db.livePixWebhookEvent.updateMany({
+          where,
           data: {
-            status: fulfillment.status === 'mismatch' ? 'PERMANENT_FAILURE' : 'PROCESSED',
-            processedAt: new Date(),
-            failureCode: fulfillment.status === 'mismatch' ? 'payment_mismatch' : null,
+            ...release,
+            status: mismatch ? 'PERMANENT_FAILURE' : fulfilled ? 'PROCESSED' : 'RETRYABLE_FAILURE',
+            processedAt: terminal ? new Date() : null,
+            failureCode: mismatch ? 'payment_mismatch' : fulfilled ? null : 'verification_incomplete',
           },
         })
+        if (!terminal || result.count !== 1) {
+          return reply.code(503).send({ error: 'Temporary failure' })
+        }
 
         return reply.send({ success: true, status: fulfillment.status })
-      } catch (error) {
-        request.log.warn({ err: safe_error_details(error), eventId: event_id }, 'LivePix webhook fulfillment failed')
-        await dependencies.db.livePixWebhookEvent.update({
-          where: { id: event_id },
-          data: {
-            status: 'RETRYABLE_FAILURE',
-            failureCode: 'fulfillment_failed',
-          },
-        }).catch(() => null)
+      } catch (error: unknown) {
+        request.log.warn({ err: safe_error_details(error), eventId: claim.id }, 'LivePix webhook fulfillment failed')
+        await dependencies.db.livePixWebhookEvent.updateMany({
+          where,
+          data: { ...release, status: 'RETRYABLE_FAILURE', failureCode: 'fulfillment_failed' },
+        }).catch((releaseError: unknown) => {
+          request.log.warn({ err: safe_error_details(releaseError), eventId: claim.id }, 'Failed to release LivePix webhook claim')
+        })
 
         return reply.code(503).send({ error: 'Temporary failure' })
       }
