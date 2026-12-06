@@ -8,10 +8,9 @@ import {
   setBirthday,
   getBirthday,
   getUpcomingBirthdays,
-  isValidBirthday,
   formatBirthdayDayMonth,
-  calculateAge,
 } from '../../services/birthday.service';
+import { calculateAge, isValidBirthday } from '../../services/birthday_calendar';
 import { safe_reply_ephemeral } from '../../utils/interaction';
 import { logger } from '../../utils/logger';
 import { safe_error_details } from '../../utils/safe_error';
@@ -130,7 +129,7 @@ async function executeConfigurar(interaction: ChatInputCommandInteraction) {
   try {
     await setBirthday(userId, day, month, year);
 
-    const age = calculateAge(year || null);
+    const age = calculateAge(day, month, year ?? null);
     const birthdayText = formatBirthdayDayMonth(day, month);
     const yearText = year ? ` (${year})` : '';
 
@@ -211,7 +210,7 @@ async function executeVer(interaction: ChatInputCommandInteraction) {
 
     // If viewing own birthday, show age
     if (targetUser.id === interaction.user.id && birthday.year) {
-      const age = calculateAge(birthday.year);
+      const age = calculateAge(birthday.day, birthday.month, birthday.year);
       if (age !== null) {
         embed.addFields([
           {
@@ -270,12 +269,9 @@ async function executeProximos(interaction: ChatInputCommandInteraction) {
       .setTimestamp(new Date());
 
     // Add fields for each birthday
-    const now = new Date();
-    const currentYear = now.getFullYear();
-
     for (const item of upcomingBirthdays.slice(0, 10)) {
       const birthdayText = formatBirthdayDayMonth(item.birthday.day, item.birthday.month);
-      const daysUntil = getDaysUntil(currentYear, item.birthday.month, item.birthday.day);
+      const daysUntil = item.daysUntil;
 
       let dayText: string;
       if (daysUntil === 0) {
@@ -305,21 +301,5 @@ async function executeProximos(interaction: ChatInputCommandInteraction) {
     await safe_reply_ephemeral(interaction, {
       content: `${EMOJIS.ERROR} Ocorreu um erro ao buscar os próximos aniversários. Tente novamente.`,
     });
-  }
-}
-
-// Helper function
-function getDaysUntil(year: number, month: number, day: number): number {
-  const now = new Date();
-  const currentDay = now.getDate();
-  const currentMonth = now.getMonth() + 1;
-
-  if (month < currentMonth || (month === currentMonth && day < currentDay)) {
-    // Birthday passed this year
-    const nextBirthday = new Date(year + 1, month - 1, day);
-    return Math.ceil((nextBirthday.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-  } else {
-    const birthdayDate = new Date(year, month - 1, day);
-    return Math.ceil((birthdayDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
   }
 }
