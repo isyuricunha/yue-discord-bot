@@ -166,6 +166,12 @@ In the owner panel, **Sincronizar** refreshes server metadata from Discord witho
 
 An ordinary restart never deletes guild data based on a gateway cache. Confirmed live removal events still remove the guild. Temporary unavailability or a disconnect is not a departure. If the bot left while offline, its stored record is retained by default. To reconcile such departures, first confirm the application identity and review a restorable database backup. Explicitly setting `RECONCILE_OFFLINE_GUILD_REMOVALS=true` enables deletion (including cascading relations) only for guilds absent from a completed membership inventory and individually confirmed inaccessible. Failed inventory requests, unstable connections and unconfirmed candidates are not evidence of removal.
 
+## Poll expiration and birthday calendars
+
+Expiring an open poll closes voting in the database and queues the results notification and original-message edit independently. The Discord delivery worker retries temporary failures with backoff and stops retrying when a destination is definitively inaccessible. Already-closed polls from before this change are not replayed automatically. If rolling back, examine in-flight poll deliveries and recorded stage timestamps before starting the old scheduler; do not manually replay old notifications.
+
+Poll deadlines are shown in the Discord viewer's locale and timezone. The birthday calendar and age calculations still use the bot process's local timezone consistently, not individual guild or viewer timezones. Choose the runtime timezone deliberately before migrating a deployment or changing its calendar boundary.
+
 ## Updating
 
 ```bash

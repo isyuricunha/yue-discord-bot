@@ -5,8 +5,6 @@ import { prisma } from '@yuebot/database'
 
 import { GiveawayScheduler } from './giveawayScheduler'
 import { InventoryExpirationScheduler } from './inventoryExpirationScheduler'
-import { pollService } from './poll.service'
-import { PollExpirationScheduler } from './pollExpirationScheduler'
 import { ScheduledEventScheduler } from './scheduledEventScheduler'
 import { WarnExpirationService } from './warnExpirationService'
 
@@ -133,80 +131,6 @@ test('core runtime retry and idempotency guards', async (t) => {
     } finally {
       ;(prisma.scheduledEvent as any).findMany = original_find_many
       ;(prisma.scheduledEvent as any).updateMany = original_update_many
-    }
-  })
-
-  await t.test('poll expiration retries only the delivery step that failed', async () => {
-    const original_update_many = (prisma.poll as any).updateMany
-    const original_find_unique = (prisma.poll as any).findUnique
-    const original_notify = (pollService as any).sendPollExpirationNotification
-    const original_message_update = (pollService as any).updatePollMessage
-
-    let notified_at: Date | null = null
-    let message_updated_at: Date | null = null
-    let notify_calls = 0
-    let message_update_calls = 0
-    let claim_releases = 0
-
-    const poll = {
-      id: 'poll-1',
-      channelId: 'channel-1',
-      messageId: 'message-1',
-      question: 'Pergunta?',
-      options: [{ id: 0, text: 'A', votes: 1 }],
-      multiVote: false,
-      endsAt: new Date(Date.now() - 1000),
-      createdAt: new Date(Date.now() - 60_000),
-      expirationNotifiedAt: null as Date | null,
-      expirationMessageUpdatedAt: null as Date | null,
-    }
-
-    try {
-      let lease: Date | null = null
-      ;(prisma.poll as any).updateMany = async ({ where, data }: any) => {
-        if (data.expirationClaimedAt instanceof Date) lease = data.expirationClaimedAt
-        else if (where.expirationClaimedAt?.getTime() !== lease?.getTime()) return { count: 0 }
-        if (data.expirationClaimedAt === null) { claim_releases += 1; lease = null }
-        if (data.expirationNotifiedAt instanceof Date) notified_at = data.expirationNotifiedAt
-        if (data.expirationMessageUpdatedAt instanceof Date) message_updated_at = data.expirationMessageUpdatedAt
-        return { count: 1 }
-      }
-      ;(prisma.poll as any).findUnique = async () => ({
-        ...poll, expirationClaimedAt: lease, expirationNotifiedAt: notified_at,
-        expirationMessageUpdatedAt: message_updated_at,
-      })
-      ;(pollService as any).sendPollExpirationNotification = async () => {
-        notify_calls += 1
-        return true
-      }
-      ;(pollService as any).updatePollMessage = async () => {
-        message_update_calls += 1
-        return message_update_calls > 1 ? true : null
-      }
-
-      const scheduler = new PollExpirationScheduler({} as any)
-      const now = new Date()
-      const stale_claim = new Date(now.getTime() - 5 * 60 * 1000)
-
-      await (scheduler as any).handlePollExpiration(poll, now, stale_claim)
-      assert.ok(notified_at)
-      assert.equal(message_updated_at, null)
-
-      await (scheduler as any).handlePollExpiration(
-        { ...poll, expirationNotifiedAt: notified_at },
-        new Date(now.getTime() + 1000),
-        stale_claim,
-      )
-
-      assert.ok(message_updated_at)
-      assert.equal(notify_calls, 1)
-      assert.equal(message_update_calls, 2)
-      assert.equal(claim_releases, 2)
-    } finally {
-      ;(prisma.poll as any).updateMany = original_update_many
-      ;(prisma.poll as any).findUnique = original_find_unique
-      ;(pollService as any).sendPollExpirationNotification = original_notify
-      ;(pollService as any).updatePollMessage = original_message_update
     }
   })
 

@@ -20,3 +20,19 @@ test('birthdays may be recorded without a year, but not on nonexistent or future
   assert.equal(isValidBirthday(31, 4, 2000, now), false)
   assert.equal(isValidBirthday(NaN, 4, 2000, now), false)
 })
+
+test('birthday availability and age follow the configured local midnight for the same instant', () => {
+  const previous = process.env.TZ
+  try {
+    const instant = new Date('2026-12-06T01:30:00Z')
+    process.env.TZ = 'UTC'
+    assert.equal(calculateAge(6, 12, 2000, instant), 26)
+    assert.equal(isValidBirthday(6, 12, 2026, instant), true)
+    process.env.TZ = 'America/Sao_Paulo'
+    assert.equal(calculateAge(6, 12, 2000, instant), 25)
+    assert.equal(isValidBirthday(6, 12, 2026, instant), false)
+  } finally {
+    if (previous === undefined) delete process.env.TZ
+    else process.env.TZ = previous
+  }
+})

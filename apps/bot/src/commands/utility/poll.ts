@@ -120,13 +120,9 @@ export const pollCommand: Command = {
       .setDescription(optionsText)
       .setColor(Colors.Blue)
       .setFooter({
-        text: `Votação ${multiplo ? '(múltipla)' : '(única)'} • Ends: ${endsAt.toLocaleString('pt-BR', {
-          day: '2-digit',
-          month: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-        })}`,
+        text: `Votação ${multiplo ? '(múltipla)' : '(única)'}`,
       })
+      .addFields({ name: 'Encerra em', value: pollService.formatPollDeadline(endsAt) })
       .setTimestamp();
 
     try {

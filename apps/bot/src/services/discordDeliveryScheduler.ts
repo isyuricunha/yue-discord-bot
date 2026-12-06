@@ -9,6 +9,7 @@ import {
 } from '@yuebot/database'
 import { COLORS, EMOJIS } from '@yuebot/shared'
 import { getSendableChannel } from '../utils/discord'
+import { pollService, type poll_option } from './poll.service'
 import { supportService } from './support/support.service'
 import { logger } from '../utils/logger'
 import { safe_error_details } from '../utils/safe_error'
@@ -217,6 +218,11 @@ export class DiscordDeliveryScheduler {
       return
     }
 
+    if (row.kind === 'poll_expiration_notification' || row.kind === 'poll_expiration_message_edit') {
+      await this.deliver_poll_expiration(row, required_string(payload.pollId, 'poll_id'))
+      return
+    }
+
     if (row.kind === 'giveaway_result') {
       await this.deliver_giveaway_result(row, required_string(payload.giveawayId, 'giveaway_id'))
       return
@@ -267,6 +273,35 @@ export class DiscordDeliveryScheduler {
     }
 
     throw new TerminalDeliveryError(`unknown_delivery_kind:${row.kind}`)
+  }
+
+  private async deliver_poll_expiration(row: DiscordDelivery, poll_id: string) {
+    const poll = await prisma.poll.findUnique({ where: { id: poll_id } })
+    if (!poll || !poll.ended) return
+    if (row.guildId !== poll.guildId || row.channelId !== poll.channelId) {
+      throw new TerminalDeliveryError('poll_delivery_scope_mismatch')
+    }
+    const results = { ...poll, options: poll.options as poll_option[] }
+    if (row.kind === 'poll_expiration_notification') {
+      if (poll.expirationNotifiedAt) return
+      await this.send_channel_message(row, poll.channelId, pollService.buildPollExpirationNotification(results))
+      await prisma.poll.updateMany({
+        where: { id: poll.id, expirationNotifiedAt: null },
+        data: { expirationNotifiedAt: new Date() },
+      })
+      return
+    }
+
+    if (poll.expirationMessageUpdatedAt) return
+    const channel = await this.client.channels.fetch(poll.channelId)
+    if (!channel || !channel.isTextBased() || !('guildId' in channel) || channel.guildId !== poll.guildId) {
+      throw new TerminalDeliveryError('poll_channel_not_editable')
+    }
+    await channel.messages.edit(poll.messageId, { embeds: [pollService.buildPollResultsEmbed(results)] })
+    await prisma.poll.updateMany({
+      where: { id: poll.id, expirationMessageUpdatedAt: null },
+      data: { expirationMessageUpdatedAt: new Date() },
+    })
   }
 
   private async deliver_giveaway_result(row: DiscordDelivery, giveaway_id: string) {
