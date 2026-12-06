@@ -23,7 +23,7 @@ import { normalize_link_domain } from '@yuebot/shared'
 import { getApiUrl } from '../env'
 import { Badge, Button, Card, CardContent, ErrorState, FormField, Input, Select, Skeleton, Switch, PageHeader, ModuleLayout } from '../components/ui'
 import { toast_error, toast_success } from '../store/toast'
-import { use_unsaved_changes_warning } from '../lib/use_unsaved_changes_warning'
+import { UnsavedChangesGuard } from '../components/layout/unsaved_changes_guard'
 import { validate_timeout_duration } from '../lib/duration'
 import {
   action_label,
@@ -148,11 +148,6 @@ export default function AutoModPage() {
     return JSON.stringify(initial) !== JSON.stringify(config)
   }, [config])
 
-  use_unsaved_changes_warning({
-    enabled: has_changes,
-    message: 'Você tem alterações pendentes. Deseja realmente sair desta página?',
-  })
-
   const mutation = useMutation({
     mutationFn: async (data: Partial<GuildConfig>) => {
       await axios.put(`${API_URL}/api/guilds/${guildId}/automod-config`, data)
@@ -233,6 +228,7 @@ export default function AutoModPage() {
 
   return (
     <ModuleLayout className="lumen-workspace lumen-rules">
+      <UnsavedChangesGuard dirty={has_changes} />
       <PageHeader
         icon={Shield}
         title="AutoMod"

@@ -16,3 +16,17 @@ Coverage includes populated guilds, roles, channels, members, moderation logs, X
 Regression checks include control text/card containment, page overflow, owner action overlap, Atlas pointer dismissal and keyboard focus restoration, visible wizard step and absence of raw Discord timestamp markup on the giveaway entry page. Unmatched API requests and page errors fail the run.
 
 Validated 2026-12-05 in Chromium at 1440×900, 1304×768, 768×900 and 375×812: 111 audited states and 1,110 control checks per viewport, with zero reported geometry failures and unmatched API requests. These checks are not a full accessibility audit or a substitute for live integration tests. Evidence is retained in the LAB project audit directory (screenshots and layout reports), outside Git.
+
+## Unsaved changes
+
+The AutoMod, Anti-Raid, HoneyPot and Moderation settings editors protect dirty
+drafts while you stay in the panel. Following a link, switching servers or using
+browser Back/Forward to leave the editor asks whether to discard the draft.
+Continuing to edit (or pressing Escape) keeps the draft and the current route;
+discarding continues the original navigation without saving. A same-page tab,
+query string, or fragment does not discard the mounted editor or require a prompt.
+After a successful save or when nothing changed, navigate normally. Refreshing
+or closing a dirty document uses the browser's native unsaved-changes prompt
+when available; browsers control its wording and may require prior interaction.
+The offline browser suite exercises link and history cancellation, a canceled
+reload, persistence after saving, and leaving without saving.

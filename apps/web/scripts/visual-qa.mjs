@@ -8,6 +8,7 @@ import { resolve, extname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import { verifyPanelRecovery } from './panel-recovery-qa.mjs'
+import { verifyDraftNavigation } from './panel-drafts-qa.mjs'
 
 const base = 'https://luminous.test'
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
@@ -227,6 +228,7 @@ try {
     try {
       await fixture(authContext,true)
       await verifyPanelRecovery(authContext, base)
+      await verifyDraftNavigation(authContext, base)
       const page = await authContext.newPage()
       page.setDefaultTimeout(10000)
       const errors=[]

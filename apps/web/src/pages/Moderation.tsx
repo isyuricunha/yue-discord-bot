@@ -9,7 +9,7 @@ import { getApiUrl } from '../env'
 import { Badge, Button, Card, CardContent, ErrorState, Input, Select, Skeleton, Switch, PageHeader, ModuleLayout } from '../components/ui'
 import { action_label, ai_level_label, type automod_action, type ai_moderation_level } from '../lib/automod'
 import { toast_error, toast_success } from '../store/toast'
-import { use_unsaved_changes_warning } from '../lib/use_unsaved_changes_warning'
+import { UnsavedChangesGuard } from '../components/layout/unsaved_changes_guard'
 
 const API_URL = getApiUrl()
 
@@ -133,11 +133,6 @@ export default function ModerationPage() {
     ai_thresholds,
   ])
 
-  use_unsaved_changes_warning({
-    enabled: has_changes,
-    message: 'Você tem alterações pendentes. Deseja realmente sair desta página?',
-  })
-
   useEffect(() => {
     if (!config) return
     if (has_initialized.current) return
@@ -196,6 +191,7 @@ export default function ModerationPage() {
 
   return (
     <ModuleLayout maxWidth="4xl" className="lumen-workspace lumen-rules">
+      <UnsavedChangesGuard dirty={has_changes} />
       <PageHeader
         icon={BrainCircuit}
         title="Moderação"

@@ -1,5 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom'
-import { lazy, Suspense, useEffect } from 'react'
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, Navigate, Link, Outlet } from 'react-router-dom'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { useAuthStore } from './store/auth'
 import { AppShell, PublicShell, RequireAuth, RequireOwner, RouteLoading } from './components/layout'
 import ErrorBoundary from './components/error_boundary'
@@ -56,137 +56,110 @@ const CustomCommandsPage = lazy(() => import('./pages/CustomCommands'))
 const KeywordTriggersPage = lazy(() => import('./pages/KeywordTriggers'))
 const FreeGamesPage = lazy(() => import('./pages/FreeGames'))
 
+function GuestPage({ children }: { children: ReactNode }) {
+  const { user, isLoading } = useAuthStore()
+  if (user && !isLoading) return <Navigate to="/" />
+  return <Suspense fallback={<RouteLoading fullScreen />}>{children}</Suspense>
+}
+
+const router = createBrowserRouter(createRoutesFromElements(
+  <Route element={<ErrorBoundary><Outlet /></ErrorBoundary>}>
+    <Route path="/login" element={<GuestPage><LoginPage /></GuestPage>} />
+    <Route path="/token-login" element={<GuestPage><TokenLoginPage /></GuestPage>} />
+    <Route element={<PublicShell />}>
+      <Route path="/docs" element={<DocsLayout />}>
+        <Route index element={<DocsHomePage />} />
+        <Route path="comandos" element={<DocsCommandsPage />} />
+        <Route path="guias" element={<DocsGuidesPage />} />
+      </Route>
+      <Route path="/extras" element={<ExtrasPage />}>
+        <Route index element={<ExtrasHomePage />} />
+        <Route path="sobre" element={<ExtrasAboutPage />} />
+        <Route path="moderacao" element={<ExtrasModerationPage />} />
+        <Route path="comandos" element={<Navigate to="/docs/comandos" replace />} />
+        <Route path="placeholders" element={<ExtrasPlaceholdersPage />} />
+        <Route path="apelo-de-ban" element={<ExtrasBanAppealPage />} />
+      </Route>
+
+      <Route path="*" element={
+        <section className="mx-auto max-w-xl space-y-4 py-12">
+          <p className="font-mono text-sm text-muted-foreground">404</p>
+          <h1 className="lumen-page-title">Página não encontrada</h1>
+          <p>Esse endereço não corresponde a uma página do painel.</p>
+          <Link to="/" className="inline-flex min-h-11 items-center text-accent underline">Ir para o início</Link>
+        </section>
+      } />
+      <Route path="/termos" element={<TermsPage />} />
+      <Route path="/privacidade" element={<PrivacyPage />} />
+      <Route path="/giveaways/entry/:token" element={<GiveawayEntryEditPage />} />
+    </Route>
+
+    <Route
+      element={
+        <RequireAuth>
+          <AppShell />
+        </RequireAuth>
+      }
+    >
+      <Route path="/" element={<DashboardPage />} />
+      <Route path="/moderation" element={<Navigate to="/" replace />} />
+      <Route path="/guild/:guildId" element={<GuildPage />} />
+      <Route path="/guild/:guildId/overview" element={<OverviewPage />} />
+      <Route path="/guild/:guildId/automod" element={<AutoModPage />} />
+      <Route path="/guild/:guildId/antiraid" element={<AntiRaidPage />} />
+      <Route path="/guild/:guildId/honeypot" element={<HoneyPotPage />} />
+      <Route path="/guild/:guildId/modlogs" element={<ModLogsPage />} />
+      <Route path="/guild/:guildId/music" element={<MusicPage />} />
+      <Route path="/guild/:guildId/custom-commands" element={<CustomCommandsPage />} />
+      <Route path="/guild/:guildId/keyword-triggers" element={<KeywordTriggersPage />} />
+      <Route path="/guild/:guildId/audit" element={<AuditLogsPage />} />
+      <Route path="/guild/:guildId/commands" element={<CommandsPage />} />
+      <Route path="/guild/:guildId/members" element={<MembersPage />} />
+      <Route path="/guild/:guildId/members/:userId" element={<MemberDetailsPage />} />
+      <Route path="/guild/:guildId/giveaways" element={<GiveawaysPage />} />
+      <Route path="/guild/:guildId/giveaways/create" element={<CreateGiveawayPage />} />
+      <Route path="/guild/:guildId/giveaways/:giveawayId" element={<GiveawayDetailsPage />} />
+      <Route path="/guild/:guildId/xp" element={<XpLevelsPage />} />
+      <Route path="/guild/:guildId/autorole" element={<AutorolePage />} />
+      <Route path="/guild/:guildId/tickets" element={<TicketsPage />} />
+      <Route path="/guild/:guildId/support" element={<SupportPage />} />
+      <Route path="/guild/:guildId/suggestions" element={<SuggestionsPage />} />
+      <Route path="/guild/:guildId/reaction-roles" element={<ReactionRolesPage />} />
+      <Route path="/guild/:guildId/starboard" element={<StarboardPage />} />
+      <Route path="/guild/:guildId/free-games" element={<FreeGamesPage />} />
+      <Route path="/guild/:guildId/setup" element={<SetupWizardPage />} />
+      <Route path="/guild/:guildId/moderation" element={<ModerationPage />} />
+      <Route path="/guild/:guildId/welcome" element={<WelcomePage />} />
+      <Route path="/guild/:guildId/settings" element={<SettingsPage />} />
+      <Route path="/guild/:guildId/assistant" element={<PanelAssistantPage />} />
+      <Route path="/badges" element={<BadgesPage />} />
+      <Route path="/fanarts" element={<FanArtsPage />} />
+      <Route path="/economy" element={<EconomyPage />} />
+      <Route path="/coinflip" element={<CoinflipPage />} />
+      <Route
+        path="/owner"
+        element={
+          <RequireOwner>
+            <OwnerPage />
+          </RequireOwner>
+        }
+      />
+      <Route
+        path="/owner/panel-ai"
+        element={
+          <RequireOwner>
+            <OwnerPanelAiPage />
+          </RequireOwner>
+        }
+      />
+    </Route>
+  </Route>
+))
+
 function App() {
-  const { user, isLoading, initialize } = useAuthStore()
-
-  const isAuthenticated = Boolean(user)
-  const isAuthResolved = !isLoading
-
-  useEffect(() => {
-    // Initialize authentication from cookies only
-    initialize()
-  }, [])
-
-  return (
-    <ErrorBoundary>
-      <BrowserRouter>
-        <Routes>
-          <Route
-            path="/login"
-            element={
-              !isAuthResolved || !isAuthenticated ? (
-                <Suspense fallback={<RouteLoading fullScreen />}>
-                  <LoginPage />
-                </Suspense>
-              ) : (
-                <Navigate to="/" />
-              )
-            }
-          />
-          <Route
-            path="/token-login"
-            element={
-              !isAuthResolved || !isAuthenticated ? (
-                <Suspense fallback={<RouteLoading fullScreen />}>
-                  <TokenLoginPage />
-                </Suspense>
-              ) : (
-                <Navigate to="/" />
-              )
-            }
-          />
-
-          <Route element={<PublicShell />}>
-            <Route path="/docs" element={<DocsLayout />}>
-              <Route index element={<DocsHomePage />} />
-              <Route path="comandos" element={<DocsCommandsPage />} />
-              <Route path="guias" element={<DocsGuidesPage />} />
-            </Route>
-            <Route path="/extras" element={<ExtrasPage />}>
-              <Route index element={<ExtrasHomePage />} />
-              <Route path="sobre" element={<ExtrasAboutPage />} />
-              <Route path="moderacao" element={<ExtrasModerationPage />} />
-              <Route path="comandos" element={<Navigate to="/docs/comandos" replace />} />
-              <Route path="placeholders" element={<ExtrasPlaceholdersPage />} />
-              <Route path="apelo-de-ban" element={<ExtrasBanAppealPage />} />
-            </Route>
-
-            <Route path="*" element={
-              <section className="mx-auto max-w-xl space-y-4 py-12">
-                <p className="font-mono text-sm text-muted-foreground">404</p>
-                <h1 className="lumen-page-title">Página não encontrada</h1>
-                <p>Esse endereço não corresponde a uma página do painel.</p>
-                <Link to="/" className="inline-flex min-h-11 items-center text-accent underline">Ir para o início</Link>
-              </section>
-            } />
-            <Route path="/termos" element={<TermsPage />} />
-            <Route path="/privacidade" element={<PrivacyPage />} />
-            <Route path="/giveaways/entry/:token" element={<GiveawayEntryEditPage />} />
-          </Route>
-
-          <Route
-            element={
-              <RequireAuth>
-                <AppShell />
-              </RequireAuth>
-            }
-          >
-            <Route path="/" element={<DashboardPage />} />
-            <Route path="/moderation" element={<Navigate to="/" replace />} />
-            <Route path="/guild/:guildId" element={<GuildPage />} />
-            <Route path="/guild/:guildId/overview" element={<OverviewPage />} />
-            <Route path="/guild/:guildId/automod" element={<AutoModPage />} />
-            <Route path="/guild/:guildId/antiraid" element={<AntiRaidPage />} />
-            <Route path="/guild/:guildId/honeypot" element={<HoneyPotPage />} />
-            <Route path="/guild/:guildId/modlogs" element={<ModLogsPage />} />
-            <Route path="/guild/:guildId/music" element={<MusicPage />} />
-            <Route path="/guild/:guildId/custom-commands" element={<CustomCommandsPage />} />
-            <Route path="/guild/:guildId/keyword-triggers" element={<KeywordTriggersPage />} />
-            <Route path="/guild/:guildId/audit" element={<AuditLogsPage />} />
-            <Route path="/guild/:guildId/commands" element={<CommandsPage />} />
-            <Route path="/guild/:guildId/members" element={<MembersPage />} />
-            <Route path="/guild/:guildId/members/:userId" element={<MemberDetailsPage />} />
-            <Route path="/guild/:guildId/giveaways" element={<GiveawaysPage />} />
-            <Route path="/guild/:guildId/giveaways/create" element={<CreateGiveawayPage />} />
-            <Route path="/guild/:guildId/giveaways/:giveawayId" element={<GiveawayDetailsPage />} />
-            <Route path="/guild/:guildId/xp" element={<XpLevelsPage />} />
-            <Route path="/guild/:guildId/autorole" element={<AutorolePage />} />
-            <Route path="/guild/:guildId/tickets" element={<TicketsPage />} />
-            <Route path="/guild/:guildId/support" element={<SupportPage />} />
-            <Route path="/guild/:guildId/suggestions" element={<SuggestionsPage />} />
-            <Route path="/guild/:guildId/reaction-roles" element={<ReactionRolesPage />} />
-            <Route path="/guild/:guildId/starboard" element={<StarboardPage />} />
-            <Route path="/guild/:guildId/free-games" element={<FreeGamesPage />} />
-            <Route path="/guild/:guildId/setup" element={<SetupWizardPage />} />
-            <Route path="/guild/:guildId/moderation" element={<ModerationPage />} />
-            <Route path="/guild/:guildId/welcome" element={<WelcomePage />} />
-            <Route path="/guild/:guildId/settings" element={<SettingsPage />} />
-            <Route path="/guild/:guildId/assistant" element={<PanelAssistantPage />} />
-            <Route path="/badges" element={<BadgesPage />} />
-            <Route path="/fanarts" element={<FanArtsPage />} />
-            <Route path="/economy" element={<EconomyPage />} />
-            <Route path="/coinflip" element={<CoinflipPage />} />
-            <Route
-              path="/owner"
-              element={
-                <RequireOwner>
-                  <OwnerPage />
-                </RequireOwner>
-              }
-            />
-            <Route
-              path="/owner/panel-ai"
-              element={
-                <RequireOwner>
-                  <OwnerPanelAiPage />
-                </RequireOwner>
-              }
-            />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </ErrorBoundary>
-  )
+  const initialize = useAuthStore(state => state.initialize)
+  useEffect(() => { initialize() }, [initialize])
+  return <ErrorBoundary><RouterProvider router={router} /></ErrorBoundary>
 }
 
 export default App

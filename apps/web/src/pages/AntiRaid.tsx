@@ -8,7 +8,7 @@ import { Save, Shield, AlertTriangle, Bell, Users, Ban } from 'lucide-react'
 import { getApiUrl } from '../env'
 import { Badge, Button, Card, CardContent, ErrorState, Input, Select, Skeleton, Switch } from '../components/ui'
 import { toast_error, toast_success } from '../store/toast'
-import { use_unsaved_changes_warning } from '../lib/use_unsaved_changes_warning'
+import { UnsavedChangesGuard } from '../components/layout/unsaved_changes_guard'
 import { X } from 'lucide-react'
 
 const API_URL = getApiUrl()
@@ -105,11 +105,6 @@ export default function AntiRaidPage() {
         return JSON.stringify(initial) !== JSON.stringify(config)
     }, [config])
 
-    use_unsaved_changes_warning({
-        enabled: has_changes,
-        message: 'Você tem alterações pendentes. Deseja realmente sair desta página?',
-    })
-
     const mutation = useMutation({
         mutationFn: async (data: Partial<AntiRaidConfig>) => {
             await axios.put(`${API_URL}/api/guilds/${guildId}/antiraid-config`, data)
@@ -175,6 +170,7 @@ export default function AntiRaidPage() {
 
     return (
         <div className="lumen-workspace lumen-rules mx-auto w-full max-w-7xl space-y-6">
+            <UnsavedChangesGuard dirty={has_changes} />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
