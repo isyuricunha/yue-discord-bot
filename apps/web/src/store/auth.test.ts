@@ -14,7 +14,7 @@ afterEach(() => {
   delete axios.defaults.headers.common.Authorization
   localStorage.removeItem('yuebot-token')
   queryClient.clear()
-  useAuthStore.setState({ token: null, user: null, isRefreshing: false, isLoading: false })
+  useAuthStore.setState({ token: null, user: null, isRefreshing: false, isLoading: false, sessionUnavailable: null })
 })
 test('sign-out clears cached account data and discards a pending profile request', async () => {
   const pending = deferred<{ data: typeof member }>()
@@ -51,4 +51,37 @@ test('refreshing a token for the same verified account preserves its existing ca
   await expect(useAuthStore.getState().refreshToken()).resolves.toBe(true)
   expect(useAuthStore.getState().token).toBe('rotated-fixture')
   expect(queryClient.getQueryData(['guilds'])).toEqual([member.userId])
+})
+
+const authError = (status?: number) => ({ isAxiosError: true, response: status === undefined ? undefined : { status } })
+
+test.each([503, undefined])('a transient profile failure hides account data without signing out (%s)', async status => {
+  vi.spyOn(axios, 'get').mockRejectedValueOnce(authError(status)).mockResolvedValueOnce({ data: member })
+  const logout = vi.spyOn(axios, 'post')
+  useAuthStore.setState({ user: member, token: 'fixture' })
+  queryClient.setQueryData(['guilds'], [member.userId])
+  await useAuthStore.getState().loadUser()
+  expect(useAuthStore.getState()).toMatchObject({ user: null, token: 'fixture', sessionUnavailable: 'load' })
+  expect(queryClient.getQueryData(['guilds'])).toBeUndefined()
+  expect(logout).not.toHaveBeenCalled()
+  await useAuthStore.getState().retrySession()
+  expect(useAuthStore.getState()).toMatchObject({ user: member, sessionUnavailable: null })
+})
+
+test.each([401, 403])('a rejected session is cleared and does not offer outage recovery (%s)', async status => {
+  vi.spyOn(axios, 'get').mockRejectedValueOnce(authError(status))
+  useAuthStore.setState({ user: member, token: 'fixture' })
+  await useAuthStore.getState().loadUser()
+  expect(useAuthStore.getState()).toMatchObject({ user: null, token: null, sessionUnavailable: null })
+})
+
+test('retrying a temporarily unavailable token refresh renews and rechecks the profile', async () => {
+  const post = vi.spyOn(axios, 'post').mockRejectedValueOnce(authError(503)).mockResolvedValueOnce({ data: { token: 'new-fixture' } })
+  vi.spyOn(axios, 'get').mockResolvedValueOnce({ data: member })
+  useAuthStore.setState({ user: member, token: 'old-fixture' })
+  await expect(useAuthStore.getState().refreshToken()).resolves.toBe(false)
+  expect(useAuthStore.getState()).toMatchObject({ user: null, token: 'old-fixture', sessionUnavailable: 'refresh' })
+  await useAuthStore.getState().retrySession()
+  expect(useAuthStore.getState()).toMatchObject({ user: member, token: 'new-fixture', sessionUnavailable: null })
+  expect(post.mock.calls.map(c => c[0].endsWith('/api/auth/refresh'))).toEqual([true, true])
 })
