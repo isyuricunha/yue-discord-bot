@@ -7,7 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { toast_error } from '../../../store/toast'
 import { getApiUrl } from '../../../env'
 import type { Guild } from '../types'
@@ -20,16 +20,7 @@ interface UseGuildSummaryResult {
 }
 
 export function useGuildSummary(guildId: string): UseGuildSummaryResult {
-  const [internalError, setInternalError] = useState<Error | null>(null)
   const API_URL = getApiUrl()
-
-  // Validar environment variables
-  useEffect(() => {
-    if (!API_URL) {
-      console.error('API_URL não configurado')
-      setInternalError(new Error('Configuração do painel incompleta'))
-    }
-  }, [API_URL])
 
   const {
     data: guild = null,
@@ -39,13 +30,10 @@ export function useGuildSummary(guildId: string): UseGuildSummaryResult {
   } = useQuery<Guild, Error>({
     queryKey: ['guild-summary', guildId],
     queryFn: async (): Promise<Guild> => {
-      if (!API_URL) {
-        throw new Error('API URL not configured')
-      }
       const response = await axios.get(`${API_URL}/api/guilds/${guildId}/summary`)
       return response.data.guild as Guild
     },
-    enabled: !!API_URL && !!guildId,
+    enabled: !!guildId,
     staleTime: 5 * 60 * 1000, // 5 minutos
     retry: 2,
   })
@@ -62,7 +50,7 @@ export function useGuildSummary(guildId: string): UseGuildSummaryResult {
   return {
     guild,
     isLoading,
-    isError: queryIsError || !!internalError,
-    error: queryError || internalError,
+    isError: queryIsError,
+    error: queryError,
   }
 }

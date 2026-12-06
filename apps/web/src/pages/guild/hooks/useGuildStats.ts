@@ -31,7 +31,7 @@ export function useGuildStats(guildId: string | undefined) {
   const api = getApiUrl()
   return useQuery({
     queryKey: ['guild-stats', guildId],
-    enabled: Boolean(api && guildId),
+    enabled: Boolean(guildId),
     queryFn: async () => {
       const response = await axios.get<GuildStats>(`${api}/api/guilds/${guildId}/stats`)
       return response.data

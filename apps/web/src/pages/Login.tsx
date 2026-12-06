@@ -24,10 +24,6 @@ export default function LoginPage() {
   }, [])
 
   const handleLogin = useCallback(() => {
-    if (!API_URL) {
-      toast_error('URL de autenticação não disponível')
-      return
-    }
     setIsLoginLoading(true)
     window.location.href = `${API_URL}/api/auth/login`
   }, [API_URL])
@@ -154,7 +150,7 @@ export default function LoginPage() {
                     size="lg"
                     className="w-full gap-2"
                     isLoading={isLoginLoading}
-                    disabled={isLoginLoading || !API_URL}
+                    disabled={isLoginLoading}
                     aria-label="Entrar com Discord para acessar o painel de controle"
                   >
                     <span className="flex items-center gap-2">

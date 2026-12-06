@@ -32,19 +32,9 @@ interface UseGuildsResult {
 export function useGuilds(options: UseGuildsOptions = {}): UseGuildsResult {
   const { enabled = true } = options
   const [searchQuery, setSearchQuery] = useState('')
-  const [internalError, setInternalError] = useState<Error | null>(null)
 
   const API_URL = getApiUrl()
   const clientId = getDiscordClientId()
-
-  // Validate the required API configuration. The Discord client id is optional here:
-  // without it we can still list guilds, only the invite URL stays unavailable.
-  useEffect(() => {
-    if (!API_URL) {
-      console.error('Environment variables missing for guilds')
-      setInternalError(new Error('Configuração do painel incompleta'))
-    }
-  }, [API_URL])
 
   // Build invite URL
   const buildInviteUrl = useCallback((clientId: string): string => {
@@ -69,13 +59,10 @@ export function useGuilds(options: UseGuildsOptions = {}): UseGuildsResult {
   } = useQuery({
     queryKey: ['guilds'],
     queryFn: async (): Promise<Guild[]> => {
-      if (!API_URL) {
-        throw new Error('API URL not configured')
-      }
       const response = await axios.get(`${API_URL}/api/guilds`)
       return response.data.guilds as Guild[]
     },
-    enabled: enabled && !!API_URL,
+    enabled,
     retry: 2,
   })
 
@@ -105,8 +92,8 @@ export function useGuilds(options: UseGuildsOptions = {}): UseGuildsResult {
     guilds,
     filteredGuilds,
     isLoading,
-    isError: queryIsError || !!internalError,
-    error: queryError || internalError,
+    isError: queryIsError,
+    error: queryError,
     searchQuery,
     setSearchQuery,
     buildInviteUrl,
