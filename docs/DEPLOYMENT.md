@@ -164,6 +164,8 @@ docker compose -f <variant>.yml up -d
 
 The entrypoint applies pending migrations before the processes start. Rollback: point the variant at the previous `vX.Y.Z` tag and recreate; migrations are forward-only, so roll back only to a tag whose migrations your database already satisfies.
 
+If `pnpm db:migrate:safe` generates a migration and deployment fails, keep its SQL. Check `prisma migrate status` and inspect the affected database before resolving or retrying. A failed deployment can already have applied part of the migration.
+
 ## Known gotchas
 
 - **`DATABASE_URL` and `POSTGRES_PASSWORD` are coupled in the internal-db variants.** The Compose default `DATABASE_URL` only matches the built-in default password. The moment you set `POSTGRES_PASSWORD`, update `DATABASE_URL` to the same password, or the API and bot fail to authenticate to the database.
