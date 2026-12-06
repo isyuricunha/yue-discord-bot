@@ -28,7 +28,7 @@ export const command_categories: command_category[] = [
     description: 'Banimentos, avisos, silenciamentos, modlog e proteção antiraid.',
     commands: [
       'ban', 'kick', 'mute', 'unmute', 'warn', 'unwarn',
-      'modlog', 'baninfo', 'antiraide', 'limpar', 'lock', 'unlock', 'report',
+      'modlog', 'baninfo', 'antiraide', 'armadilha', 'limpar', 'lock', 'unlock', 'report',
     ],
   },
   {

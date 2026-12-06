@@ -24,6 +24,7 @@ test('every slash command in the catalog is categorized', () => {
     .filter((name) => category_for_command(name).id === uncategorized.id)
 
   expect(orphans).toEqual([])
+  expect(category_for_command('armadilha').id).toBe('moderacao')
 })
 
 test('every category references commands that exist in the catalog', () => {
@@ -39,7 +40,7 @@ describe('DocsCommandsPage', () => {
   test('renders category sections and command cards', () => {
     render_docs(<DocsCommandsPage />, '/docs/comandos')
 
-    expect(screen.getByText(/de 73 comandos/)).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`^${catalog.commands.length} de ${catalog.commands.length} comandos ·`))).toBeInTheDocument()
     expect(screen.getByText('/ban')).toBeInTheDocument()
     expect(screen.getByText('Banir um usuário do servidor')).toBeInTheDocument()
   })
@@ -67,7 +68,7 @@ describe('DocsHomePage', () => {
     render_docs(<DocsHomePage />)
 
     expect(screen.getByText('O que é a Yue?')).toBeInTheDocument()
-    expect(screen.getByText(/ver todos os 73 comandos/)).toBeInTheDocument()
+    expect(screen.getByText(`ver todos os ${catalog.commands.length} comandos`)).toBeInTheDocument()
     expect(screen.getAllByText('Waifu e casamento').length).toBeGreaterThan(0)
   })
 })
