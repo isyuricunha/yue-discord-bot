@@ -158,6 +158,8 @@ Preserve the previous deployment image and document rollback conditions. A rollb
 
 ## Guild removal and retention
 
+In the owner panel, **Sincronizar** refreshes server metadata from Discord without deleting stored data. A missing server, lost access, network failure or timeout leaves the stored record intact. **Sair** remains a separate owner-only action that removes the bot from the Discord server. A confirmed removal event continues to apply the normal retention policy below.
+
 An ordinary restart never deletes guild data based on a gateway cache. Confirmed live removal events still remove the guild. Temporary unavailability or a disconnect is not a departure. If the bot left while offline, its stored record is retained by default. To reconcile such departures, first confirm the application identity and review a restorable database backup. Explicitly setting `RECONCILE_OFFLINE_GUILD_REMOVALS=true` enables deletion (including cascading relations) only for guilds absent from a completed membership inventory and individually confirmed inaccessible. Failed inventory requests, unstable connections and unconfirmed candidates are not evidence of removal.
 
 ## Updating

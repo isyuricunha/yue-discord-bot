@@ -229,21 +229,14 @@ export default function OwnerPage() {
       toast_success(`Guild sincronizada: ${data.guild.name}`, 'Sync')
       queryClient.invalidateQueries({ queryKey: ['owner', 'guilds'] })
     },
-    onError: (error: any) => {
-      const status = error?.response?.status
-      const payload = error?.response?.data as { error?: string; removed?: boolean } | undefined
-
-      if (status === 404 && payload?.error === 'Guild not found') {
-        if (payload.removed) {
-          toast_success('Guild removida do painel (bot não está mais no servidor).', 'Sync')
-        } else {
-          toast_error('Guild não encontrada (provavelmente já foi removida).', 'Sync falhou')
-        }
-        queryClient.invalidateQueries({ queryKey: ['owner', 'guilds'] })
-        return
-      }
-
-      toast_error(payload?.error || error.message || 'Erro ao sincronizar guild', 'Sync falhou')
+    onError: (error: unknown) => {
+      const code = axios.isAxiosError<{ code?: string }>(error) ? error.response?.data?.code : undefined
+      const message = code === 'guild_not_found'
+        ? 'O Discord não encontrou o servidor. Nenhum dado foi removido.'
+        : code === 'guild_inaccessible'
+          ? 'O bot não tem acesso ao servidor. Nenhum dado foi removido.'
+          : 'Não foi possível sincronizar agora. Nenhum dado foi removido.'
+      toast_error(message, 'Sincronização falhou')
     },
   })
 
@@ -898,6 +891,7 @@ export default function OwnerPage() {
                       event.stopPropagation()
                       syncMutation.mutate(g.id)
                     }}
+                    title="Atualiza os dados do servidor sem remover registros"
                     isLoading={syncMutation.isPending}
                   >
                     <RefreshCw className="h-4 w-4" />
@@ -929,6 +923,7 @@ export default function OwnerPage() {
                       event.stopPropagation()
                       leaveGuildMutation.mutate(g.id)
                     }}
+                    title="Retira o bot deste servidor no Discord"
                     isLoading={leaveGuildMutation.isPending}
                   >
                     <LogOut className="h-4 w-4" />

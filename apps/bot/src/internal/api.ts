@@ -1,7 +1,7 @@
 import { can_moderate_target, fetch_moderation_target } from '../utils/moderation_authorization'
 import http from 'node:http';
 import { PermissionFlagsBits, DiscordAPIError, RESTJSONErrorCodes } from 'discord.js';
-import type { Client, GuildBasedChannel, GuildMember, Role, User, RESTPostAPIApplicationCommandsJSONBody } from 'discord.js';
+import type { Client, Guild, GuildBasedChannel, GuildMember, Role, User, RESTPostAPIApplicationCommandsJSONBody } from 'discord.js';
 import { prisma } from '@yuebot/database';
 import { discord_timeout_max_ms, parseDurationMs } from '@yuebot/shared'
 import {
@@ -38,6 +38,18 @@ type internal_api_options = {
   secret: string;
   maxBodyBytes: number;
 };
+
+function guild_operation_failure(error: unknown) {
+  if (error instanceof DiscordAPIError) {
+    if (error.status === 404 && error.code === RESTJSONErrorCodes.UnknownGuild) {
+      return { status: 404, body: { error: 'Guild not found' } }
+    }
+    if (error.status === 403 && error.code === RESTJSONErrorCodes.MissingAccess) {
+      return { status: 403, body: { error: 'Bot cannot access the guild' } }
+    }
+  }
+  return { status: 503, body: { error: 'Discord guild operation unavailable' } }
+}
 
 type api_error_body = {
   error: string;
@@ -734,12 +746,16 @@ export function start_internal_api(client: Client, options: internal_api_options
 
         const leave_params = extract_guild_leave_params(url.pathname)
         if (leave_params) {
-          const guild = await client.guilds.fetch(leave_params.guildId).catch(() => null)
-          if (!guild) {
-            return send_json(res, 404, { error: 'Guild not found' } satisfies api_error_body)
+          try {
+            const guild = await client.guilds.fetch({ guild: leave_params.guildId, force: true, cache: false, withCounts: false })
+            await guild.leave()
+          } catch (error: unknown) {
+            const failure = guild_operation_failure(error)
+            if (failure.status === 503) {
+              log.warn({ err: safe_error_details(error), guildId: leave_params.guildId }, 'Discord guild leave unavailable')
+            }
+            return send_json(res, failure.status, failure.body)
           }
-
-          await guild.leave()
           return send_json(res, 200, { success: true })
         }
 
@@ -1326,9 +1342,17 @@ export function start_internal_api(client: Client, options: internal_api_options
         return send_json(res, 404, { error: 'Not found' } satisfies api_error_body);
       }
 
-      const guild = await client.guilds.fetch(params.guildId).catch(() => null);
-      if (!guild) {
-        return send_json(res, 404, { error: 'Guild not found' } satisfies api_error_body);
+      let guild: Guild
+      try {
+        guild = params.resource === 'info'
+          ? await client.guilds.fetch({ guild: params.guildId, force: true, cache: false, withCounts: false })
+          : await client.guilds.fetch(params.guildId)
+      } catch (error: unknown) {
+        const failure = guild_operation_failure(error)
+        if (failure.status === 503) {
+          log.warn({ err: safe_error_details(error), guildId: params.guildId }, 'Discord guild lookup unavailable')
+        }
+        return send_json(res, failure.status, failure.body)
       }
 
       if (params.resource === 'info') {
@@ -1348,7 +1372,7 @@ export function start_internal_api(client: Client, options: internal_api_options
       if (params.resource === 'channels') {
         const channels = await guild.channels.fetch();
         const result = channels
-          .filter((c): c is GuildBasedChannel => Boolean(c))
+          .filter((c) => c !== null)
           .map(pick_channel);
 
         return send_json(res, 200, { channels: result });
