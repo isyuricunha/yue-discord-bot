@@ -37,7 +37,7 @@ The `docker-entrypoint.sh` script requires `DATABASE_URL` (hard exit without it)
 | `docker-compose.ghcr.external-db.yml` | GHCR | Bring your own PostgreSQL | Same, pulling from GHCR |
 | `docker-compose.example.yml` | `yuebot:local` | Internal | Local development flavor; forwards the whole `.env.docker` via `env_file` |
 
-The internal-db variants create the database and Redis services with healthchecks and volume persistence, and map the panel to the host as `${HOST_WEB_PORT:-80}:8080`. The external-db variants map `${HOST_WEB_PORT:-80}:80`.
+The internal-db variants create PostgreSQL and Redis with health checks and persistent volumes. Both internal-db and external-db variants map the panel to `${HOST_WEB_PORT:-80}:8080`.
 
 ### Required variables per variant
 
@@ -166,7 +166,6 @@ The entrypoint applies pending migrations before the processes start. Rollback: 
 
 ## Known gotchas
 
-- **External-db variants ship a broken web port mapping.** They map the host port to container port 80, but nginx listens on 8080, so the panel is unreachable as shipped. Fix the mapping to target container port 8080 (the internal-db variants already do `${HOST_WEB_PORT:-80}:8080`).
 - **`DATABASE_URL` and `POSTGRES_PASSWORD` are coupled in the internal-db variants.** The Compose default `DATABASE_URL` only matches the built-in default password. The moment you set `POSTGRES_PASSWORD`, update `DATABASE_URL` to the same password, or the API and bot fail to authenticate to the database.
 - **The four published variants do not forward the LivePix variables.** `LIVEPIX_*` settings exist in `.env.docker.example`, but only `docker-compose.example.yml` (which forwards the whole file via `env_file`) passes them through. To use support payments on a published variant, add the `LIVEPIX_*` entries to its `environment` block or switch to an `env_file`.
 - **The API port is published on the loopback interface** (`127.0.0.1:${HOST_API_PORT:-3000}:3000`) on purpose: the API is meant to be reached through the panel's nginx same-origin proxy, not directly from the network.

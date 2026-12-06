@@ -79,7 +79,7 @@ curl -f http://localhost:3000/ready && echo "API ready"   # API, published on th
 curl -f http://localhost:80/health && echo "Panel up"     # nginx serving the dashboard
 ```
 
-The internal-db variants publish the panel on host port 80 (override with `HOST_WEB_PORT`) mapped to nginx inside the container on port 8080, and the API on the loopback interface at `${HOST_API_PORT:-3000}`. The external-db variants map the host port to container port 80, where nothing listens; nginx serves the panel on 8080, so adjust the mapping to target container port 8080 before using them. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for all five Compose variants, required variables and known gotchas.
+All four published variants map host port 80 (override with `HOST_WEB_PORT`) to nginx on container port 8080. The direct API port binds only to loopback at `${HOST_API_PORT:-3000}`. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the Compose variants and required variables.
 
 Optional integrations (Lavalink, LivePix, a custom OpenAI-compatible provider for AI assistants, OpenAI moderation) are enabled through environment variables.
 
