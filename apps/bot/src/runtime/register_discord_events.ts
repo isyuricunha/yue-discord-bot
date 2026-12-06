@@ -1,3 +1,4 @@
+import { confirmedGuildRemovalEvent } from './guild_reconciliation'
 import { Events, type Client } from 'discord.js'
 import { prisma } from '@yuebot/database'
 
@@ -50,6 +51,7 @@ export function register_discord_events(client: Client): void {
   })
 
   client.on('guildDelete', async (guild) => {
+    if (!confirmedGuildRemovalEvent(client.isReady(), guild.available)) return
     logger.info(`➖ Bot removido do servidor: ${guild.name} (${guild.id})`)
 
     try {

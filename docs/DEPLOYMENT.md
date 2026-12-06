@@ -65,6 +65,7 @@ Names only below; values belong in your private `.env` and are never versioned.
 | `NODE_ENV` | `development` | Runtime mode |
 | `LOG_LEVEL` | `info` | Log level |
 | `LOG_FORMAT` | `pretty` (`json` also supported) | Log output format |
+| `RECONCILE_OFFLINE_GUILD_REMOVALS` | `false` | Opt-in deletion of records for guilds the bot left while offline; see below before enabling |
 | `DISABLE_PRIVILEGED_INTENTS` | `false` | Run without privileged intents where possible |
 | `REDIS_URL` | `redis://localhost:6379` | Redis connection |
 | `WEB_URL` | `http://localhost:5173` | Panel URL used by `/painel` and giveaway flows |
@@ -154,6 +155,10 @@ Before updating production:
 - Custom provider URLs reject credentials, query strings, fragments and redirects; JSON and streaming response bodies are bounded. Verify configured providers with authorized synthetic requests. Separating retrieved context from system instructions is defense in depth, not a guarantee against prompt injection.
 
 Preserve the previous deployment image and document rollback conditions. A rollback may require reconciling scheduler metadata as well as restoring the previous runtime; inspect durable state before acting.
+
+## Guild removal and retention
+
+An ordinary restart never deletes guild data based on a gateway cache. Confirmed live removal events still remove the guild. Temporary unavailability or a disconnect is not a departure. If the bot left while offline, its stored record is retained by default. To reconcile such departures, first confirm the application identity and review a restorable database backup. Explicitly setting `RECONCILE_OFFLINE_GUILD_REMOVALS=true` enables deletion (including cascading relations) only for guilds absent from a completed membership inventory and individually confirmed inaccessible. Failed inventory requests, unstable connections and unconfirmed candidates are not evidence of removal.
 
 ## Updating
 
