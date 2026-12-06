@@ -7,6 +7,7 @@ const GUILD_ROUTES = [
   '/guild/:guildId/overview',
   '/guild/:guildId/automod',
   '/guild/:guildId/antiraid',
+  '/guild/:guildId/honeypot',
   '/guild/:guildId/modlogs',
   '/guild/:guildId/music',
   '/guild/:guildId/custom-commands',

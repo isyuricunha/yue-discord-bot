@@ -1,8 +1,16 @@
 import { describe, expect, test } from 'vitest'
 import { resolvePanelAiPageKey } from './resolvePageKey'
 import { PANEL_AI_PAGES } from '@yuebot/shared'
+import routerSource from '../../App.tsx?raw'
 
 describe('resolvePanelAiPageKey', () => {
+  test('every declared guild screen resolves to its own assistant page', () => {
+    const routes = [...routerSource.matchAll(/<Route\s+path="(\/guild\/:guildId[^"]*)"/g)].map(match => match[1])
+    expect(routes.length).toBeGreaterThan(0)
+    expect(PANEL_AI_PAGES.map(page => page.routePattern).filter(path => path.startsWith('/guild/')).sort()).toEqual(routes.sort())
+    expect(resolvePanelAiPageKey('/guild/example/honeypot')).toBe('honeypot')
+  })
+
   test('resolves guild root', () => {
     expect(resolvePanelAiPageKey('/guild/guild-1')).toBe('guild-root')
   })
