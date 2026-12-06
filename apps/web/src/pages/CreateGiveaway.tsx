@@ -201,9 +201,9 @@ export default function CreateGiveawayPage() {
     <div className="lumen-workspace lumen-studio mx-auto w-full max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/giveaways`)} className="h-11 lg:h-10">
+          <Button aria-label="Voltar" variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/giveaways`)} className="h-11 lg:h-10">
             <ArrowLeft className="h-4 w-4" />
-            <span className="sr-only sm:not-sr-only">Voltar</span>
+            <span className="hidden sm:inline">Voltar</span>
           </Button>
           <div>
             <h1 className="lumen-page-title text-foreground">Criar sorteio</h1>

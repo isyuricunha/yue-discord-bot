@@ -75,6 +75,8 @@ async function fixture(context, authenticated) {
     if (path === '/api/guilds/10002/settings-config') return route.fulfill({json:{success:true,config:{locale:'pt-BR',timezone:'America/Sao_Paulo',prefix:'!'}}})
     if (path === '/api/guilds/10002/welcome-config') return route.fulfill({json:{success:true,config:{welcomeChannelId:null,leaveChannelId:null,welcomeMessage:'Olá!',leaveMessage:'Até logo!'}}})
     const giveaway = {id:'qa-giveaway',publicId:'qa-giveaway',title:'Sorteio de demonstração',description:'Prêmios da comunidade',channelId:'10003',messageId:null,maxWinners:1,format:'list',availableItems:['Prêmio A','Prêmio B'],minChoices:1,maxChoices:2,endsAt:'2027-01-01T00:00:00Z',ended:false,cancelled:false,requiredRoleIds:[],roleChances:[],createdAt:'2026-12-01T00:00:00Z',entries:[{id:'entry-1',userId:payment.userId,username:'Membro de demonstração',avatar:null,choices:['Prêmio A'],disqualified:false,createdAt:stamp}],winners:[]}
+    const finishedGiveaway = {...giveaway,id:'internal-finished',publicId:'qa-finished',title:'Sorteio encerrado de teste',ended:true}
+    if (path === '/api/guilds/10002/giveaways/qa-finished') return route.fulfill({json:{success:true,giveaway:finishedGiveaway}})
     if (path === '/api/guilds/10002/giveaways/qa-giveaway') return route.fulfill({json:{success:true,giveaway}})
     if (path === '/api/giveaway-entry-edit/qa-token') return route.fulfill({json:{success:true,giveaway,tokenExpiresAt:'2027-01-01T00:00:00Z',entry:{userId:'10011',username:'Membro Alfa',choices:['Prêmio A']},availableItems:giveaway.availableItems}})
     if (path === '/api/guilds/10002/members/10011') return route.fulfill({json:{success:true,member:{id:'1',guildId:'10002',userId:'10011',username:'Membro Alfa',avatar:null,joinedAt:'2026-12-01T00:00:00Z',warnings:2,notes:'Nota de teste',modLogs:[]}}})
@@ -99,7 +101,7 @@ async function fixture(context, authenticated) {
       modlogs: {logs:[log],total:1},
       'honeypot-config': {config:{channelId:null}},
       'giveaway-config': {config:{}},
-      giveaways: {giveaways:[{...giveaway,_count:{entries:12,winners:1}}]},
+      giveaways: {giveaways:[{...giveaway,_count:{entries:12,winners:1}},{...finishedGiveaway,_count:{entries:2,winners:0}}]},
       'custom-commands': [{id:'command-1',name:'comando_teste',description:longText,response:longText}],
       triggers: {triggers:[{id:'trigger-1',keyword:'demonstração',keywords:['demonstração','teste'],mediaUrl:base+'/lunar/moonrise.webp',channelId:'10004',createdBy:'10001',content:longText,replyToUser:true,createdAt:stamp}]},
       'reaction-roles/panels': {panels:[panel]}, 'reaction-roles/panels/panel-1':{panel},
@@ -138,6 +140,28 @@ async function fixture(context, authenticated) {
 const findings=[]
 const unmatched=new Set()
 const simulatedWrites=[]
+async function verifyGiveawayLinks(context) {
+  const page = await context.newPage()
+  page.setDefaultTimeout(10000)
+  try {
+    const list = base+'/guild/10002/giveaways'
+    await page.goto(list)
+    for (const [i, [title, id]] of [['Sorteio de demonstração','qa-giveaway'],['Sorteio encerrado de teste','qa-finished']].entries()) {
+      const target = page.getByRole('link',{name:'Abrir sorteio: '+title,exact:true})
+      await target.waitFor()
+      assert.equal(await target.getAttribute('href'),'/guild/10002/giveaways/'+id)
+      await page.getByRole('tabpanel',{name:'Campanhas'}).focus()
+      for (let step=0; step<=i; step++) await page.keyboard.press('Tab')
+      assert.ok(await target.evaluate(el=>el===document.activeElement),'Giveaway link is not in keyboard order: '+title)
+      await page.keyboard.press('Enter')
+      await page.waitForURL(list+'/'+id)
+      await page.getByText(title,{exact:true}).first().waitFor()
+      await page.getByRole('button',{name:'Voltar',exact:true}).click()
+      await page.waitForURL(list)
+    }
+  } finally { await page.close() }
+}
+
 async function audit(page,label,route){
  const details=await page.locator('main').evaluate(root=>{
   const shown=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'&&!e.closest('[hidden],[inert]')}
@@ -211,6 +235,7 @@ try {
         await page.locator('main h1, main h2').first().waitFor()
         await page.waitForLoadState('networkidle')
         if(path.startsWith('/giveaways/entry/')) {
+          await page.getByRole('button',{name:'Voltar',exact:true}).waitFor()
           await page.getByText('Sorteio de demonstração',{exact:true}).first().waitFor()
           assert.equal(await page.getByText(/<t:[0-9]+:R>/).count(),0)
         }
@@ -260,6 +285,7 @@ try {
       await page.getByRole('link',{name:'Comunidade de teste Proprietário do servidor'}).click()
       await page.getByRole('heading',{name:'Painel do Servidor'}).waitFor()
       await page.getByRole('heading',{name:'Comunidade de teste'}).waitFor()
+      if (label === 'mobile') await verifyGiveawayLinks(authContext)
       if (mode === 'pr') {
         // The integrated recovery fixture already tests 503/retry. Exercise a
         // legitimate empty result separately; an API failure is not an empty list.
@@ -371,6 +397,7 @@ try {
           assert.deepEqual(simulatedWrites.slice(before).map(x=>x.path.split('/10002/')[1]).sort(),['tickets/panel','ticket-config','welcome-config','modlog-config','automod-config','autorole-config','xp-config'].sort())
           await audit(page,label,path+':etapa 6')
         }
+        if(route==='giveaways/create' || route==='giveaways/qa-giveaway') await page.getByRole('button',{name:'Voltar',exact:true}).waitFor()
         if(route==='giveaways/create'){
           await page.getByRole('button',{name:'Próximo',exact:true}).click()
           await page.getByPlaceholder('Ex: Sorteio de Nitro').fill('Sorteio de teste')

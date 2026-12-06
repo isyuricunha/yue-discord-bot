@@ -1,7 +1,7 @@
 import { GiveawayPageControls, useGiveawayPager } from './giveaways/pager'
 import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { Trophy, Calendar, Users, CheckCircle, Clock, Plus } from 'lucide-react'
 
@@ -239,21 +239,17 @@ export default function GiveawaysPage() {
 }
 
 function GiveawayCard({ giveaway, guildId }: { giveaway: Giveaway; guildId: string }) {
-  const navigate = useNavigate()
   const endsAt = new Date(giveaway.endsAt)
   const isActive = !giveaway.ended && !giveaway.cancelled
   const show_id = giveaway.publicId ?? giveaway.id
 
   return (
-    <Card
-      className={
-        isActive
-          ? 'cursor-pointer transition-colors hover:border-accent/40'
-          : giveaway.cancelled
-            ? 'cursor-pointer opacity-70'
-            : 'cursor-pointer transition-colors hover:border-border/60'
-      }
-      onClick={() => navigate(`/guild/${guildId}/giveaways/${show_id}`)}
+    <Link
+      to={`/guild/${guildId}/giveaways/${show_id}`}
+      aria-label={`Abrir sorteio: ${giveaway.title}`}
+      className={`lumen-card block min-w-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+        isActive ? 'hover:border-accent/40' : giveaway.cancelled ? 'opacity-70' : 'hover:border-border/60'
+      }`}
     >
       <CardContent className="p-6">
         <div className="flex items-start gap-3">
@@ -289,6 +285,6 @@ function GiveawayCard({ giveaway, guildId }: { giveaway: Giveaway; guildId: stri
           </div>
         </div>
       </CardContent>
-    </Card>
+    </Link>
   )
 }
