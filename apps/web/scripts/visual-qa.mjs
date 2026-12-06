@@ -166,10 +166,13 @@ async function audit(page,label,route){
 }
 
 assert.ok(!process.env.VISUAL_QA_VIEWPORT || ['desktop','compact-desktop','tablet','mobile'].includes(process.env.VISUAL_QA_VIEWPORT),'Unknown visual QA viewport')
+const mode = process.env.VISUAL_QA_MODE || 'full'
+assert.ok(['pr', 'full'].includes(mode), 'Unknown visual QA mode')
 const opts = process.env.CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROMIUM_EXECUTABLE} : {}
 const browser = await chromium.launch({headless:true,...opts})
 try {
   for (const [width,height,label] of [[1440,900,'desktop'],[768,900,'tablet'],[375,812,'mobile'],[1304,768,'compact-desktop']]) {
+    if (mode === 'pr' && label !== 'mobile') continue
     if (process.env.VISUAL_QA_VIEWPORT && process.env.VISUAL_QA_VIEWPORT !== label) continue
     const context = await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'})
     try {
@@ -201,7 +204,7 @@ try {
       await page.getByRole('heading',{name:'Extras',exact:true}).waitFor()
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Extras overflow '+label)
       await page.screenshot({path:resolve(out,'extras-'+label+'.png')})
-      for(const path of ['/termos','/docs/comandos','/docs/guias','/extras/sobre','/extras/moderacao','/extras/placeholders','/extras/apelo-de-ban','/giveaways/entry/qa-token']){
+      for(const path of mode === 'pr' ? [] : ['/termos','/docs/comandos','/docs/guias','/extras/sobre','/extras/moderacao','/extras/placeholders','/extras/apelo-de-ban','/giveaways/entry/qa-token']){
         await page.goto(base+path)
         await page.locator('main').waitFor()
         await page.locator('main h1, main h2').first().waitFor()
@@ -255,6 +258,19 @@ try {
       await page.getByRole('link',{name:'Comunidade de teste Proprietário do servidor'}).click()
       await page.getByRole('heading',{name:'Painel do Servidor'}).waitFor()
       await page.getByRole('heading',{name:'Comunidade de teste'}).waitFor()
+      if (mode === 'pr') {
+        // The integrated recovery fixture already tests 503/retry. Exercise a
+        // legitimate empty result separately; an API failure is not an empty list.
+        await page.route(url => url.origin === base && url.pathname === '/api/guilds/10002/giveaways',
+          route => route.fulfill({json:{success:true,giveaways:[],nextCursor:null}}))
+        await page.goto(base+'/guild/10002/giveaways')
+        await page.getByText('Nenhum sorteio criado',{exact:true}).waitFor()
+        assert.equal(await page.getByText('Erro ao carregar sorteios',{exact:true}).count(),0)
+        await audit(page,label,'/guild/10002/giveaways:empty')
+        assert.deepEqual(errors,[])
+        console.log('PASS pull request browser regression '+label)
+        continue
+      }
       await page.locator('.lunar-metric').getByText('3.742',{exact:true}).waitFor()
       assert.ok(await page.getByRole('img',{name:'Entradas de membros por dia nos últimos sete dias'}).isVisible())
       assert.equal(await page.getByRole('navigation',{name:'Menu principal'}).isVisible(),width>=1100)

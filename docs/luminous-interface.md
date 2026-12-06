@@ -9,7 +9,7 @@ Luminous is the independent Yue web design system. It uses midnight surfaces, pe
 
 ## Verification
 
-Run `pnpm --filter @yuebot/web type-check`, `lint`, `test`, `build` and `test:theme`. For browser verification, install the Playwright Chromium headless shell and run `pnpm --filter @yuebot/web test:visual`. The visual suite loads the built assets in Chromium at 1440, 768 and 375px and uses intercepted synthetic API responses; it does not authenticate with Discord or connect to production. Set `VISUAL_QA_OUT` to select an output directory.
+Run `pnpm --filter @yuebot/web type-check`, `lint`, `test`, `build` and `test:theme`. For browser verification, install the Playwright Chromium headless shell and run `pnpm --filter @yuebot/web test:visual`. The visual suite loads the built assets in Chromium at 1440, 1304, 768 and 375px and uses intercepted synthetic API responses; it does not authenticate with Discord or connect to production. Set `VISUAL_QA_OUT` to select an output directory.
 
 ## Workspace redesign
 
@@ -17,7 +17,7 @@ The second milestone applies task-specific surfaces across the panel: rules, mes
 
 ## Verification and remaining scope
 
-The Chromium fixture suite covers login, privacy, docs, Extras, dashboard, guild selection, Atlas, AutoMod, Members, Support, Settings and Welcome at 1440, 768 and 375px. It exercises reduced motion, filtering, navigation focus, draft preservation, goal progress and preview opening. Unit tests cover section focus, owner filtering and existing functionality. Fixtures are synthetic and isolated from production; remaining module-specific workflows, live Discord/OAuth and real payment integration require additional verification. Not every individual route has been reconstructed from scratch. Production rollout requires a separately authorized release and deployment after review.
+The Chromium fixture suite covers login, privacy, docs, Extras, dashboard, guild selection, Atlas, AutoMod, Members, Support, Settings and Welcome at 1440, 1304, 768 and 375px. It exercises reduced motion, filtering, navigation focus, draft preservation, goal progress and preview opening. Unit tests cover section focus, owner filtering and existing functionality. Fixtures are synthetic and isolated from production; remaining module-specific workflows, live Discord/OAuth and real payment integration require additional verification. Not every individual route has been reconstructed from scratch. Production rollout requires a separately authorized release and deployment after review.
 
 Accessibility references: https://www.w3.org/WAI/tutorials/forms/grouping/ and https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion.
 
@@ -48,3 +48,5 @@ Workspace tabs keep panels mounted to preserve local drafts, while hidden panels
 ### Populated owner directory regression
 
 A production screenshot exposed overlapping controls in the owner server directory, despite the earlier empty-state and page-overflow checks. The prior viewport-based four-column action grid ignored the actual width available inside the sidebar and workspace. The directory now uses available-width columns, separates navigation and management, and gives action labels room to wrap. The fixture contains five guilds, long names, snowflake-shaped IDs and a blocked guild; it checks eight controls per card for containment and overlap and exercises filtering. Added a 1304 × 768 compact desktop viewport alongside desktop, tablet and mobile. The regression first failed against v3.25.0 before the fix. No development authentication changes or production mutations are required.
+
+Web pull requests run a mobile browser check for navigation, keyboard focus, recovery and an empty guild history. The complete four-viewport fixture runs weekly and can be started with the **Panel regression** workflow. Run the PR slice locally with `VISUAL_QA_MODE=pr pnpm --filter @yuebot/web test:visual`; omit the variable for the full matrix.
