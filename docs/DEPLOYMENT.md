@@ -188,3 +188,15 @@ If `pnpm db:migrate:safe` generates a migration and deployment fails, keep its S
 - **`DATABASE_URL` and `POSTGRES_PASSWORD` are coupled in the internal-db variants.** The Compose default `DATABASE_URL` only matches the built-in default password. The moment you set `POSTGRES_PASSWORD`, update `DATABASE_URL` to the same password, or the API and bot fail to authenticate to the database.
 - **LivePix is opt-in.** All published variants forward the eight `LIVEPIX_*` settings shown in `.env.docker.example`. Set the credentials, callback URLs and encryption key in your private environment before enabling payments.
 - **The API port is published on the loopback interface** (`127.0.0.1:${HOST_API_PORT:-3000}:3000`) on purpose: the API is meant to be reached through the panel's nginx same-origin proxy, not directly from the network.
+
+### Local image smoke check
+
+Build a disposable tag from the candidate commit, then run
+`bash deploy/smoke-image.sh <local-image:tag>` on that architecture with
+Docker Compose v2 and Node installed. It creates a private, uniquely named
+network and disposable PostgreSQL/Redis instances; it starts the packaged
+entrypoint, runs migrations, and checks API readiness, web assets and runtime
+configuration. No ports are published and the Discord gateway and LivePix are
+disabled. Pull the dependency images in advance on offline hosts. Only that
+smoke project's containers, network and volumes are removed. A passing smoke
+test is not a live Discord, release, or production deployment test.

@@ -1,0 +1,43 @@
+# Disposable runtime check. No published ports, host mounts or external network.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: ${SMOKE_SECRET:?}
+      POSTGRES_DB: yue_smoke
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "yue_smoke"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  app:
+    image: ${SMOKE_IMAGE:?}
+    pull_policy: never
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://postgres:${SMOKE_SECRET:?}@db:5432/yue_smoke
+      REDIS_URL: redis://redis:6379
+      ENABLE_BOT: "false"
+      LIVEPIX_ENABLED: "false"
+      DISCORD_CLIENT_ID: smoke-client
+      VITE_DISCORD_CLIENT_ID: smoke-client
+      DISCORD_CLIENT_SECRET: ${SMOKE_SECRET:?}
+      JWT_SECRET: ${SMOKE_SECRET:?}
+      INTERNAL_API_SECRET: ${SMOKE_SECRET:?}
+      WEB_URL: http://localhost:8080
+      DISCORD_REDIRECT_URI: http://localhost:8080/callback
+networks:
+  default:
+    internal: true
