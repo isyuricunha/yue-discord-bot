@@ -132,6 +132,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Verify public command reference against bot builders
+        run: pnpm --filter @yuebot/bot docs:check
+
       - name: Dead-code audit
         run: pnpm knip
 

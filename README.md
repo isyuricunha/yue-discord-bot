@@ -44,7 +44,7 @@ The dashboard is one of Yue's main parts. After signing in with Discord, adminis
 
 It currently includes areas for moderation, AutoMod, AntiRaid, the honey pot trap channel, audit logs, mod logs, members, giveaways, XP and levels, autoroles, tickets, suggestions, reaction roles, starboard, welcome messages, music, custom commands, keyword triggers, free games, support plans, the Panel AI assistant, a setup wizard, and owner-only tools for global administration and panel configuration.
 
-Slash and context-menu commands are documented inside the panel from that generated catalog (`pnpm --filter @yuebot/bot docs:sync` regenerates it).
+Slash and context-menu commands are documented inside the panel from that generated catalog, including optional commands such as `/ask`. Run `pnpm --filter @yuebot/bot docs:sync` after builder changes. CI runs `pnpm --filter @yuebot/bot docs:check` against the registered builders without logging into Discord; only the generation timestamp is ignored.
 
 ## Quick start (Docker Compose)
 
