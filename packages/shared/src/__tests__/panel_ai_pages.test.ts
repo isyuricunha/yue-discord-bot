@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PANEL_AI_PAGES } from '../panel_ai_pages'
 
-const EXPECTED_ROUTES = [
+const GUILD_ROUTES = [
   '/guild/:guildId',
   '/guild/:guildId/overview',
   '/guild/:guildId/automod',
@@ -33,8 +33,11 @@ const EXPECTED_ROUTES = [
   '/guild/:guildId/assistant',
 ]
 
-test('shared registry: exactly 28 authenticated guild page definitions exist', () => {
-  assert.equal(PANEL_AI_PAGES.length, 28)
+const GLOBAL_ROUTES = ['/badges', '/coinflip', '/economy', '/fanarts']
+const EXPECTED_ROUTES = [...GUILD_ROUTES, ...GLOBAL_ROUTES]
+
+test('shared registry: all guild and global page definitions exist', () => {
+  assert.equal(PANEL_AI_PAGES.length, EXPECTED_ROUTES.length)
 })
 
 test('shared registry: every key and route pattern is unique', () => {
@@ -49,7 +52,7 @@ test('shared registry: every key and route pattern is unique', () => {
   }
 })
 
-test('shared registry: matches App.tsx routes under /guild/:guildId exactly', () => {
+test('shared registry: matches the supported authenticated guild and global routes exactly', () => {
   const registryPatterns: readonly string[] = PANEL_AI_PAGES.map((p) => p.routePattern)
 
   for (const route of EXPECTED_ROUTES) {
@@ -91,7 +94,7 @@ test('shared registry: every field is non-empty', () => {
 
 test('shared registry: route patterns contain placeholders, not concrete IDs', () => {
   for (const page of PANEL_AI_PAGES) {
-    assert.ok(page.routePattern.includes(':guildId'), `Pattern ${page.routePattern} lacks :guildId`)
+    if (!GLOBAL_ROUTES.includes(page.routePattern)) assert.ok(page.routePattern.includes(':guildId'), `Pattern ${page.routePattern} lacks :guildId`)
     assert.ok(!page.routePattern.includes('guild-1'), `Pattern ${page.routePattern} contains concrete ID guild-1`)
     assert.ok(!page.routePattern.includes('user-1'), `Pattern ${page.routePattern} contains concrete ID user-1`)
   }
