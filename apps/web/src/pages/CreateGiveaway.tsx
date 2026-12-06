@@ -203,7 +203,7 @@ export default function CreateGiveawayPage() {
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/giveaways`)} className="h-11 lg:h-10">
             <ArrowLeft className="h-4 w-4" />
-            <span className="hidden sm:inline">Voltar</span>
+            <span className="sr-only sm:not-sr-only">Voltar</span>
           </Button>
           <div>
             <h1 className="lumen-page-title text-foreground">Criar sorteio</h1>

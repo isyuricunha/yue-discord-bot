@@ -200,3 +200,10 @@ configuration. No ports are published and the Discord gateway and LivePix are
 disabled. Pull the dependency images in advance on offline hosts. Only that
 smoke project's containers, network and volumes are removed. A passing smoke
 test is not a live Discord, release, or production deployment test.
+
+Giveaway list/detail API reads are bounded: `limit` defaults to 25 and accepts
+1–100. For a guild list, pass its returned `nextCursor` as `cursor`. Details
+return eligible participant and winner totals in `giveaway._count`; advance
+each list separately using `entryCursor` / `winnerCursor` from its respective
+`entryNextCursor` / `winnerNextCursor`. A null cursor ends that collection.
+Cursors are opaque, not page numbers. Export endpoints are unchanged.

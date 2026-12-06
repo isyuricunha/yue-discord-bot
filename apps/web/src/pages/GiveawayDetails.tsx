@@ -1,3 +1,4 @@
+import { GiveawayPageControls, useGiveawayPager } from './giveaways/pager'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -49,12 +50,17 @@ interface Giveaway {
   requiredRoleIds?: string[] | null
   roleChances?: {roleId: string, multiplier: number}[] | null
   createdAt: string
+  _count?: { entries: number; winners: number }
   entries: GiveawayEntry[]
   winners: GiveawayWinner[]
 }
 
 export default function GiveawayDetailsPage() {
   const { guildId, giveawayId } = useParams()
+  const scope = JSON.stringify([guildId, giveawayId])
+  const entryPager = useGiveawayPager(scope)
+  const winnerPager = useGiveawayPager(scope)
+  const pageSize = 25
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [show_items, setShowItems] = useState(false)
@@ -66,10 +72,10 @@ export default function GiveawayDetailsPage() {
     refetch,
     error,
   } = useQuery({
-    queryKey: ['giveaway', guildId, giveawayId],
+    queryKey: ['giveaway', guildId, giveawayId, entryPager.cursor, winnerPager.cursor],
     queryFn: async () => {
-      const response = await axios.get(`${API_URL}/api/guilds/${guildId}/giveaways/${giveawayId}`)
-      return response.data as { success: boolean; giveaway: Giveaway }
+      const response = await axios.get(`${API_URL}/api/guilds/${guildId}/giveaways/${giveawayId}`, { params: { entryCursor: entryPager.cursor, winnerCursor: winnerPager.cursor, limit: pageSize } })
+      return response.data as { success: boolean; giveaway: Giveaway; entryNextCursor?: string | null; winnerNextCursor?: string | null }
     },
   })
 
@@ -160,7 +166,7 @@ export default function GiveawayDetailsPage() {
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/giveaways`)} className="h-11 lg:h-10">
             <ArrowLeft className="h-4 w-4" />
-            <span className="hidden sm:inline">Voltar</span>
+            <span className="sr-only sm:not-sr-only">Voltar</span>
           </Button>
 
           <div>
@@ -192,11 +198,15 @@ export default function GiveawayDetailsPage() {
       </div>
 
       {isError ? (
-        <ErrorState
-          title="Erro ao carregar sorteio"
-          description={(error as any)?.response?.data?.error || 'Não foi possível buscar os detalhes do sorteio.'}
-          onAction={() => void refetch()}
-        />
+        <div>
+          <ErrorState
+            title="Erro ao carregar sorteio"
+            description={(error as any)?.response?.data?.error || 'Não foi possível buscar os detalhes do sorteio.'}
+            onAction={() => void refetch()}
+          />
+          <GiveawayPageControls label="participantes" pager={entryPager} />
+          <GiveawayPageControls label="vencedores" pager={winnerPager} />
+        </div>
       ) : isLoading ? (
         <div className="space-y-4">
           <Card>
@@ -311,7 +321,7 @@ export default function GiveawayDetailsPage() {
                     <Users className="h-4 w-4" />
                     <span>Participantes</span>
                   </div>
-                  <div className="mt-2 text-2xl font-semibold">{giveaway.entries.length}</div>
+                  <div className="mt-2 text-2xl font-semibold">{giveaway._count?.entries ?? giveaway.entries.length}</div>
                 </div>
                 <div className="rounded-2xl border border-border/70 bg-surface/50 p-4">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -431,12 +441,12 @@ export default function GiveawayDetailsPage() {
             </CardContent>
           </Card>
 
-          {giveaway.winners.length > 0 && (
+          {((giveaway._count?.winners ?? giveaway.winners.length) > 0 || winnerPager.index > 0) && (
             <Card className="border-accent/20">
               <CardContent className="p-6">
                 <div className="mb-4 flex items-center gap-2">
                   <Trophy className="h-5 w-5 text-accent" />
-                  <div className="text-sm font-semibold">Vencedores ({giveaway.winners.length})</div>
+                  <div className="text-sm font-semibold">Vencedores ({giveaway._count?.winners ?? giveaway.winners.length})</div>
                 </div>
 
                 <div className="space-y-2">
@@ -446,10 +456,11 @@ export default function GiveawayDetailsPage() {
                         <div className="truncate text-sm font-semibold">{winner.username}</div>
                         {winner.prize && <div className="mt-1 text-xs text-muted-foreground">Prêmio: {winner.prize}</div>}
                       </div>
-                      <div className="text-xs text-muted-foreground">#{index + 1}</div>
+                      <div className="text-xs text-muted-foreground">#{winnerPager.index * pageSize + index + 1}</div>
                     </div>
                   ))}
                 </div>
+                <GiveawayPageControls label="vencedores" pager={winnerPager} nextCursor={data?.winnerNextCursor} />
               </CardContent>
             </Card>
           )}
@@ -459,12 +470,12 @@ export default function GiveawayDetailsPage() {
               <div className="mb-4 flex items-center gap-2">
                 <Users className="h-5 w-5 text-accent" />
                 <div className="text-sm font-semibold">
-                  Participantes ({giveaway.entries.filter((e) => !e.disqualified).length})
+                  Participantes ({giveaway._count?.entries ?? giveaway.entries.length})
                 </div>
               </div>
 
               {giveaway.entries.length === 0 ? (
-                <EmptyState title="Nenhum participante" description="Ainda não houve entradas neste sorteio." />
+                <EmptyState title={entryPager.index ? "Nenhum participante nesta página" : "Nenhum participante"} description={entryPager.index ? "Volte à página anterior." : "Ainda não houve entradas neste sorteio."} />
               ) : (
                 <div className="space-y-2">
                   {giveaway.entries.map((entry) => (
@@ -513,6 +524,7 @@ export default function GiveawayDetailsPage() {
                   ))}
                 </div>
               )}
+              <GiveawayPageControls label="participantes" pager={entryPager} nextCursor={data?.entryNextCursor} />
             </CardContent>
           </Card>
         </div>

@@ -1,3 +1,4 @@
+import { GiveawayPageControls, useGiveawayPager } from './giveaways/pager'
 import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useNavigate } from 'react-router-dom'
@@ -38,6 +39,7 @@ interface Giveaway {
 
 export default function GiveawaysPage() {
   const { guildId } = useParams()
+  const listPager = useGiveawayPager(guildId ?? '')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -86,15 +88,15 @@ export default function GiveawaysPage() {
     isError: is_giveaways_error,
     refetch: refetch_giveaways,
   } = useQuery({
-    queryKey: ['giveaways', guildId],
+    queryKey: ['giveaways', guildId, listPager.cursor],
     queryFn: async () => {
-      const response = await axios.get(`${API_URL}/api/guilds/${guildId}/giveaways`)
-      return response.data as { success: boolean; giveaways: Giveaway[] }
+      const response = await axios.get(`${API_URL}/api/guilds/${guildId}/giveaways`, { params: { cursor: listPager.cursor } })
+      return response.data as { success: boolean; giveaways: Giveaway[]; nextCursor?: string | null }
     },
   })
 
   const giveaways = data?.giveaways || []
-  const activeGiveaways = giveaways.filter((g: Giveaway) => !g.ended && !g.cancelled && !g.suspended)
+  const activeGiveaways = giveaways.filter((g: Giveaway) => !g.ended && !g.cancelled)
   const endedGiveaways = giveaways.filter((g: Giveaway) => g.ended || g.cancelled)
 
   return (
@@ -135,14 +137,14 @@ export default function GiveawaysPage() {
           ))}
         </div>
       ) : giveaways.length === 0 ? (
-        <EmptyState title="Nenhum sorteio criado" description="Crie um sorteio para começar." />
+        <EmptyState title={listPager.index ? "Nenhum sorteio nesta página" : "Nenhum sorteio criado"} description={listPager.index ? "Volte à página anterior." : "Crie um sorteio para começar."} />
       ) : (
         <>
           {activeGiveaways.length > 0 && (
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-semibold">
                 <Clock className="h-4 w-4 text-accent" />
-                <span>Sorteios ativos ({activeGiveaways.length})</span>
+                <span>Em andamento nesta página ({activeGiveaways.length})</span>
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {activeGiveaways.map((giveaway: Giveaway) => (
@@ -156,7 +158,7 @@ export default function GiveawaysPage() {
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-semibold">
                 <CheckCircle className="h-4 w-4 text-muted-foreground" />
-                <span>Sorteios finalizados ({endedGiveaways.length})</span>
+                <span>Finalizados nesta página ({endedGiveaways.length})</span>
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 {endedGiveaways.map((giveaway: Giveaway) => (
@@ -167,6 +169,7 @@ export default function GiveawaysPage() {
           )}
         </>
       )}
+      <GiveawayPageControls label="sorteios" pager={listPager} nextCursor={data?.nextCursor} />
         </>) },
         { id: "config", label: "Canal de sorteios", description: "Escolha o canal e consulte as opções de criação.", content: (<>
       <Card className="border-accent/20">
@@ -266,6 +269,7 @@ function GiveawayCard({ giveaway, guildId }: { giveaway: Giveaway; guildId: stri
                 ID: <span className="font-mono">{show_id}</span>
               </div>
             )}
+            {giveaway.suspended && !giveaway.ended && <div className="mt-2 text-xs font-semibold text-muted-foreground">Suspenso</div>}
             {giveaway.cancelled && <div className="mt-2 text-xs font-semibold text-muted-foreground">Cancelado</div>}
           </div>
         </div>

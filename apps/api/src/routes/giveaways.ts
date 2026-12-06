@@ -7,6 +7,7 @@ import { is_guild_admin } from '../internal/bot_internal_api'
 import { send_guild_message } from '../internal/bot_internal_api'
 import { can_access_guild } from '../utils/guild_access'
 import { validation_error_details } from '../utils/validation_error'
+import { afterGiveawayCursor, giveawayPage, giveawayPageOrder, parseGiveawayCursor, parseGiveawayLimit } from '../utils/giveaway_page'
 import { public_error_message } from '../utils/public_error'
 
 export default async function giveawayRoutes(fastify: FastifyInstance) {
@@ -168,62 +169,66 @@ export default async function giveawayRoutes(fastify: FastifyInstance) {
       return reply.code(403).send({ error: 'Forbidden' });
     }
 
-    const giveaways = await prisma.giveaway.findMany({
-      where: { guildId },
+    const query = request.query as { cursor?: unknown; limit?: unknown }
+    const cursor = parseGiveawayCursor(query.cursor)
+    const limit = parseGiveawayLimit(query.limit)
+    if (cursor === null || limit === null) return reply.code(400).send({ error: 'Invalid pagination' })
+    const rows = await prisma.giveaway.findMany({
+      where: { guildId, ...afterGiveawayCursor(cursor) },
       include: {
-        _count: {
-          select: {
-            entries: { where: { disqualified: false } },
-            winners: true,
-          },
-        },
+        _count: { select: { entries: { where: { disqualified: false } }, winners: true } },
       },
-      orderBy: { createdAt: 'desc' },
-    });
+      orderBy: giveawayPageOrder,
+      take: limit + 1,
+    })
+    const { page, nextCursor } = giveawayPage(rows, limit)
+    const resolved = await resolve_user_names(prisma, guildId, page.map((g) => g.creatorId))
+    return {
+      success: true,
+      giveaways: page.map((g) => ({ ...g, creatorName: resolved.get(g.creatorId)?.username ?? g.creatorId })),
+      nextCursor,
+    }
+  })
 
-    const resolved_creators = await resolve_user_names(
-      prisma,
-      guildId,
-      giveaways.map((g) => g.creatorId),
-    );
-
-    const enriched = giveaways.map((g) => ({
-      ...g,
-      creatorName: resolved_creators.get(g.creatorId)?.username ?? g.creatorId,
-    }));
-
-    return { success: true, giveaways: enriched };
-  });
-
-  // Obter detalhes de um sorteio
   fastify.get('/:guildId/giveaways/:giveawayId', {
     preHandler: [fastify.authenticate],
   }, async (request, reply) => {
-    const { guildId, giveawayId } = request.params as { guildId: string; giveawayId: string };
-    const user = request.user;
+    const { guildId, giveawayId } = request.params as { guildId: string; giveawayId: string }
+    if (!can_access_guild(request.user, guildId)) return reply.code(403).send({ error: 'Forbidden' })
 
-    if (!can_access_guild(user, guildId)) {
-      return reply.code(403).send({ error: 'Forbidden' });
+    const query = request.query as { entryCursor?: unknown; winnerCursor?: unknown; limit?: unknown }
+    const entryCursor = parseGiveawayCursor(query.entryCursor)
+    const winnerCursor = parseGiveawayCursor(query.winnerCursor)
+    const limit = parseGiveawayLimit(query.limit)
+    if (entryCursor === null || winnerCursor === null || limit === null) {
+      return reply.code(400).send({ error: 'Invalid pagination' })
     }
-
-    const giveaway = await find_giveaway_by_identifier({
-      guildId,
-      identifier: giveawayId,
+    const row = await prisma.giveaway.findFirst({
+      where: { guildId, OR: [{ id: giveawayId }, { publicId: giveawayId }] },
       include: {
+        _count: { select: { entries: { where: { disqualified: false } }, winners: true } },
         entries: {
-          where: { disqualified: false },
-          orderBy: { createdAt: 'desc' },
+          where: { disqualified: false, ...afterGiveawayCursor(entryCursor) },
+          orderBy: giveawayPageOrder,
+          take: limit + 1,
         },
-        winners: true,
+        winners: {
+          where: afterGiveawayCursor(winnerCursor, true),
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          take: limit + 1,
+        },
       },
     })
-
-    if (!giveaway) {
-      return reply.code(404).send({ error: 'Giveaway not found' });
+    if (!row) return reply.code(404).send({ error: 'Giveaway not found' })
+    const entries = giveawayPage(row.entries, limit)
+    const winners = giveawayPage(row.winners, limit)
+    return {
+      success: true,
+      giveaway: { ...row, entries: entries.page, winners: winners.page },
+      entryNextCursor: entries.nextCursor,
+      winnerNextCursor: winners.nextCursor,
     }
-
-    return { success: true, giveaway };
-  });
+  })
 
   // Cancelar sorteio
   fastify.post('/:guildId/giveaways/:giveawayId/cancel', {
