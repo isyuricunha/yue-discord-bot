@@ -116,7 +116,8 @@ export default function DashboardPage() {
               variant="outline"
               size="sm"
               className="min-h-11 w-full sm:w-auto sm:px-3"
-              onClick={() => inviteUrl ? window.open(inviteUrl, '_blank') : undefined}
+              disabled={!inviteUrl}
+              onClick={() => inviteUrl && window.open(inviteUrl, '_blank', 'noopener,noreferrer')}
             >
               <Plus className="h-4 w-4 sm:mr-2" />
               <span>Adicionar servidor</span>
@@ -182,7 +183,7 @@ export default function DashboardPage() {
                   !user?.isOwner && inviteUrl
                     ? {
                       label: 'Adicionar bot ao servidor',
-                      onClick: () => window.open(inviteUrl, '_blank'),
+                      onClick: () => window.open(inviteUrl, '_blank', 'noopener,noreferrer'),
                     }
                     : undefined
                 }

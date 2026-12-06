@@ -1,6 +1,7 @@
-import { useEffect, useState, useMemo, useCallback } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import axios from 'axios'
+import { discordInviteUrl } from '../lib/discord_invite'
 import { getApiUrl, getDiscordClientId } from '../env'
 import { toast_error } from '../store/toast'
 
@@ -25,7 +26,6 @@ interface UseGuildsResult {
   error: Error | null
   searchQuery: string
   setSearchQuery: (query: string) => void
-  buildInviteUrl: (clientId: string) => string
   inviteUrl: string | null
 }
 
@@ -36,19 +36,7 @@ export function useGuilds(options: UseGuildsOptions = {}): UseGuildsResult {
   const API_URL = getApiUrl()
   const clientId = getDiscordClientId()
 
-  // Build invite URL
-  const buildInviteUrl = useCallback((clientId: string): string => {
-    const params = new URLSearchParams({
-      client_id: clientId,
-      scope: 'bot applications.commands',
-      permissions: '0',
-    })
-    return `https://discord.com/api/oauth2/authorize?${params.toString()}`
-  }, [])
-
-  const inviteUrl = useMemo(() => {
-    return clientId ? buildInviteUrl(clientId) : null
-  }, [clientId, buildInviteUrl])
+  const inviteUrl = discordInviteUrl(clientId)
 
   // Fetch guilds from API
   const {
@@ -96,7 +84,6 @@ export function useGuilds(options: UseGuildsOptions = {}): UseGuildsResult {
     error: queryError,
     searchQuery,
     setSearchQuery,
-    buildInviteUrl,
     inviteUrl,
   }
 }

@@ -1,21 +1,11 @@
 import { NavLink } from 'react-router-dom'
 import { Card, CardContent, CardHeader } from '../../components/ui'
+import { discordInviteUrl } from '../../lib/discord_invite'
 import { getDiscordClientId } from '../../env'
 import { BackLink, faq_item } from './components'
 
-function build_invite_url(client_id: string) {
-  const params = new URLSearchParams({
-    client_id,
-    scope: 'bot applications.commands',
-    permissions: '0',
-  })
-
-  return `https://discord.com/api/oauth2/authorize?${params.toString()}`
-}
-
 export default function ExtrasAboutPage() {
-  const client_id = getDiscordClientId()
-  const invite_url = client_id ? build_invite_url(client_id) : null
+  const invite_url = discordInviteUrl(getDiscordClientId())
 
   return (
     <article className="lunar-reading-article space-y-6">

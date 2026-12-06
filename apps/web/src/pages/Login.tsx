@@ -9,35 +9,19 @@ import { AmbientLight } from '../components/ui/AmbientLight'
 import { Seo } from '../components/seo/seo'
 import { useBotStats } from '../hooks/useBotStats'
 import { formatNumber } from '../lib/format_number'
-import { toast_error } from '../store/toast'
+import { discordInviteUrl } from '../lib/discord_invite'
 
 export default function LoginPage() {
   const { stats, loading: statsLoading, error: statsError } = useBotStats()
   const [isLoginLoading, setIsLoginLoading] = useState(false)
 
   const API_URL = useMemo(() => getApiUrl(), [])
-  const inviteLink = useMemo(() => {
-    const clientId = getDiscordClientId()
-    return clientId
-      ? `https://discord.com/oauth2/authorize?client_id=${clientId}&scope=bot&permissions=8`
-      : null
-  }, [])
+  const inviteLink = discordInviteUrl(getDiscordClientId())
 
   const handleLogin = useCallback(() => {
     setIsLoginLoading(true)
     window.location.href = `${API_URL}/api/auth/login`
   }, [API_URL])
-
-  const handleInvite = useCallback(() => {
-    if (inviteLink) {
-      const newWindow = window.open(inviteLink, '_blank', 'noopener,noreferrer')
-      if (!newWindow) {
-        toast_error('Permita popups para abrir o convite do bot')
-        void navigator.clipboard.writeText(inviteLink)
-        toast_error('Link copiado para área de transferência!')
-      }
-    }
-  }, [inviteLink])
 
   const hasVersion = Boolean(stats?.version)
 
@@ -172,16 +156,16 @@ export default function LoginPage() {
                   </div>
 
                   {inviteLink && (
-                    <Button
-                      onClick={handleInvite}
-                      size="lg"
-                      variant="outline"
-                      className="w-full border-accent/30 text-foreground transition-colors hover:border-accent/50 hover:bg-accent/10"
+                    <a
+                      href={inviteLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-button border border-accent/30 text-sm font-medium text-foreground transition-colors hover:border-accent/50 hover:bg-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
                       aria-label="Convidar o Yue Bot para o seu servidor Discord"
                     >
-                      <ExternalLink className="h-4 w-4 mr-2" aria-hidden="true" />
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
                       <span>Convidar Bot</span>
-                    </Button>
+                    </a>
                   )}
 
                   <p className="mt-4 text-center text-xs text-muted-foreground/70">

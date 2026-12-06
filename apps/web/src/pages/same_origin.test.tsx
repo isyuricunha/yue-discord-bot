@@ -16,13 +16,20 @@ afterEach(() => {
 })
 
 test('the same-origin login page enables Discord sign-in and loads public stats', async () => {
-  window.__ENV__ = { apiUrl: '' }
+  window.__ENV__ = { apiUrl: '', discordClientId: '12345' }
   const request = vi.fn().mockResolvedValue(Response.json({ servers: 3, users: 7 }))
   vi.stubGlobal('fetch', request)
   render(<MemoryRouter><LoginPage /></MemoryRouter>)
   expect(screen.getByRole('button', { name: /entrar com discord/i })).toBeEnabled()
   await waitFor(() => expect(request).toHaveBeenCalledWith('/api/bot/stats', expect.anything()))
   await screen.findByText('7')
+  const invite = screen.getByRole('link', { name: /convidar o yue bot/i })
+  const href = new URL(invite.getAttribute('href')!)
+  expect(href.origin).toBe('https://discord.com')
+  expect(href.searchParams.get('client_id')).toBe('12345')
+  expect(href.searchParams.get('permissions')).toBe('0')
+  expect(href.searchParams.get('scope')).toBe('bot applications.commands')
+  expect(invite).toHaveAttribute('rel', 'noopener noreferrer')
 })
 
 test('the same-origin dashboard loads the guild list, selected guild summary and stats', async () => {
