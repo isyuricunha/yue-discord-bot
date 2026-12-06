@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, Link } from 'react-router-dom'
 import { lazy, Suspense, useEffect } from 'react'
 import { useAuthStore } from './store/auth'
 import { AppShell, PublicShell, RequireAuth, RequireOwner, RouteLoading } from './components/layout'
@@ -111,6 +111,14 @@ function App() {
               <Route path="apelo-de-ban" element={<ExtrasBanAppealPage />} />
             </Route>
 
+            <Route path="*" element={
+              <section className="mx-auto max-w-xl space-y-4 py-12">
+                <p className="font-mono text-sm text-muted-foreground">404</p>
+                <h1 className="lumen-page-title">Página não encontrada</h1>
+                <p>Esse endereço não corresponde a uma página do painel.</p>
+                <Link to="/" className="inline-flex min-h-11 items-center text-accent underline">Ir para o início</Link>
+              </section>
+            } />
             <Route path="/termos" element={<TermsPage />} />
             <Route path="/privacidade" element={<PrivacyPage />} />
             <Route path="/giveaways/entry/:token" element={<GiveawayEntryEditPage />} />

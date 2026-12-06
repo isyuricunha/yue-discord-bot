@@ -23,7 +23,7 @@ test('the same-origin login page enables Discord sign-in and loads public stats'
   expect(screen.getByRole('button', { name: /entrar com discord/i })).toBeEnabled()
   await waitFor(() => expect(request).toHaveBeenCalledWith('/api/bot/stats', expect.anything()))
   await screen.findByText('7')
-  const invite = screen.getByRole('link', { name: /convidar o yue bot/i })
+  const invite = screen.getByRole('link', { name: /convidar bot para o seu servidor discord/i })
   const href = new URL(invite.getAttribute('href')!)
   expect(href.origin).toBe('https://discord.com')
   expect(href.searchParams.get('client_id')).toBe('12345')

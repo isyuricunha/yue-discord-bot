@@ -381,7 +381,7 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
           id={id}
           ref={resolved_button_ref}
           type="button"
-          aria-label={ariaLabel}
+          aria-labelledby={ariaLabel ? `${menu_id}-name ${menu_id}-value` : undefined}
           aria-describedby={ariaDescribedBy}
           aria-invalid={ariaInvalid}
           aria-haspopup="listbox"
@@ -406,7 +406,8 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
             }
           }}
         >
-          <span className="min-w-0 truncate">{label}</span>
+          {ariaLabel && <span id={`${menu_id}-name`} hidden>{ariaLabel}</span>}
+          <span id={`${menu_id}-value`} className="min-w-0 truncate">{label}</span>
           <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
         </button>
 

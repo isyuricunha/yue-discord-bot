@@ -161,7 +161,7 @@ export default function LoginPage() {
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-button border border-accent/30 text-sm font-medium text-foreground transition-colors hover:border-accent/50 hover:bg-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-                      aria-label="Convidar o Yue Bot para o seu servidor Discord"
+                      aria-label="Convidar Bot para o seu servidor Discord"
                     >
                       <ExternalLink className="h-4 w-4" aria-hidden="true" />
                       <span>Convidar Bot</span>

@@ -351,6 +351,7 @@ export default function BadgesPage() {
                 <Button
                   variant="ghost"
                   onClick={() => setEditing(null)}
+                  aria-label="Limpar edição do distintivo"
                   disabled={!editing}
                   className="h-11 lg:h-10 px-3 text-danger hover:bg-danger/10"
                 >

@@ -156,7 +156,7 @@ export function Topbar({
               'inline-flex h-11 w-11 lg:w-auto lg:px-3 gap-2 shrink-0 items-center justify-center rounded-button border border-border/80 bg-surface-raised text-muted-foreground',
               'hover:bg-surface-hover hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35'
             )}
-            aria-label="Abrir menu de navegação"
+            aria-label="Módulos: abrir menu de navegação"
             aria-controls="sidebar"
             aria-expanded={mobileNavOpen}
           >
@@ -214,12 +214,12 @@ export function Topbar({
               onClick={open}
               onKeyDown={(e) => handleButtonKeyDown(e, open)}
               className="h-11 lg:h-9 min-w-11 lg:min-w-0 gap-1.5 px-2.5 sm:px-3"
-              aria-label="Open command palette"
+              aria-label="Buscar no painel…"
               aria-keyshortcuts="Ctrl+K"
             >
               <Search className="h-4 w-4" />
               <span className="hidden lg:inline text-sm">Buscar no painel…</span>
-              <kbd className="hidden rounded bg-surface-raised px-1 py-0.5 text-[11px] font-mono lg:inline">
+              <kbd aria-hidden="true" className="hidden rounded bg-surface-raised px-1 py-0.5 text-[11px] font-mono lg:inline">
                 {typeof navigator !== 'undefined' && !navigator.platform.toLowerCase().includes('mac') ? 'Ctrl+K' : '⌘K'}
               </kbd>
             </Button>
@@ -230,7 +230,7 @@ export function Topbar({
               onClick={handleDocs}
               onKeyDown={(e) => handleButtonKeyDown(e, handleDocs)}
               className="hidden sm:inline-flex h-11 lg:h-9 min-w-11 lg:min-w-0 gap-1.5 px-2.5 sm:px-3"
-              aria-label="Open documentation in new tab"
+              aria-label="Docs (abre em outra aba)"
             >
               <span className="hidden lg:inline text-sm">Docs</span>
             </Button>
@@ -242,7 +242,7 @@ export function Topbar({
               onClick={handleExtras}
               onKeyDown={(e) => handleButtonKeyDown(e, handleExtras)}
               className="hidden sm:inline-flex h-11 lg:h-9 min-w-11 lg:min-w-0 gap-1.5 px-2.5 sm:px-3"
-              aria-label="Open Extras panel in new tab"
+              aria-label="Extras (abre em outra aba)"
             >
               <ExternalLink className="h-4 w-4" />
               <span className="hidden lg:inline text-sm">Extras</span>
@@ -254,7 +254,7 @@ export function Topbar({
 
           {/* User info */}
           <div className="hidden text-right sm:block">
-            <div className="text-sm font-medium leading-tight" aria-label={`Logged in as ${user?.username}`}>
+            <div className="text-sm font-medium leading-tight">
               {user?.username}
             </div>
             <div className="text-xs text-muted-foreground">#{user?.discriminator}</div>
@@ -266,12 +266,12 @@ export function Topbar({
               'grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full border border-border/80 bg-surface/60',
               'shadow-innerBorder'
             )}
-            aria-label="User avatar"
+            aria-hidden="true"
           >
             {user?.userId && user?.avatar ? (
               <img
                 src={getDiscordAvatarUrl(user.userId, user.avatar) ?? undefined}
-                alt={`Avatar de ${user.username}`}
+                alt=""
                 className="h-full w-full object-cover"
                 onError={(e) => {
                   const target = e.currentTarget
@@ -291,7 +291,7 @@ export function Topbar({
             onClick={handleLogout}
             onKeyDown={(e) => handleButtonKeyDown(e, handleLogout)}
             className="h-11 w-11 lg:h-9 lg:w-9 px-0 sm:w-auto sm:px-2.5"
-            aria-label="Logout"
+            aria-label="Sair"
           >
             <LogOut className="h-4 w-4" />
             <span className="hidden sm:inline ml-1.5 text-sm">Sair</span>

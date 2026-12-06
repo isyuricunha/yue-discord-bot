@@ -145,42 +145,32 @@ function Badge({ children, tone = 'neutral' }: { children: React.ReactNode; tone
   )
 }
 
-function OptionsTable({ options }: { options: catalog_option[] }) {
+function OptionsList({ options }: { options: catalog_option[] }) {
   const visible = options.filter((option) => option.type !== 1 && option.type !== 2)
   if (visible.length === 0) return null
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-border/70">
-      <table className="w-full min-w-[28rem] text-left text-xs">
-        <thead className="bg-surface/60 text-muted-foreground">
-          <tr>
-            <th className="px-3 py-2 font-medium">Opção</th>
-            <th className="px-3 py-2 font-medium">Tipo</th>
-            <th className="px-3 py-2 font-medium">Obrigatória</th>
-            <th className="px-3 py-2 font-medium">Descrição</th>
-          </tr>
-        </thead>
-        <tbody>
-          {visible.map((option) => (
-            <tr key={option.name} className="border-t border-border/60 align-top">
-              <td className="px-3 py-2 font-mono text-foreground">{option.name}</td>
-              <td className="px-3 py-2 text-muted-foreground">{option_type_label(option.type)}</td>
-              <td className="px-3 py-2 text-muted-foreground">{option.required ? 'sim' : 'não'}</td>
-              <td className="px-3 py-2 text-muted-foreground">
-                {option.description}
-                {option.choices && option.choices.length > 0 && (
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {option.choices.map((choice) => (
-                      <Badge key={choice.value}>{choice.name}</Badge>
-                    ))}
-                  </div>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <dl className="min-w-0 divide-y divide-border/60 rounded-xl border border-border/70 text-xs [overflow-wrap:anywhere]">
+      {visible.map((option) => (
+        <div key={option.name} className="grid min-w-0 gap-x-4 gap-y-1 px-3 py-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))]">
+          <dt className="min-w-0 font-mono font-semibold text-foreground">
+            <span className="sr-only">Opção: </span>{option.name}
+          </dt>
+          <dd className="min-w-0 text-muted-foreground">
+            <span className="sr-only">Tipo: </span>{option_type_label(option.type)}
+            {' · '}{option.required ? 'Obrigatória' : 'Opcional'}
+          </dd>
+          <dd className="col-span-full min-w-0 text-muted-foreground">
+            {option.description}
+            {option.choices && option.choices.length > 0 && (
+              <div className="mt-1 flex flex-wrap gap-1">
+                {option.choices.map(choice => <Badge key={choice.value}>{choice.name}</Badge>)}
+              </div>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
@@ -195,7 +185,7 @@ function SubcommandBlock({ command, subcommand }: { command: catalog_command; su
         <span className="select-all">{usage_example(command, subcommand)}</span>
       </div>
       <div className="mt-2">
-        <OptionsTable options={subcommand.options ?? []} />
+        <OptionsList options={subcommand.options ?? []} />
       </div>
     </div>
   )
@@ -230,7 +220,7 @@ export function CommandCard({ command }: { command: catalog_command }) {
       </div>
 
       <div className="mt-3 space-y-2">
-        <OptionsTable options={command.options ?? []} />
+        <OptionsList options={command.options ?? []} />
         {subcommands.map((subcommand) => (
           <SubcommandBlock key={subcommand.name} command={command} subcommand={subcommand} />
         ))}

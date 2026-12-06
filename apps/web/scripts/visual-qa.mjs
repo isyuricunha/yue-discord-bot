@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve, extname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
+import { verifyPanelRecovery } from './panel-recovery-qa.mjs'
 
 const base = 'https://luminous.test'
 const dist = fileURLToPath(new URL('../dist/', import.meta.url))
@@ -119,11 +120,11 @@ async function fixture(context, authenticated) {
       '/api/fanarts':{fanArts:[art],total:1},
       '/api/fanarts/pending':{fanArts:[{...art,id:'art-2',status:'pending'}],total:1},
       '/api/owner/guilds/blocked':{blockedGuildIds:['900000000000000004']},
-      '/api/owner/diagnostics':{guilds:[],internalBotApi:{status:'up'}},
+      '/api/owner/diagnostics':{success:true,timestamp:stamp,guilds:[],internalBotApi:{status:'ok'}},
       '/api/owner/bot/presence':{presence:{status:'online',activities:[]}},
       '/api/owner/bot/app-description':{appDescription:null},
       '/api/owner/panel-ai':{settings:{customModel:'qa/model-long-name',customReasoningMode:'omit',sensitiveContextEnabled:false},catalog:{models:[{id:'qa/model-long-name',group:'Teste',label:'Modelo de demonstração com nome longo'}],refreshing:false},runtimes:{customProviderConfigured:true}},
-      '/api/owner/panel-ai/metrics':{metrics:{since:stamp,turns:{total:100,ok:98,failed:2,avgLatencyMs:150,maxLatencyMs:400}}}
+      '/api/owner/panel-ai/metrics':{metrics:{since:stamp,turns:{total:100,ok:98,failed:2,avgLatencyMs:150,maxLatencyMs:400,latencySampleCount:100,latencySampleLimit:500}}}
     }
     if (Object.hasOwn(globalFixtures,path)) return route.fulfill({json:{success:true,...globalFixtures[path]}})
     if (path.startsWith('/api/')) { unmatched.add(path); return route.fulfill({status:404,json:{error:'No fixture for endpoint'}}) }
@@ -222,6 +223,7 @@ try {
     const authContext = await browser.newContext({viewport:{width,height},serviceWorkers:'block',reducedMotion:'reduce'})
     try {
       await fixture(authContext,true)
+      await verifyPanelRecovery(authContext, base)
       const page = await authContext.newPage()
       page.setDefaultTimeout(10000)
       const errors=[]
@@ -230,8 +232,8 @@ try {
       page.on('pageerror',e=>errors.push(e.message))
       page.on('dialog', dialog=>dialog.accept())
       await page.goto(base)
-      await page.getByRole('link',{name:'Abrir configurações do servidor Comunidade de teste'}).waitFor()
-      const trigger=page.getByRole('button',{name:'Abrir menu de navegação'})
+      await page.getByRole('link',{name:'Comunidade de teste Proprietário do servidor'}).waitFor()
+      const trigger=page.getByRole('button',{name:'Módulos: abrir menu de navegação'})
       assert.ok(await trigger.isVisible())
       await audit(page,label,'/')
       await page.screenshot({path:resolve(out,'dashboard-'+label+'.png')})
@@ -250,7 +252,7 @@ try {
       await atlas.waitFor({state:'hidden'})
       assert.ok(await trigger.evaluate(el=>el===document.activeElement),'Focus was not restored '+label)
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Dashboard overflow '+label)
-      await page.getByRole('link',{name:'Abrir configurações do servidor Comunidade de teste'}).click()
+      await page.getByRole('link',{name:'Comunidade de teste Proprietário do servidor'}).click()
       await page.getByRole('heading',{name:'Painel do Servidor'}).waitFor()
       await page.getByRole('heading',{name:'Comunidade de teste'}).waitFor()
       await page.locator('.lunar-metric').getByText('3.742',{exact:true}).waitFor()

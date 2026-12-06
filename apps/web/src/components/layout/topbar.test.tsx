@@ -59,20 +59,20 @@ describe('Topbar Ella trigger', () => {
 describe('Topbar mobile navigation trigger', () => {
   test('exposes an accessible trigger wired to the sidebar drawer', () => {
     renderTopbar('/')
-    const trigger = screen.getByRole('button', { name: 'Abrir menu de navegação' })
+    const trigger = screen.getByRole('button', { name: 'Módulos: abrir menu de navegação' })
     expect(trigger).toHaveAttribute('aria-controls', 'sidebar')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
   })
 
   test('reflects the drawer open state', () => {
     renderTopbar('/', false, { mobileNavOpen: true })
-    expect(screen.getByRole('button', { name: 'Abrir menu de navegação' })).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Módulos: abrir menu de navegação' })).toHaveAttribute('aria-expanded', 'true')
   })
 
   test('calls the open handler when activated', async () => {
     const onOpenMobileNav = vi.fn()
     renderTopbar('/', false, { onOpenMobileNav })
-    await userEvent.click(screen.getByRole('button', { name: 'Abrir menu de navegação' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Módulos: abrir menu de navegação' }))
     expect(onOpenMobileNav).toHaveBeenCalledTimes(1)
   })
 })
