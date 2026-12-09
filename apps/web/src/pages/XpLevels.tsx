@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -346,7 +347,7 @@ export default function XpLevelsPage() {
   })
 
   const handle_save = () => {
-    if (!config) return
+    if (!config || !xp_data?.config || is_xp_error) return
     mutation.mutate({ config, rewards })
   }
 
@@ -460,14 +461,14 @@ export default function XpLevelsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-community mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <Sparkles className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Níveis por Experiência</div>
+            <h1 className="lumen-page-title text-foreground">Níveis por Experiência</h1>
             <div className="text-sm text-muted-foreground">Sistema de XP do servidor</div>
           </div>
         </div>
@@ -475,7 +476,7 @@ export default function XpLevelsPage() {
         <Button
           onClick={handle_save}
           isLoading={mutation.isPending}
-          disabled={Boolean(level_up_message_validation)}
+          disabled={!config || !xp_data?.config || is_xp_error || Boolean(level_up_message_validation)}
           className="shrink-0"
         >
           <Save className="h-4 w-4" />
@@ -492,86 +493,12 @@ export default function XpLevelsPage() {
         />
       )}
 
-      <Card>
-        <CardContent className="space-y-4 p-6">
-          <div>
-            <div className="text-sm font-semibold">Como o XP e os níveis funcionam</div>
-            <div className="mt-1 text-sm text-muted-foreground">
-              Em resumo: você ganha XP ao conversar, e o XP vira nível automaticamente.
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="rounded-2xl border border-border/70 bg-surface/40 p-4">
-              <div className="text-sm font-medium">Nível</div>
-              <div className="mt-2 grid gap-2 text-sm text-muted-foreground">
-                <div>
-                  A cada <span className="font-semibold text-foreground">{xp_per_level} XP</span> você sobe 1 nível.
-                </div>
-                <div>
-                  Exemplo: 0–999 XP = nível 0, 1000–1999 XP = nível 1, 2000–2999 XP = nível 2…
-                </div>
-              </div>
-
-              <div className="mt-4 grid gap-2">
-                {level_table.map((row) => (
-                  <div key={row.level} className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Nível {row.level}</span>
-                    <span className="font-semibold">{row.totalXp} XP total</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-2xl border border-border/70 bg-surface/40 p-4">
-              <div className="text-sm font-medium">Quanto XP eu ganho por mensagem?</div>
-              <div className="mt-2 grid gap-2 text-sm text-muted-foreground">
-                <div>
-                  Depende do tamanho da mensagem (sem repetição tipo “kkkkkkkk” vira “k”), e existe um limite (cap).
-                </div>
-                <div>
-                  O preview abaixo te dá uma noção do <span className="font-semibold text-foreground">mínimo e máximo</span> que pode sair.
-                </div>
-              </div>
-
-              <div className="mt-4">
-                <FormField label="Tamanho da mensagem (caracteres únicos)" hint="Use isso para estimar o range de XP para uma mensagem típica.">
-                  <Input
-                    value={preview_unique_length}
-                    onChange={(e) => setPreviewUniqueLength(e.target.value)}
-                    placeholder="12"
-                  />
-                </FormField>
-              </div>
-
-              {!config || !preview_gain ? (
-                <Skeleton className="mt-4 h-16 w-full" />
-              ) : (
-                <div className="mt-4 grid gap-2 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Range estimado</span>
-                    <span className="font-semibold">
-                      {preview_gain.min}–{preview_gain.max} XP
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground">Cap</span>
-                    <span className="font-semibold">{Math.max(1, config.xpCap)} XP</span>
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Multiplicadores por cargo podem aumentar o ganho, mas também aumentam o cap efetivo.
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
+      <WorkspaceTabs label="Níveis" panels={[
+        { id: "rank", label: "Progresso e rankings", description: "Acompanhe seu progresso e os rankings local e global.", content: (<>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="stagger-item lg:col-span-1">
           <CardContent className="space-y-3 p-6">
-            <div className="text-sm font-semibold">Seu progresso (local)</div>
+            <h2 id="lumen-xplevels-local" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Seu progresso (local)</h2>
             {!my_xp ? (
               <Skeleton className="h-20 w-full" />
             ) : (
@@ -599,7 +526,7 @@ export default function XpLevelsPage() {
 
         <Card className="stagger-item lg:col-span-1">
           <CardContent className="space-y-3 p-6">
-            <div className="text-sm font-semibold">Seu progresso (global)</div>
+            <h2 id="lumen-xplevels-global" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Seu progresso (global)</h2>
             {!my_global_xp ? (
               <Skeleton className="h-20 w-full" />
             ) : (
@@ -783,12 +710,13 @@ export default function XpLevelsPage() {
           </CardContent>
         </Card>
       </div>
-
+        </>) },
+        { id: "rules", label: "Chat e voz", description: "Configure como a experiência é acumulada.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/50 pb-4 mb-4">
             <div>
-              <div className="text-sm font-semibold">Ativar XP (Chat)</div>
+              <h2 id="lumen-xplevels-chat" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ativar XP (Chat)</h2>
               <div className="text-xs text-muted-foreground">Recompense usuários ativos com experiência ao conversar através de texto.</div>
             </div>
 
@@ -802,7 +730,7 @@ export default function XpLevelsPage() {
 
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/50 pb-4 mb-4">
             <div>
-              <div className="text-sm font-semibold text-accent">Ativar Voice XP (Voz)</div>
+              <h2 id="lumen-xplevels-voice" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold text-accent">Ativar Voice XP (Voz)</h2>
               <div className="text-xs text-muted-foreground">Recompense usuários baseados no tempo em que estiverem conectados em canais de voz não-mutados.</div>
             </div>
 
@@ -844,10 +772,11 @@ export default function XpLevelsPage() {
           )}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "messages", label: "Mensagens", description: "Personalize as mensagens de nível.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
-          <div className="text-sm font-semibold">Mensagens ao subir de nível</div>
+          <h2 id="lumen-xplevels-messages" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Mensagens ao subir de nível</h2>
 
           {is_xp_loading || !config ? (
             <Skeleton className="h-24 w-full" />
@@ -979,7 +908,8 @@ export default function XpLevelsPage() {
           )}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "multipliers", label: "Multiplicadores", description: "Ajuste as regras de ganho e os multiplicadores existentes.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="text-sm font-semibold">Estilo de recompensas por cargo</div>
@@ -1196,12 +1126,13 @@ export default function XpLevelsPage() {
           </CardContent>
         </Card>
       </div>
-
+        </>) },
+        { id: "rewards", label: "Recompensas e regras", description: "Gerencie os benefícios e as regras avançadas.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-sm font-semibold">Recompensas ao subir de nível</div>
+              <h2 id="lumen-xplevels-rewards" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Recompensas ao subir de nível</h2>
               <div className="mt-1 text-xs text-muted-foreground">Máximo de 15 cargos por experiência.</div>
             </div>
             <div className="text-xs text-muted-foreground">{rewards.length}/15</div>
@@ -1269,7 +1200,7 @@ export default function XpLevelsPage() {
 
       <Card>
         <CardContent className="space-y-4 p-6">
-          <div className="text-sm font-semibold">Regras (avançado)</div>
+          <h2 id="lumen-xplevels-advanced" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Regras (avançado)</h2>
           <div className="text-xs text-muted-foreground">Ajuste os parâmetros do ganho de XP conforme a sua preferência.</div>
 
           {is_xp_loading || !config ? (
@@ -1321,6 +1252,85 @@ export default function XpLevelsPage() {
           )}
         </CardContent>
       </Card>
+        </>) },
+        { id: "guide", label: "Como funciona", description: "Entenda o sistema de experiência.", content: (<>
+      <Card>
+        <CardContent className="space-y-4 p-6">
+          <div>
+            <h2 id="lumen-xplevels-guide" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Como o XP e os níveis funcionam</h2>
+            <div className="mt-1 text-sm text-muted-foreground">
+              Em resumo: você ganha XP ao conversar, e o XP vira nível automaticamente.
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="rounded-2xl border border-border/70 bg-surface/40 p-4">
+              <div className="text-sm font-medium">Nível</div>
+              <div className="mt-2 grid gap-2 text-sm text-muted-foreground">
+                <div>
+                  A cada <span className="font-semibold text-foreground">{xp_per_level} XP</span> você sobe 1 nível.
+                </div>
+                <div>
+                  Exemplo: 0–999 XP = nível 0, 1000–1999 XP = nível 1, 2000–2999 XP = nível 2…
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-2">
+                {level_table.map((row) => (
+                  <div key={row.level} className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Nível {row.level}</span>
+                    <span className="font-semibold">{row.totalXp} XP total</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-border/70 bg-surface/40 p-4">
+              <div className="text-sm font-medium">Quanto XP eu ganho por mensagem?</div>
+              <div className="mt-2 grid gap-2 text-sm text-muted-foreground">
+                <div>
+                  Depende do tamanho da mensagem (sem repetição tipo “kkkkkkkk” vira “k”), e existe um limite (cap).
+                </div>
+                <div>
+                  O preview abaixo te dá uma noção do <span className="font-semibold text-foreground">mínimo e máximo</span> que pode sair.
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <FormField label="Tamanho da mensagem (caracteres únicos)" hint="Use isso para estimar o range de XP para uma mensagem típica.">
+                  <Input
+                    value={preview_unique_length}
+                    onChange={(e) => setPreviewUniqueLength(e.target.value)}
+                    placeholder="12"
+                  />
+                </FormField>
+              </div>
+
+              {!config || !preview_gain ? (
+                <Skeleton className="mt-4 h-16 w-full" />
+              ) : (
+                <div className="mt-4 grid gap-2 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Range estimado</span>
+                    <span className="font-semibold">
+                      {preview_gain.min}–{preview_gain.max} XP
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Cap</span>
+                    <span className="font-semibold">{Math.max(1, config.xpCap)} XP</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    Multiplicadores por cargo podem aumentar o ganho, mas também aumentam o cap efetivo.
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+        </>) }
+      ]} />
 
       {(is_channels_loading || is_roles_loading) && (
         <div className="text-xs text-muted-foreground">

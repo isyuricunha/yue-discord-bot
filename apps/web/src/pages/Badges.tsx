@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
@@ -148,14 +149,14 @@ export default function BadgesPage() {
   }, [badges])
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="lumen-workspace lumen-community mx-auto w-full max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <Award className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <div className="text-xl font-semibold tracking-tight">Badges</div>
+            <h1 className="lumen-page-title text-foreground">Badges</h1>
             <div className="text-sm text-muted-foreground">Catálogo e concessão manual</div>
           </div>
         </div>
@@ -174,7 +175,8 @@ export default function BadgesPage() {
         />
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <WorkspaceTabs label="Badges" panels={[
+        { id: "catalog", label: "Catálogo e editor", description: "Selecione uma badge existente ou crie uma nova.", content: (<>
         <Card className="stagger-item min-w-0 overflow-hidden border-accent/20 lg:col-span-2">
           <CardContent className="space-y-4 pt-6">
             <div className="text-sm font-medium">Catálogo</div>
@@ -241,7 +243,6 @@ export default function BadgesPage() {
           </CardContent>
         </Card>
 
-        <div className="space-y-6">
           <Card className="border-accent/20">
             <CardContent className="space-y-4 pt-6">
               <div className="flex items-center justify-between gap-3">
@@ -350,6 +351,7 @@ export default function BadgesPage() {
                 <Button
                   variant="ghost"
                   onClick={() => setEditing(null)}
+                  aria-label="Limpar edição do distintivo"
                   disabled={!editing}
                   className="h-11 lg:h-10 px-3 text-danger hover:bg-danger/10"
                 >
@@ -358,7 +360,8 @@ export default function BadgesPage() {
               </div>
             </CardContent>
           </Card>
-
+        </>) },
+        { id: "grants", label: "Concessões", description: "Conceda ou remova badges de usuários.", content: (<>
           <Card className="border-accent/20">
             <CardContent className="space-y-4 pt-6">
               <div className="text-sm font-semibold">Conceder badge</div>
@@ -415,7 +418,8 @@ export default function BadgesPage() {
               </Button>
             </CardContent>
           </Card>
-
+        </>) },
+        { id: "holders", label: "Portadores", description: "Consulte os usuários que possuem uma badge.", content: (<>
           <Card className="border-accent/20">
             <CardContent className="space-y-4 pt-6">
               <div className="text-sm font-semibold">Portadores (admin)</div>
@@ -460,12 +464,13 @@ export default function BadgesPage() {
                           key={`${h.userId}:${h.badgeId}`}
                           className="flex items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface/40 px-4 py-3"
                         >
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <UserDisplay userId={h.userId} username={h.user.username} />
                           </div>
                           <Button
                             variant="ghost"
                             size="sm"
+                            className="shrink-0"
                             disabled={revoke_from_list_mutation.isPending}
                             onClick={() => revoke_from_list_mutation.mutate({ userId: h.userId, badgeId: h.badgeId })}
                           >
@@ -479,8 +484,8 @@ export default function BadgesPage() {
               )}
             </CardContent>
           </Card>
-        </div>
-      </div>
+        </>) }
+      ]} />
     </div>
   )
 }

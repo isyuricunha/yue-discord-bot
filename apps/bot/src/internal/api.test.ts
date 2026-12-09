@@ -2,17 +2,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import type { AddressInfo } from 'node:net'
-import { PermissionFlagsBits, type Client } from 'discord.js'
+import { Client, DiscordAPIError, PermissionFlagsBits, RESTJSONErrorCodes, Routes } from 'discord.js'
 
 import { start_internal_api } from './api'
 
-async function with_server(run: (base_url: string, secret: string) => Promise<void>) {
+async function with_server(run: (base_url: string, secret: string) => Promise<void>, override?: Client) {
   const secret = 's'.repeat(32)
-  const client = {
+  const client = override ?? ({
     guilds: { cache: new Map() },
     commands: new Map(),
     contextMenuCommands: new Map(),
-  } as unknown as Client
+  } as unknown as Client)
   const server = start_internal_api(client, {
     host: '127.0.0.1',
     port: 0,
@@ -208,4 +208,78 @@ test('panel moderation refuses a ban when target membership lookup fails tempora
     assert.equal(lookups,2)
     assert.equal(bans,0)
   }finally{await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()))}
+})
+
+test('guild metadata uses the Discord REST response even without a gateway cache entry', async (t) => {
+  const guildId = '300000000000000001'
+  const ownerId = '300000000000000002'
+  const client = new Client({ intents: [], shardCount: 1 })
+  const get = t.mock.method(client.rest, 'get', async (route) => {
+    assert.equal(route, Routes.guild(guildId))
+    // Discord Get Guild does not include gateway-only channel data.
+    return { id: guildId, name: 'Fresh name', icon: null, owner_id: ownerId, system_channel_id: null }
+  })
+  await with_server(async (base, secret) => {
+    const response = await fetch(`${base}/internal/guilds/${guildId}/info`, {
+      headers: { authorization: `Bearer ${secret}` },
+    })
+    assert.equal(response.status, 200)
+    const body = await response.json() as { guild: { name: string; ownerId: string } }
+    assert.equal(body.guild.name, 'Fresh name')
+    assert.equal(body.guild.ownerId, ownerId)
+    assert.equal(get.mock.callCount(), 1)
+    assert.equal(client.guilds.cache.has(guildId), false)
+  }, client)
+})
+
+test('guild info and leave distinguish Discord absence, access and temporary errors', async (t) => {
+  const guildId = '300000000000000001'
+  const client = new Client({ intents: [], shardCount: 1 })
+  const rejection = (code: number, status: number) =>
+    new DiscordAPIError({ code, message: 'Private upstream details' }, code, status, 'GET',
+      'https://discord.com/api/guilds/example', { files: [], body: undefined })
+  let error: Error = rejection(RESTJSONErrorCodes.UnknownGuild, 404)
+  t.mock.method(client.rest, 'get', async () => { throw error })
+  const leave = t.mock.method(client.rest, 'delete', async () => { throw new Error('unexpected removal') })
+
+  await with_server(async (base, secret) => {
+    for (const [failure, expected] of [
+      [error, 404],
+      [rejection(RESTJSONErrorCodes.MissingAccess, 403), 403],
+      [rejection(0, 404), 503],
+      [new Error('network unavailable'), 503],
+      [new DOMException('request timed out', 'TimeoutError'), 503],
+    ] as const) {
+      error = failure
+      for (const [method, path] of [['GET', 'info'], ['POST', 'leave']] as const) {
+        const response = await fetch(`${base}/internal/guilds/${guildId}/${path}`, {
+          method, headers: { authorization: `Bearer ${secret}` },
+        })
+        assert.equal(response.status, expected, `${method} ${path}: ${failure.name}`)
+        assert.doesNotMatch(JSON.stringify(await response.json()), /private upstream|network unavailable|request timed out/i)
+      }
+    }
+    assert.equal(leave.mock.callCount(), 0)
+  }, client)
+})
+
+test('the explicit internal leave still calls the Discord leave operation once', async (t) => {
+  const guildId = '300000000000000001'
+  const client = new Client({ intents: [], shardCount: 1 })
+  Object.assign(client, { user: { id: '300000000000000003' } })
+  t.mock.method(client.rest, 'get', async () => ({
+    id: guildId, name: 'Server', icon: null, owner_id: '300000000000000002',
+  }))
+  const leave = t.mock.method(client.rest, 'delete', async (route) => {
+    assert.equal(route, Routes.userGuild(guildId))
+    return undefined
+  })
+  await with_server(async (base, secret) => {
+    const response = await fetch(`${base}/internal/guilds/${guildId}/leave`, {
+      method: 'POST', headers: { authorization: `Bearer ${secret}` },
+    })
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), { success: true })
+    assert.equal(leave.mock.callCount(), 1)
+  }, client)
 })

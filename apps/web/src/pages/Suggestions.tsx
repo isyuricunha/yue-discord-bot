@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -180,14 +181,14 @@ export default function SuggestionsPage() {
     (config.enabled && (!config.channelId || config.channelId.trim().length === 0))
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-community mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <Lightbulb className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Sugestões</div>
+            <h1 className="lumen-page-title text-foreground">Sugestões</h1>
             <div className="text-sm text-muted-foreground">Configuração e lista de sugestões do servidor</div>
           </div>
         </div>
@@ -225,60 +226,13 @@ export default function SuggestionsPage() {
         />
       )}
 
-      <Card>
-        <CardContent className="space-y-4 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <div className="text-sm font-semibold">Ativar sugestões</div>
-              <div className="text-xs text-muted-foreground">Permite que membros enviem sugestões em um canal específico.</div>
-            </div>
-
-            <Switch checked={Boolean(config?.enabled)} onCheckedChange={(checked) => config && set_config({ ...config, enabled: checked })} disabled={is_loading} label="Sugestões habilitadas" />
-          </div>
-
-          {is_loading || !config ? (
-            <Skeleton className="h-24 w-full" />
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div>
-                <div className="text-sm font-medium">Canal de sugestões</div>
-                <div className="mt-1 text-xs text-muted-foreground">Canal onde membros escrevem sugestões (obrigatório se ativado).</div>
-                <div className="mt-2">
-                  <Select value={config.channelId ?? ''} onValueChange={(v) => set_config({ ...config, channelId: v || null })}>
-                    <option value="">Selecione um canal</option>
-                    {text_channels.map((ch) => (
-                      <option key={ch.id} value={ch.id}>
-                        {channel_label(ch)}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
-
-              <div>
-                <div className="text-sm font-medium">Canal de logs (opcional)</div>
-                <div className="mt-1 text-xs text-muted-foreground">Onde o bot envia logs de aceite/negação.</div>
-                <div className="mt-2">
-                  <Select value={config.logChannelId ?? ''} onValueChange={(v) => set_config({ ...config, logChannelId: v || null })}>
-                    <option value="">Desativado</option>
-                    {text_channels.map((ch) => (
-                      <option key={ch.id} value={ch.id}>
-                        {channel_label(ch)}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
+      <WorkspaceTabs label="Sugestões" panels={[
+        { id: "list", label: "Sugestões", description: "Acompanhe as propostas da comunidade.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <div className="text-sm font-semibold">Sugestões</div>
+              <h2 id="lumen-suggestions-list" tabIndex={-1} className="lumen-section-heading lumen-section-target">Sugestões</h2>
               <div className="mt-1 text-xs text-muted-foreground">Lista de sugestões (pendentes/aceitas/negadas).</div>
             </div>
 
@@ -313,18 +267,18 @@ export default function SuggestionsPage() {
                   <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <div className="truncate text-sm font-medium">{s.content}</div>
-                        <Badge variant={s.status === 'accepted' ? 'accent' : 'neutral'} className="uppercase text-[11px]">
+                        <div className="min-w-0 whitespace-pre-wrap break-words text-sm font-medium">{s.content}</div>
+                        <Badge variant={s.status === 'accepted' ? 'accent' : 'neutral'} className="shrink-0 uppercase text-[11px]">
                           {s.status === 'accepted' ? 'Aceita' : s.status === 'denied' ? 'Negada' : 'Pendente'}
                         </Badge>
                       </div>
-                      <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <span className="inline-flex min-w-0 items-center gap-1">Autor: <UserDisplay userId={s.userId} username={s.userName} /></span>
                         <span>•</span>
                         <span className="font-mono">👍 {s.upvotes} / 👎 {s.downvotes}</span>
                       </div>
                     </div>
-                    <div className="text-xs text-muted-foreground">{new Date(s.createdAt).toLocaleString()}</div>
+                    <div className="text-xs text-muted-foreground">{new Date(s.createdAt).toLocaleString('pt-BR')}</div>
                   </div>
 
                   {s.status !== 'pending' && (s.decidedAt || s.decidedByUserId || s.decisionNote) && (
@@ -353,12 +307,13 @@ export default function SuggestionsPage() {
           )}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "top", label: "Mais votadas", description: "Veja o ranking de sugestões.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <div className="text-sm font-semibold">Mais votadas</div>
+              <h2 id="lumen-suggestions-top" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Mais votadas</h2>
               <div className="mt-1 text-xs text-muted-foreground">Sugestões com melhor score (👍 - 👎) no período selecionado.</div>
             </div>
 
@@ -402,14 +357,14 @@ export default function SuggestionsPage() {
                   <div key={s.id} className="rounded-2xl border border-border/70 bg-surface/30 px-4 py-3">
                     <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-medium">{s.content}</div>
+                        <div className="min-w-0 whitespace-pre-wrap break-words text-sm font-medium">{s.content}</div>
                         <div className="mt-1 text-xs text-muted-foreground">
                           Score: <span className="font-mono">{score}</span> • Votos:{' '}
                           <span className="font-mono">👍 {s.upvotes} / 👎 {s.downvotes}</span> • ID:{' '}
                           <span className="font-mono">{s.id}</span>
                         </div>
                       </div>
-                      <div className="text-xs text-muted-foreground">{new Date(s.createdAt).toLocaleString()}</div>
+                      <div className="text-xs text-muted-foreground">{new Date(s.createdAt).toLocaleString('pt-BR')}</div>
                     </div>
                   </div>
                 )
@@ -418,6 +373,58 @@ export default function SuggestionsPage() {
           )}
         </CardContent>
       </Card>
+        </>) },
+        { id: "config", label: "Configuração", description: "Configure o canal e o comportamento do módulo.", content: (<>
+      <Card>
+        <CardContent className="space-y-4 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h2 id="lumen-suggestions-enable" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ativar sugestões</h2>
+              <div className="text-xs text-muted-foreground">Permite que membros enviem sugestões em um canal específico.</div>
+            </div>
+
+            <Switch checked={Boolean(config?.enabled)} onCheckedChange={(checked) => config && set_config({ ...config, enabled: checked })} disabled={is_loading} label="Sugestões habilitadas" />
+          </div>
+
+          {is_loading || !config ? (
+            <Skeleton className="h-24 w-full" />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <div className="text-sm font-medium">Canal de sugestões</div>
+                <div className="mt-1 text-xs text-muted-foreground">Canal onde membros escrevem sugestões (obrigatório se ativado).</div>
+                <div className="mt-2">
+                  <Select value={config.channelId ?? ''} onValueChange={(v) => set_config({ ...config, channelId: v || null })}>
+                    <option value="">Selecione um canal</option>
+                    {text_channels.map((ch) => (
+                      <option key={ch.id} value={ch.id}>
+                        {channel_label(ch)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+
+              <div>
+                <div className="text-sm font-medium">Canal de logs (opcional)</div>
+                <div className="mt-1 text-xs text-muted-foreground">Onde o bot envia logs de aceite/negação.</div>
+                <div className="mt-2">
+                  <Select value={config.logChannelId ?? ''} onValueChange={(v) => set_config({ ...config, logChannelId: v || null })}>
+                    <option value="">Desativado</option>
+                    {text_channels.map((ch) => (
+                      <option key={ch.id} value={ch.id}>
+                        {channel_label(ch)}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+        </>) }
+      ]} />
     </div>
   )
 }

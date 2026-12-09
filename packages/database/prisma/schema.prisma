@@ -766,6 +766,8 @@ model LivePixWebhookEvent {
   failureCode      String?
   createdAt        DateTime                  @default(now())
   processedAt      DateTime?
+  claimToken       String?
+  claimExpiresAt   DateTime?
   guild            Guild?                    @relation(fields: [guildId], references: [id], onDelete: SetNull)
   supportPayment   SupportPayment?           @relation(fields: [supportPaymentId], references: [id], onDelete: SetNull)
 

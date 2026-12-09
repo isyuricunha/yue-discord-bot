@@ -21,9 +21,6 @@ export function useBotStats() {
     const fetchStats = async () => {
       try {
         const apiUrl = getApiUrl()
-        if (!apiUrl) {
-          throw new Error('Configuração do painel incompleta')
-        }
 
         const response = await fetch(`${apiUrl}/api/bot/stats`, {
           signal: controller.signal,

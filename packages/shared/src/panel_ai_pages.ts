@@ -50,6 +50,13 @@ export const PANEL_AI_PAGES = [
     purpose: 'Configure raid detection settings based on join rate limits, actions like mute or ban, exemptions, and notification channels.',
   },
   {
+    key: 'honeypot',
+    routePattern: '/guild/:guildId/honeypot',
+    title: 'Canal Armadilha',
+    section: 'Moderação & logs',
+    purpose: 'Review the server’s designated spam detection channel and its moderation settings.',
+  },
+  {
     key: 'modlogs',
     routePattern: '/guild/:guildId/modlogs',
     title: 'Logs',

@@ -1,4 +1,5 @@
 import { prisma } from '@yuebot/database';
+import { isValidBirthday } from './birthday_calendar';
 
 export type user_birthday = {
   id: string;
@@ -11,26 +12,6 @@ export type user_birthday = {
 };
 
 /**
- * Validate birthday date
- */
-export function isValidBirthday(day: number, month: number, year?: number): boolean {
-  if (day < 1 || day > 31) return false;
-  if (month < 1 || month > 12) return false;
-  
-  // Check for valid day in month
-  const daysInMonth = new Date(year || 2024, month, 0).getDate();
-  if (day > daysInMonth) return false;
-  
-  // Year validation (reasonable range)
-  if (year !== undefined) {
-    const currentYear = new Date().getFullYear();
-    if (year < 1900 || year > currentYear) return false;
-  }
-  
-  return true;
-}
-
-/**
  * Format birthday as string (day/month)
  */
 export function formatBirthdayDayMonth(day: number, month: number): string {
@@ -39,15 +20,6 @@ export function formatBirthdayDayMonth(day: number, month: number): string {
     'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'
   ];
   return `${day} de ${monthNames[month - 1]}`;
-}
-
-/**
- * Calculate age from birthday
- */
-export function calculateAge(year: number | null): number | null {
-  if (!year) return null;
-  const currentYear = new Date().getFullYear();
-  return currentYear - year;
 }
 
 /**
@@ -100,7 +72,7 @@ export async function getBirthday(userId: string): Promise<user_birthday | null>
 export async function getUpcomingBirthdays(
   guildId: string,
   daysAhead: number = 30
-): Promise<{ birthday: user_birthday; userId: string; username: string; avatar: string | null }[]> {
+): Promise<{ birthday: user_birthday; userId: string; username: string; avatar: string | null; daysUntil: number }[]> {
   const now = new Date()
   const safe_days_ahead = Math.max(0, Math.min(366, Math.floor(daysAhead)))
   const day_month_pairs = new Map<string, { day: number; month: number; offset: number }>()
@@ -171,9 +143,8 @@ export async function getUpcomingBirthdays(
         userId: birthday.userId,
         username: member.username,
         avatar: member.avatar,
-        offset,
+        daysUntil: offset,
       }]
     })
-    .sort((a, b) => a.offset - b.offset)
-    .map(({ offset: _offset, ...item }) => item)
+    .sort((a, b) => a.daysUntil - b.daysUntil)
 }

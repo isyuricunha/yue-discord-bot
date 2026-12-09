@@ -9,10 +9,16 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
-      - "apps/*/package.json"
-      - "packages/*/package.json"
-      - "packages/database/prisma/**"
-      - "packages/database/prisma.config.ts"
+      - "apps/**"
+      - "packages/**"
+      - "tsconfig.json"
+      - "prompts/**"
+      - "docker-entrypoint.sh"
+      - "inject-env.sh"
+      - "supervisord.conf"
+      - "nginx*.conf"
+      - "docker-compose*.yml"
+      - "deploy/**"
       - ".github/workflows/ci.yml"
       - ".github/workflows/docker-smoke.yml"
 
@@ -37,6 +43,7 @@ jobs:
             platform: linux/arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
     steps:
       - name: Check out the repo
         uses: actions/checkout@v7
@@ -49,5 +56,9 @@ jobs:
         with:
           context: .
           platforms: ${{ matrix.platform }}
-          outputs: type=cacheonly
+          load: true
+          tags: yue-ci:${{ github.sha }}
           cache-from: type=gha,scope=yue-${{ matrix.arch }}
+
+      - name: Verify the candidate starts with isolated dependencies
+        run: bash deploy/smoke-image.sh "yue-ci:${GITHUB_SHA}"

@@ -14,7 +14,6 @@ on:
       - ".env.local.example"
       - "apps/web/.env.example"
       - "**/*.md"
-      - "docker-compose*.yml"
       - ".github/**/*.md"
   pull_request:
     branches: ["main"]
@@ -104,6 +103,9 @@ jobs:
           node-version: 24
           cache: pnpm
 
+      - name: Verify published Compose configurations
+        run: node --test deploy/compose-contract.test.mjs
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -129,6 +131,9 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Verify public command reference against bot builders
+        run: pnpm --filter @yuebot/bot docs:check
 
       - name: Dead-code audit
         run: pnpm knip

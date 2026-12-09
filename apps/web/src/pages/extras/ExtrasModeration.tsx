@@ -3,10 +3,10 @@ import { BackLink, faq_item, section_title } from './components'
 
 export default function ExtrasModerationPage() {
   return (
-    <div className="space-y-6">
+    <article className="lunar-reading-article space-y-6">
       <BackLink />
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Moderação</div>
+        <h1 className="lumen-page-title">Moderação</h1>
         <div className="mt-1 text-sm text-muted-foreground">
           Como usar os comandos e como configurar logs e automações.
         </div>
@@ -14,7 +14,7 @@ export default function ExtrasModerationPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Visão geral</div>
+          <h2 className="lunar-reading-heading">Visão geral</h2>
           <div className="mt-1 text-sm text-muted-foreground">Comandos de moderação e onde configurar no painel.</div>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -64,7 +64,7 @@ export default function ExtrasModerationPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Configuração no painel</div>
+          <h2 className="lunar-reading-heading">Configuração no painel</h2>
           <div className="mt-1 text-sm text-muted-foreground">Ajustes que influenciam o comportamento da moderação.</div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -83,7 +83,7 @@ export default function ExtrasModerationPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Dúvidas comuns</div>
+          <h2 className="lunar-reading-heading">Dúvidas comuns</h2>
           <div className="mt-1 text-sm text-muted-foreground">Quando algo não funciona, geralmente é permissão/hierarquia.</div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -118,6 +118,6 @@ export default function ExtrasModerationPage() {
           })}
         </CardContent>
       </Card>
-    </div>
+    </article>
   )
 }

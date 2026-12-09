@@ -1,13 +1,14 @@
-import { useMemo, useRef, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
+import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
 import { Save, Shield, AlertTriangle, Bell, Users, Ban } from 'lucide-react'
 
 import { getApiUrl } from '../env'
 import { Badge, Button, Card, CardContent, ErrorState, Input, Select, Skeleton, Switch } from '../components/ui'
-import { toast_error, toast_success } from '../store/toast'
-import { use_unsaved_changes_warning } from '../lib/use_unsaved_changes_warning'
+import { UnsavedChangesGuard } from '../components/layout/unsaved_changes_guard'
+import { useConfigDraft } from '../lib/use_config_draft'
+import { useGuildSettingsSave } from '../lib/use_guild_settings_save'
 import { X } from 'lucide-react'
 
 const API_URL = getApiUrl()
@@ -42,41 +43,18 @@ interface AntiRaidConfig {
     lastRaidAt: Date | null
 }
 
+type AntiRaidConfigResponse = { success: boolean; config: Partial<AntiRaidConfig> }
+const emptyConfig: Partial<AntiRaidConfig> = {}
+
 export default function AntiRaidPage() {
     const { guildId } = useParams()
-    const queryClient = useQueryClient()
 
-    const [config, setConfig] = useState<Partial<AntiRaidConfig>>({})
-    const initial_config_ref = useRef<Partial<AntiRaidConfig> | null>(null)
-
-    const {
-        isLoading,
-        isError,
-        refetch,
-    } = useQuery({
-        queryKey: ['antiraid-config', guildId],
-        queryFn: async () => {
-            const response = await axios.get(`${API_URL}/api/guilds/${guildId}/antiraid-config`)
-            const initialConfig = response.data.config || {
-                enabled: false,
-                joinThreshold: 10,
-                joinTimeWindow: 60,
-                action: 'mute',
-                duration: 10,
-                exemptRoles: [],
-                cooldown: 300,
-                notificationChannelId: null,
-                raidActive: false,
-                locked: false,
-            }
-
-            if (!initial_config_ref.current) {
-                initial_config_ref.current = initialConfig
-            }
-            setConfig(initialConfig)
-            return response.data
-        },
+    const queryKey = ['antiraid-config', guildId] as const
+    const { data, isLoading, isError, refetch } = useQuery({
+        queryKey,
+        queryFn: async ({ signal }) => (await axios.get<AntiRaidConfigResponse>(`${API_URL}/api/guilds/${guildId}/antiraid-config`, { signal })).data,
     })
+    const { config, setConfig, changes, hasChanges: has_changes, clearDraft } = useConfigDraft(data?.config, emptyConfig)
 
     const { data: channelsRes } = useQuery({
         queryKey: ['channels', guildId],
@@ -97,35 +75,11 @@ export default function AntiRaidPage() {
     const channels = channelsRes?.channels || []
     const roles = rolesRes?.roles || []
 
-    const has_changes = useMemo(() => {
-        const initial = initial_config_ref.current
-        if (!initial) return false
-
-        return JSON.stringify(initial) !== JSON.stringify(config)
-    }, [config])
-
-    use_unsaved_changes_warning({
-        enabled: has_changes,
-        message: 'Você tem alterações pendentes. Deseja realmente sair desta página?',
-    })
-
-    const mutation = useMutation({
-        mutationFn: async (data: Partial<AntiRaidConfig>) => {
-            await axios.put(`${API_URL}/api/guilds/${guildId}/antiraid-config`, data)
-        },
-        onSuccess: (_data, variables) => {
-            initial_config_ref.current = variables
-            setConfig(variables)
-            queryClient.invalidateQueries({ queryKey: ['antiraid-config', guildId] })
-            toast_success('Configurações salvas com sucesso!')
-        },
-        onError: (error: any) => {
-            toast_error(error.response?.data?.error || error.message || 'Erro ao salvar configurações')
-        },
-    })
-
+    const mutation = useGuildSettingsSave<AntiRaidConfigResponse, Partial<AntiRaidConfig>>(
+        queryKey, `${API_URL}/api/guilds/${guildId}/antiraid-config`, clearDraft,
+    )
     const handleSave = () => {
-        mutation.mutate(config)
+        mutation.mutate(changes)
     }
 
     const is_disabled = isLoading || isError || mutation.isPending
@@ -173,14 +127,15 @@ export default function AntiRaidPage() {
     const roleMap = getRoleMap()
 
     return (
-        <div className="mx-auto w-full max-w-7xl space-y-6">
+        <div className="lumen-workspace lumen-rules mx-auto w-full max-w-7xl space-y-6">
+            <UnsavedChangesGuard dirty={has_changes} saving={mutation.isPending} />
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                     <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
                         <Shield className="h-5 w-5" />
                     </span>
                     <div>
-                        <div className="text-xl font-semibold tracking-tight">Anti-Raide</div>
+                        <h1 className="lumen-page-title text-foreground">Anti-Raide</h1>
                         <div className="text-sm text-muted-foreground">Proteção contra ataques de raide</div>
                     </div>
                 </div>
@@ -207,31 +162,16 @@ export default function AntiRaidPage() {
                 />
             )}
 
-            <Card>
-                <CardContent className="space-y-3 p-6">
-                    <div className="text-sm font-semibold">O que significa cada ação?</div>
-                    <div className="text-sm text-muted-foreground">
-                        Quando um raide é detectado, o sistema ira aplicar a ação escolhida nos membros recentes.
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
-                        {(Object.keys(action_label) as antiraid_action[]).map((key) => (
-                            <div key={key} className="rounded-xl border border-border/70 bg-surface/40 px-4 py-3">
-                                <div className="text-sm font-medium">{action_label[key]}</div>
-                                <div className="mt-1 text-xs text-muted-foreground">{action_description[key]}</div>
-                            </div>
-                        ))}
-                    </div>
-                </CardContent>
-            </Card>
-
+      <fieldset className="contents" disabled={mutation.isPending}>
+      <WorkspaceTabs label="Anti-Raide" panels={[
+        { id: "protection", label: "Proteção", description: "Ative a proteção e configure o comportamento básico.", content: (<>
             <Card>
                 <CardContent className="space-y-4 p-6">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <div className="flex items-center gap-3">
                             <AlertTriangle className="h-5 w-5 text-accent" />
                             <div>
-                                <div className="text-sm font-semibold">Proteção contra Raide</div>
+                                <h2 id="lumen-antiraid-protection" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Proteção contra Raide</h2>
                                 <div className="text-xs text-muted-foreground">
                                     Ative para proteger o servidor contra ataques de raide
                                 </div>
@@ -271,14 +211,15 @@ export default function AntiRaidPage() {
                     )}
                 </CardContent>
             </Card>
-
+        </>) },
+        { id: "rules", label: "Detecção e resposta", description: "Ative a proteção para configurar as regras, notificações e isenções.", content: (<>
             {Boolean(config.enabled) && (
                 <>
                     <Card>
                         <CardContent className="space-y-4 p-6">
                             <div className="flex items-center gap-3">
                                 <Users className="h-5 w-5 text-accent" />
-                                <div className="text-sm font-semibold">Configurações de Detecção</div>
+                                <h2 id="lumen-antiraid-detection" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Configurações de Detecção</h2>
                             </div>
 
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -327,7 +268,7 @@ export default function AntiRaidPage() {
                         <CardContent className="space-y-4 p-6">
                             <div className="flex items-center gap-3">
                                 <Ban className="h-5 w-5 text-accent" />
-                                <div className="text-sm font-semibold">Ação quando detectado</div>
+                                <h2 id="lumen-antiraid-response" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ação quando detectado</h2>
                             </div>
 
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -384,7 +325,7 @@ export default function AntiRaidPage() {
                         <CardContent className="space-y-4 p-6">
                             <div className="flex items-center gap-3">
                                 <Bell className="h-5 w-5 text-accent" />
-                                <div className="text-sm font-semibold">Notificações</div>
+                                <h2 id="lumen-antiraid-notifications" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Notificações</h2>
                             </div>
 
                             <div className="text-sm text-muted-foreground">
@@ -410,7 +351,7 @@ export default function AntiRaidPage() {
                         <CardContent className="space-y-4 p-6">
                             <div className="flex items-center gap-3">
                                 <Users className="h-5 w-5 text-accent" />
-                                <div className="text-sm font-semibold">Isenções</div>
+                                <h2 id="lumen-antiraid-exceptions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Isenções</h2>
                             </div>
 
                             <div className="text-sm text-muted-foreground">
@@ -459,10 +400,11 @@ export default function AntiRaidPage() {
                     </Card>
                 </>
             )}
-
+        </>) },
+        { id: "status", label: "Estado atual", description: "Consulte o último raide e as configurações atuais.", content: (<>
             <Card>
                 <CardContent className="space-y-3 p-6">
-                    <div className="text-sm font-semibold">Status Atual</div>
+                    <h2 id="lumen-antiraid-status" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Status Atual</h2>
                     {isLoading ? (
                         <div className="space-y-2">
                             <Skeleton className="h-8 w-full" />
@@ -492,6 +434,28 @@ export default function AntiRaidPage() {
                     )}
                 </CardContent>
             </Card>
+        </>) },
+        { id: "guide", label: "Guia de ações", description: "Entenda os efeitos de cada ação.", content: (<>
+            <Card>
+                <CardContent className="space-y-3 p-6">
+                    <h2 id="lumen-antiraid-actions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">O que significa cada ação?</h2>
+                    <div className="text-sm text-muted-foreground">
+                        Quando um raide é detectado, o sistema ira aplicar a ação escolhida nos membros recentes.
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
+                        {(Object.keys(action_label) as antiraid_action[]).map((key) => (
+                            <div key={key} className="rounded-xl border border-border/70 bg-surface/40 px-4 py-3">
+                                <div className="text-sm font-medium">{action_label[key]}</div>
+                                <div className="mt-1 text-xs text-muted-foreground">{action_description[key]}</div>
+                            </div>
+                        ))}
+                    </div>
+                </CardContent>
+            </Card>
+        </>) }
+      ]} />
+      </fieldset>
         </div>
     )
 }

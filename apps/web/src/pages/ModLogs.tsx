@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams, useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -239,15 +240,15 @@ export default function ModLogsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/overview`)} className="h-11 lg:h-10">
+          <Button aria-label="Voltar" variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/overview`)} className="h-11 lg:h-10">
             <ArrowLeft className="h-4 w-4" />
             <span className="hidden sm:inline">Voltar</span>
           </Button>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Logs de moderação</div>
+            <h1 className="lumen-page-title text-foreground">Logs de moderação</h1>
             <div className="mt-1 text-sm text-muted-foreground">Histórico de ações de moderação</div>
           </div>
         </div>
@@ -280,138 +281,8 @@ export default function ModLogsPage() {
         />
       )}
 
-      <Card>
-        <CardContent className="space-y-6 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="min-w-0">
-              <div className="text-sm font-semibold">Configuração</div>
-              <div className="mt-1 text-xs text-muted-foreground">Configure onde o bot enviará os logs e o template padrão.</div>
-            </div>
-
-            <Button
-              onClick={() => saveMutation.mutate()}
-              isLoading={saveMutation.isPending}
-              disabled={
-                Boolean(message_validation) ||
-                is_config_loading ||
-                is_config_error ||
-                is_announcement_loading ||
-                is_announcement_error ||
-                is_channels_loading
-              }
-              className="shrink-0"
-            >
-              Salvar
-            </Button>
-          </div>
-
-          {(is_config_error || is_announcement_error) && (
-            <ErrorState
-              title="Falha ao carregar configurações"
-              description="Não foi possível carregar os dados do servidor."
-              onAction={() => void Promise.all([refetch_config(), refetch_announcement()])}
-            />
-          )}
-
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <div>
-              <div className="text-sm font-medium">Canal de logs de moderação</div>
-              <div className="mt-2">
-                {is_channels_loading ? (
-                  <Skeleton className="h-11 w-full" />
-                ) : (
-                  <Select value={modlog_channel_id} onValueChange={(value) => set_modlog_channel_id(value)}>
-                    <option value="">Desativado</option>
-                    {available_channels.map((ch) => (
-                      <option key={ch.id} value={ch.id}>
-                        {channel_label(ch)}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </div>
-              <div className="mt-2 text-xs text-muted-foreground">Usado para registrar ações de moderação e eventos do AutoMod.</div>
-            </div>
-
-            <div>
-              <div className="text-sm font-medium">Canal de anúncios do bot (opcional)</div>
-              <div className="mt-2">
-                {is_channels_loading ? (
-                  <Skeleton className="h-11 w-full" />
-                ) : (
-                  <Select value={announcement_channel_id} onValueChange={(value) => set_announcement_channel_id(value)}>
-                    <option value="">Automático (usar canais do Discord)</option>
-                    {available_channels.map((ch) => (
-                      <option key={ch.id} value={ch.id}>
-                        {channel_label(ch)}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </div>
-              <div className="mt-2 text-xs text-muted-foreground">
-                Se não configurado, o bot tenta usar os canais nativos do Discord (Community) como fallback.
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <div className="text-sm font-medium">Template do Mod Log</div>
-            <div className="mt-2">
-              {is_config_loading ? (
-                <Skeleton className="h-32 w-full" />
-              ) : (
-                <MessageVariantEditor
-                  label="Template da mensagem"
-                  description="Você pode criar vários templates (o bot escolhe um aleatório). Cada item pode ser texto simples ou JSON (content + embed)."
-                  value={modLogMessage}
-                  onChange={setModLogMessage}
-                  placeholder="JSON (content + embed)"
-                  rows={6}
-                />
-              )}
-            </div>
-
-            {message_validation && <div className="mt-2 text-xs text-danger">JSON inválido: {message_validation}</div>}
-            <div className="mt-2 text-xs text-muted-foreground">Suporta placeholders e JSON com embed.</div>
-
-            <div className="mt-4 rounded-2xl border border-border/70 bg-surface/40 p-4 text-sm text-muted-foreground">
-              <div className="text-sm font-semibold text-foreground">Exemplos</div>
-              <div className="mt-2 space-y-3">
-                <div>
-                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Placeholders</div>
-                  <PlaceholderChips placeholders={template_placeholders.modlog_template_placeholders} />
-                </div>
-
-                <div className="rounded-xl border border-border/70 bg-surface/60 px-3 py-3">
-                  <div className="text-xs font-semibold text-foreground">JSON (content + embed)</div>
-                  <pre className="mt-2 whitespace-pre-wrap break-words text-xs text-foreground">
-{JSON.stringify(
-  {
-    content: '',
-    embed: {
-      title: '{user.tag} | {punishment}',
-      description: '{reason}',
-      color: 16742144,
-      fields: [
-        { name: 'Usuário', value: '`{user.id}`', inline: true },
-        { name: 'Staff', value: '{staff.tag}', inline: true },
-        { name: 'Duração', value: '{duration}', inline: true },
-      ],
-    },
-  },
-  null,
-  2
-)}</pre>
-                </div>
-
-                <div className="text-xs">Dica: você pode criar vários templates (o bot escolhe um aleatório).</div>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
+      <WorkspaceTabs label="Logs de moderação" panels={[
+        { id: "history", label: "Histórico", description: "Pesquise, filtre e consulte as ações de moderação.", content: (<>
       <Card>
         <CardContent className="p-6">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_auto] md:items-center">
@@ -618,6 +489,141 @@ export default function ModLogsPage() {
           )}
         </>
       )}
+        </>) },
+        { id: "config", label: "Configuração", description: "Defina os canais e as mensagens de moderação.", content: (<>
+      <Card>
+        <CardContent className="space-y-6 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0">
+              <h2 id="lumen-modlogs-configuration" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Configuração</h2>
+              <div className="mt-1 text-xs text-muted-foreground">Configure onde o bot enviará os logs e o template padrão.</div>
+            </div>
+
+            <Button
+              onClick={() => saveMutation.mutate()}
+              isLoading={saveMutation.isPending}
+              disabled={
+                Boolean(message_validation) ||
+                is_config_loading ||
+                is_config_error ||
+                is_announcement_loading ||
+                is_announcement_error ||
+                is_channels_loading
+              }
+              className="shrink-0"
+            >
+              Salvar
+            </Button>
+          </div>
+
+          {(is_config_error || is_announcement_error) && (
+            <ErrorState
+              title="Falha ao carregar configurações"
+              description="Não foi possível carregar os dados do servidor."
+              onAction={() => void Promise.all([refetch_config(), refetch_announcement()])}
+            />
+          )}
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <div>
+              <div className="text-sm font-medium">Canal de logs de moderação</div>
+              <div className="mt-2">
+                {is_channels_loading ? (
+                  <Skeleton className="h-11 w-full" />
+                ) : (
+                  <Select value={modlog_channel_id} onValueChange={(value) => set_modlog_channel_id(value)}>
+                    <option value="">Desativado</option>
+                    {available_channels.map((ch) => (
+                      <option key={ch.id} value={ch.id}>
+                        {channel_label(ch)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
+              <div className="mt-2 text-xs text-muted-foreground">Usado para registrar ações de moderação e eventos do AutoMod.</div>
+            </div>
+
+            <div>
+              <div className="text-sm font-medium">Canal de anúncios do bot (opcional)</div>
+              <div className="mt-2">
+                {is_channels_loading ? (
+                  <Skeleton className="h-11 w-full" />
+                ) : (
+                  <Select value={announcement_channel_id} onValueChange={(value) => set_announcement_channel_id(value)}>
+                    <option value="">Automático (usar canais do Discord)</option>
+                    {available_channels.map((ch) => (
+                      <option key={ch.id} value={ch.id}>
+                        {channel_label(ch)}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </div>
+              <div className="mt-2 text-xs text-muted-foreground">
+                Se não configurado, o bot tenta usar os canais nativos do Discord (Community) como fallback.
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div className="text-sm font-medium">Template do Mod Log</div>
+            <div className="mt-2">
+              {is_config_loading ? (
+                <Skeleton className="h-32 w-full" />
+              ) : (
+                <MessageVariantEditor
+                  label="Template da mensagem"
+                  description="Você pode criar vários templates (o bot escolhe um aleatório). Cada item pode ser texto simples ou JSON (content + embed)."
+                  value={modLogMessage}
+                  onChange={setModLogMessage}
+                  placeholder="JSON (content + embed)"
+                  rows={6}
+                />
+              )}
+            </div>
+
+            {message_validation && <div className="mt-2 text-xs text-danger">JSON inválido: {message_validation}</div>}
+            <div className="mt-2 text-xs text-muted-foreground">Suporta placeholders e JSON com embed.</div>
+
+            <div className="mt-4 rounded-2xl border border-border/70 bg-surface/40 p-4 text-sm text-muted-foreground">
+              <div className="text-sm font-semibold text-foreground">Exemplos</div>
+              <div className="mt-2 space-y-3">
+                <div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Placeholders</div>
+                  <PlaceholderChips placeholders={template_placeholders.modlog_template_placeholders} />
+                </div>
+
+                <div className="rounded-xl border border-border/70 bg-surface/60 px-3 py-3">
+                  <div className="text-xs font-semibold text-foreground">JSON (content + embed)</div>
+                  <pre className="mt-2 whitespace-pre-wrap break-words text-xs text-foreground">
+{JSON.stringify(
+  {
+    content: '',
+    embed: {
+      title: '{user.tag} | {punishment}',
+      description: '{reason}',
+      color: 16742144,
+      fields: [
+        { name: 'Usuário', value: '`{user.id}`', inline: true },
+        { name: 'Staff', value: '{staff.tag}', inline: true },
+        { name: 'Duração', value: '{duration}', inline: true },
+      ],
+    },
+  },
+  null,
+  2
+)}</pre>
+                </div>
+
+                <div className="text-xs">Dica: você pode criar vários templates (o bot escolhe um aleatório).</div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+        </>) }
+      ]} />
     </div>
   )
 }

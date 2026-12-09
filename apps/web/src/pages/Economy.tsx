@@ -111,14 +111,14 @@ export default function EconomyPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-5xl space-y-6">
       <div className="flex items-start flex-wrap justify-between gap-4">
         <div>
-          <div className="text-2xl font-semibold tracking-tight">Economia</div>
+          <h1 className="lumen-page-title text-foreground">Economia</h1>
           <div className="mt-1 text-sm text-muted-foreground">Saldo e transações (luazinhas)</div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
           <Button
             variant="outline"
             size="sm"
@@ -132,7 +132,7 @@ export default function EconomyPage() {
             Atualizar
           </Button>
 
-          <Card className="border-accent/20 min-w-[220px]">
+          <Card className="lunar-wallet border-accent/20 min-w-0 max-w-full">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
@@ -140,7 +140,7 @@ export default function EconomyPage() {
                 </span>
                 <div>
                   <div className="text-xs text-muted-foreground">Seu saldo</div>
-                  <div className="text-lg font-semibold">
+                  <div className="text-lg font-semibold break-words">
                     {is_me_loading ? <Skeleton className="h-5 w-24" /> : `${balance_label} luazinhas`}
                   </div>
                 </div>
@@ -161,12 +161,12 @@ export default function EconomyPage() {
         />
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="lunar-studio-split">
         <Card className="stagger-item">
           <CardHeader className="space-y-1">
             <div className="flex items-center gap-2">
               <ArrowRightLeft className="h-4 w-4 text-accent" />
-              <div className="text-sm font-semibold">Transferir</div>
+              <h2 id="lumen-economy-transfer" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Transferir</h2>
             </div>
             <div className="text-xs text-muted-foreground">Envia luazinhas para outro usuário (por ID)</div>
           </CardHeader>
@@ -232,7 +232,7 @@ export default function EconomyPage() {
 
       <Card>
         <CardHeader className="space-y-1">
-          <div className="text-sm font-semibold">Transações recentes</div>
+          <h2 id="lumen-economy-transactions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Transações recentes</h2>
           <div className="text-xs text-muted-foreground">Últimas 50 movimentações</div>
         </CardHeader>
         <CardContent className="space-y-2">
@@ -246,13 +246,13 @@ export default function EconomyPage() {
             <div className="space-y-2">
               {tx_data.transactions.map((tx) => (
                 <div key={tx.id} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border/70 bg-surface/40 px-3 py-2">
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0 flex-1 basis-[200px]">
                     <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-accent/10 text-accent">
                        <ArrowRightLeft className="w-5 h-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0">
                       <div className="text-sm font-semibold uppercase">{tx.type}</div>
-                      <div className="text-xs text-muted-foreground truncate">
+                      <div className="text-xs text-muted-foreground break-words">
                         {tx.fromUserId ? `De: @...${tx.fromUserId.slice(-5)}` : ''}
                         {tx.fromUserId && tx.toUserId ? ' → ' : ''}
                         {tx.toUserId ? `Para: @...${tx.toUserId.slice(-5)}` : ''}

@@ -100,16 +100,16 @@ export default function PanelAssistantPage() {
   const hasMessages = messages.length > 0
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="shrink-0 border-b border-border/40 bg-canvas px-4 py-4 sm:px-5">
+    <div className="lunar-chat-room lumen-conversation flex min-h-0 flex-col">
+      <div className="lumen-conversation-header shrink-0 px-4 py-4 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface-raised text-accent shadow-innerBorder">
               <Sparkles className="h-5 w-5" />
             </span>
             <div>
-              <div className="text-xl font-semibold tracking-tight text-foreground">Ella</div>
-              <div className="text-sm text-muted-foreground">Assistente deste servidor</div>
+              <h1 className="lumen-page-title text-foreground">Ella</h1>
+              <div className="text-sm text-muted-foreground">Seu espaço de conversa e ações neste servidor</div>
             </div>
           </div>
           <Button
@@ -133,7 +133,7 @@ export default function PanelAssistantPage() {
             aria-modal="true"
             aria-labelledby={dialogTitleId}
             aria-describedby={dialogDescriptionId}
-            className="mt-3 flex items-center gap-3 rounded-lg border border-border/60 bg-surface-raised px-4 py-3 text-sm"
+            className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-border/60 bg-surface-raised px-4 py-3 text-sm"
           >
             <span id={dialogTitleId} className="sr-only">Encerrar conversa</span>
             <span id={dialogDescriptionId} className="text-muted-foreground">
@@ -149,7 +149,7 @@ export default function PanelAssistantPage() {
         )}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5" data-testid="conversation-scroll-container">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5" data-testid="conversation-scroll-container">
         <div className="mx-auto max-w-3xl">
           {historyLoading && (
             <div className="space-y-4 py-4" aria-label="Carregando histórico">
@@ -194,7 +194,7 @@ export default function PanelAssistantPage() {
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-border/40 bg-canvas px-4 py-3 sm:px-5">
+      <div className="lumen-conversation-composer shrink-0 px-4 py-3 sm:px-5">
         <div className="mx-auto max-w-3xl">
           <PanelAssistantComposer
             ref={composerRef}
@@ -205,7 +205,7 @@ export default function PanelAssistantPage() {
             loading={operation === 'sending' || operation === 'retrying' || operation === 'confirming-sensitive'}
             className="shadow-innerBorder"
           />
-          <div className="mt-1.5 px-1 text-[11px] text-muted-foreground/50">
+          <div className="mt-2 px-1 text-xs text-muted-foreground">
             Enter para enviar · Shift+Enter para quebrar linha
           </div>
         </div>

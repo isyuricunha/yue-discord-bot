@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -202,14 +203,14 @@ export default function TicketsPage() {
   }, [tickets_query.data])
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <LifeBuoy className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Tickets</div>
+            <h1 className="lumen-page-title text-foreground">Tickets</h1>
             <div className="text-sm text-muted-foreground">Configuração e lista de tickets do servidor</div>
           </div>
         </div>
@@ -249,6 +250,91 @@ export default function TicketsPage() {
         />
       )}
 
+      <WorkspaceTabs label="Tickets" panels={[
+        { id: "history", label: "Atendimentos", description: "Pesquise e acompanhe os tickets existentes.", content: (<>
+      <Card>
+        <CardContent className="space-y-4 p-6">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <h2 id="lumen-tickets-list" tabIndex={-1} className="lumen-section-heading lumen-section-target">Tickets</h2>
+              <div className="mt-1 text-xs text-muted-foreground">Lista de tickets (abertos/fechados).</div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Select value={status_filter} onValueChange={(v) => set_status_filter(v as any)}>
+                <option value="open">Abertos</option>
+                <option value="closed">Fechados</option>
+                <option value="all">Todos</option>
+              </Select>
+            </div>
+          </div>
+
+          {tickets_query.isLoading ? (
+            <div className="space-y-3">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <Skeleton key={i} className="h-16 w-full rounded-2xl" />
+              ))}
+            </div>
+          ) : tickets_query.isError ? (
+            <ErrorState
+              title="Erro ao carregar tickets"
+              description="Não foi possível buscar a lista de tickets."
+              actionLabel="Tentar novamente"
+              onAction={() => tickets_query.refetch()}
+            />
+          ) : all_tickets.length === 0 ? (
+            <EmptyState
+              title="Nenhum ticket encontrado"
+              description={status_filter === 'closed' ? 'Ainda não há tickets fechados.' : status_filter === 'all' ? 'Ainda não há tickets.' : 'Ainda não há tickets abertos.'}
+            />
+          ) : (
+            <div className="space-y-2">
+              {all_tickets.map((t) => (
+                <div key={t.id} className="rounded-2xl border border-border/70 bg-surface/30 px-4 py-3">
+                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <div className="truncate text-sm font-semibold">Tíquete</div>
+                        <Badge variant={t.status === 'open' ? 'accent' : 'neutral'} className="uppercase text-[11px]">
+                          {t.status === 'open' ? 'Aberto' : 'Fechado'}
+                        </Badge>
+                      </div>
+                      <div className="mt-2 text-xs text-muted-foreground flex items-center gap-2">
+                        <span className="inline-flex min-w-0 items-center gap-1">Usuário: <UserDisplay userId={t.userId} username={t.userName} /></span>
+                        <span>•</span>
+                        <span>Canal: <span className="font-mono text-foreground/80">{channels_data?.channels?.find(c => c.id === t.channelId)?.name ? `#${channels_data.channels.find(c => c.id === t.channelId)!.name}` : `...${t.channelId.slice(-5)}`}</span></span>
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground font-medium">{new Date(t.createdAt).toLocaleString('pt-BR')}</div>
+                  </div>
+
+                  {t.status === 'closed' && (t.closeReason || t.closedAt) && (
+                    <div className="mt-2 text-xs text-muted-foreground">
+                      Fechado em: {t.closedAt ? new Date(t.closedAt).toLocaleString('pt-BR') : '—'}
+                      {t.closeReason ? ` • Motivo: ${t.closeReason}` : ''}
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              {tickets_query.hasNextPage && (
+                <div className="pt-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => tickets_query.fetchNextPage()}
+                    isLoading={tickets_query.isFetchingNextPage}
+                  >
+                    <span>Carregar mais</span>
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+        </>) },
+        { id: "config", label: "Configuração", description: "Configure os canais, cargos e mensagens do atendimento.", content: (<>
       <Card className="border-accent/20">
         <CardContent className="p-6 text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">Nota:</span> o painel (mensagem com botão “Abrir ticket”) é criado via{' '}
@@ -260,7 +346,7 @@ export default function TicketsPage() {
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-sm font-semibold">Ativar tickets</div>
+              <h2 id="lumen-tickets-enable" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Ativar tickets</h2>
               <div className="text-xs text-muted-foreground">Permite que usuários abram tickets pelo painel.</div>
             </div>
 
@@ -393,88 +479,8 @@ export default function TicketsPage() {
           </div>
         </CardContent>
       </Card>
-
-      <Card>
-        <CardContent className="space-y-4 p-6">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div>
-              <div className="text-sm font-semibold">Tickets</div>
-              <div className="mt-1 text-xs text-muted-foreground">Lista de tickets (abertos/fechados).</div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Select value={status_filter} onValueChange={(v) => set_status_filter(v as any)}>
-                <option value="open">Abertos</option>
-                <option value="closed">Fechados</option>
-                <option value="all">Todos</option>
-              </Select>
-            </div>
-          </div>
-
-          {tickets_query.isLoading ? (
-            <div className="space-y-3">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-16 w-full rounded-2xl" />
-              ))}
-            </div>
-          ) : tickets_query.isError ? (
-            <ErrorState
-              title="Erro ao carregar tickets"
-              description="Não foi possível buscar a lista de tickets."
-              actionLabel="Tentar novamente"
-              onAction={() => tickets_query.refetch()}
-            />
-          ) : all_tickets.length === 0 ? (
-            <EmptyState
-              title="Nenhum ticket encontrado"
-              description={status_filter === 'closed' ? 'Ainda não há tickets fechados.' : status_filter === 'all' ? 'Ainda não há tickets.' : 'Ainda não há tickets abertos.'}
-            />
-          ) : (
-            <div className="space-y-2">
-              {all_tickets.map((t) => (
-                <div key={t.id} className="rounded-2xl border border-border/70 bg-surface/30 px-4 py-3">
-                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <div className="truncate text-sm font-semibold">Tíquete</div>
-                        <Badge variant={t.status === 'open' ? 'accent' : 'neutral'} className="uppercase text-[11px]">
-                          {t.status === 'open' ? 'Aberto' : 'Fechado'}
-                        </Badge>
-                      </div>
-                      <div className="mt-2 text-xs text-muted-foreground flex items-center gap-2">
-                        <span className="inline-flex min-w-0 items-center gap-1">Usuário: <UserDisplay userId={t.userId} username={t.userName} /></span>
-                        <span>•</span>
-                        <span>Canal: <span className="font-mono text-foreground/80">{channels_data?.channels?.find(c => c.id === t.channelId)?.name ? `#${channels_data.channels.find(c => c.id === t.channelId)!.name}` : `...${t.channelId.slice(-5)}`}</span></span>
-                      </div>
-                    </div>
-                    <div className="text-[11px] text-muted-foreground font-medium">{new Date(t.createdAt).toLocaleString('pt-BR')}</div>
-                  </div>
-
-                  {t.status === 'closed' && (t.closeReason || t.closedAt) && (
-                    <div className="mt-2 text-xs text-muted-foreground">
-                      Fechado em: {t.closedAt ? new Date(t.closedAt).toLocaleString('pt-BR') : '—'}
-                      {t.closeReason ? ` • Motivo: ${t.closeReason}` : ''}
-                    </div>
-                  )}
-                </div>
-              ))}
-
-              {tickets_query.hasNextPage && (
-                <div className="pt-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => tickets_query.fetchNextPage()}
-                    isLoading={tickets_query.isFetchingNextPage}
-                  >
-                    <span>Carregar mais</span>
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        </>) }
+      ]} />
     </div>
   )
 }

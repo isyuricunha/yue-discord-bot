@@ -14,6 +14,7 @@ export type lifecycle_stop_error = {
 }
 
 export class RuntimeLifecycle {
+  private readonly starts = new Set<Promise<void>>()
   private readonly services: registered_service[] = []
   private stop_promise: Promise<lifecycle_stop_error[]> | null = null
   private stopping = false
@@ -23,24 +24,19 @@ export class RuntimeLifecycle {
       throw new Error(`Cannot start ${name}: runtime lifecycle is stopping`)
     }
 
-    try {
-      await service.start()
-
-      if (this.stopping) {
-        await service.stop()
-        return
-      }
-
-      this.services.push({ name, stop: () => service.stop() })
-    } catch (error) {
+    // Register the startup promise before invoking user code. A signal may
+    // arrive while a worker is acquiring its database or Discord resources.
+    const starting = Promise.resolve().then(async () => {
       try {
-        await service.stop()
-      } catch {
-        // Preserve the original startup failure. shutdown() handles services
-        // that completed startup before this one.
+        await service.start()
+      } catch (error) {
+        try { await service.stop() } catch { /* Preserve the original startup error. */ }
+        throw error
       }
-      throw error
-    }
+      this.services.push({ name, stop: () => service.stop() })
+    })
+    this.starts.add(starting)
+    try { await starting } finally { this.starts.delete(starting) }
   }
 
   register_started(name: string, stop: () => void | Promise<void>): void {
@@ -67,6 +63,7 @@ export class RuntimeLifecycle {
   }
 
   private async stop_registered_services(): Promise<lifecycle_stop_error[]> {
+    await Promise.allSettled(this.starts)
     const errors: lifecycle_stop_error[] = []
 
     for (const service of [...this.services].reverse()) {

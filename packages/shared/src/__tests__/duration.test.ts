@@ -5,6 +5,7 @@ import {
 	duration_regex,
 	discord_timeout_max_ms,
 	parseDurationMs,
+	parseDurationExpiry,
 } from "../duration";
 
 test("duration: regex accepts s/m/h/d/w", () => {
@@ -50,4 +51,12 @@ test("duration: parseDurationMs maxMs option", () => {
 		clampToMax: true,
 	});
 	assert.equal(clamped, discord_timeout_max_ms);
+});
+
+test("duration: rejects unsafe millisecond values and unrepresentable scheduled dates", () => {
+	assert.equal(parseDurationMs("104249992d"), null);
+	assert.equal(parseDurationExpiry("100000001d", 0), null);
+	assert.equal(parseDurationExpiry("100000000d", 1000), null);
+	assert.equal(parseDurationExpiry("1w", 1000)?.getTime(), 604801000);
+	assert.equal(parseDurationExpiry("invalid", 1000), null);
 });

@@ -464,13 +464,12 @@ export async function get_guild_channels(guild_id: string, log: FastifyBaseLogge
   });
 }
 
-export async function get_guild_info(guild_id: string, log: FastifyBaseLogger) {
-  const key = build_key('info', guild_id)
-
-  return await get_cached<guild_info_response>(key, async () => {
+export async function get_guild_info(guild_id: string, log: FastifyBaseLogger, options?: { fresh: boolean }) {
+  const load = async () => {
     const url = `http://${CONFIG.internalApi.host}:${CONFIG.internalApi.port}/internal/guilds/${guild_id}/info`
     return (await fetch_with_timeout_ms(url, log, 8_000)) as guild_info_response
-  })
+  }
+  return options?.fresh ? await load() : await get_cached(build_key('info', guild_id), load)
 }
 
 export async function get_bot_permissions(guild_id: string, log: FastifyBaseLogger) {

@@ -115,3 +115,36 @@ test('runtime lifecycle stops a service that finishes starting during shutdown',
   assert.equal(stops, 1)
   assert.equal(lifecycle.count(), 0)
 })
+
+test('shutdown waits for starting services to drain before closing their dependencies', async () => {
+  const lifecycle = new RuntimeLifecycle()
+  const gate = deferred()
+  const events: string[] = []
+  lifecycle.register_started('database', () => { events.push('database:stop') })
+  const starting = lifecycle.start_service('worker', {
+    start: async () => { await gate.promise },
+    stop: async () => { events.push('worker:stop') },
+  })
+  const stopping = lifecycle.stop_all()
+  await new Promise<void>(resolve => setImmediate(resolve))
+  assert.deepEqual(events, [])
+  gate.resolve()
+  await stopping
+  assert.deepEqual(events, ['worker:stop', 'database:stop'])
+  await starting
+})
+
+test('a failed stop for a service still starting is reported and never attempted twice', async () => {
+  const lifecycle = new RuntimeLifecycle()
+  const gate = deferred()
+  let stops = 0
+  const starting = lifecycle.start_service('worker', {
+    start: () => gate.promise,
+    stop: () => { stops++; throw new Error('shutdown failed') },
+  })
+  const stopping = lifecycle.stop_all()
+  gate.resolve()
+  const [errors] = await Promise.all([stopping, starting])
+  assert.equal(stops, 1)
+  assert.equal(errors[0]?.name, 'worker')
+})

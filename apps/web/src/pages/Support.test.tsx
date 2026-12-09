@@ -48,7 +48,8 @@ test('loads the next support payment page without losing existing records', asyn
     return { data: { channels: [], roles: [], entitlements: [], nextCursor: null } }
   })
   mount()
-  expect(await screen.findByText('Pagamento first')).toBeInTheDocument()
+  fireEvent.click(await screen.findByRole('tab', { name: 'Histórico financeiro' }))
+  expect(await screen.findByText('Pagamento first')).toBeVisible()
   fireEvent.click(await screen.findByRole('button', { name: 'Carregar mais pagamentos' }))
   expect(await screen.findByText('Pagamento second')).toBeInTheDocument()
   expect(screen.getByText('Pagamento first')).toBeInTheDocument()

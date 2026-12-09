@@ -301,7 +301,7 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
         ? createPortal(
           <div
             ref={menu_ref}
-            className="cursor-floating fixed z-9999"
+            className="lumen-floating fixed z-9999"
             style={{ left: menu_style.left, width: menu_style.width, top: menu_style.top, bottom: menu_style.bottom }}
           >
             {options.length > 5 && (
@@ -381,7 +381,7 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
           id={id}
           ref={resolved_button_ref}
           type="button"
-          aria-label={ariaLabel}
+          aria-labelledby={ariaLabel ? `${menu_id}-name ${menu_id}-value` : undefined}
           aria-describedby={ariaDescribedBy}
           aria-invalid={ariaInvalid}
           aria-haspopup="listbox"
@@ -406,7 +406,8 @@ export const Select = React.forwardRef<HTMLButtonElement, select_props>(
             }
           }}
         >
-          <span className="min-w-0 truncate">{label}</span>
+          {ariaLabel && <span id={`${menu_id}-name`} hidden>{ariaLabel}</span>}
+          <span id={`${menu_id}-value`} className="min-w-0 truncate">{label}</span>
           <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', open && 'rotate-180')} />
         </button>
 

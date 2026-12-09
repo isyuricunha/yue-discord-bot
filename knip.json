@@ -8,6 +8,9 @@
     "conventional-changelog-conventionalcommits"
   ],
   "workspaces": {
+    ".": {
+      "entry": ["deploy/check-web-assets.mjs"]
+    },
     "apps/api": {
       "entry": ["src/**/*.test.ts"],
       "project": ["src/**/*.{ts,tsx}"]

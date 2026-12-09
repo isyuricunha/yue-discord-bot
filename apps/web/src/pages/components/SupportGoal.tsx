@@ -100,10 +100,10 @@ export function SupportGoal({ guildId, plans }: { guildId: string; plans: Plan[]
               <div className="text-lg font-semibold">💜 {settings.title}</div>
               <p className="text-sm text-muted-foreground whitespace-pre-wrap">{settings.description}</p>
               <div className="border-t border-border pt-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="text-xl font-semibold tabular-nums">{count} / {settings.target}</span><span className="text-sm tabular-nums">{progress.percent}%</span></div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="lumen-goal-value tabular-nums">{count} / {settings.target}</span><span className="text-sm tabular-nums">{progress.percent}%</span></div>
                 <div className="text-sm text-muted-foreground">{settings.supporterLabel}</div>
-                <div className="mt-3 h-3 overflow-hidden rounded-full bg-surface" role="progressbar" aria-label="Progresso da meta" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.ratio * 100)}>
-                  <div className="h-full rounded-full" style={{ width: (progress.ratio * 100) + '%', backgroundColor: settings.accentColor }} />
+                <div className="lumen-goal-track mt-3 overflow-hidden rounded-full bg-surface" role="progressbar" aria-label="Progresso da meta" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.ratio * 100)}>
+                  <div className="lumen-goal-fill h-full rounded-full" style={{ width: (progress.ratio * 100) + '%', backgroundColor: settings.accentColor }} />
                 </div>
               </div>
               <p className="text-sm">{progress.achieved ? '🎉 Meta alcançada! Obrigado por fazer parte dessa história.' : 'Faltam ' + progress.remaining + ' para atingirmos a meta!'}</p>

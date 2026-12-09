@@ -1,5 +1,7 @@
+import { GiveawayPageControls, useGiveawayPager } from './giveaways/pager'
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { Trophy, Calendar, Users, CheckCircle, Clock, Plus } from 'lucide-react'
 
@@ -37,6 +39,7 @@ interface Giveaway {
 
 export default function GiveawaysPage() {
   const { guildId } = useParams()
+  const listPager = useGiveawayPager(guildId ?? '')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
@@ -85,19 +88,19 @@ export default function GiveawaysPage() {
     isError: is_giveaways_error,
     refetch: refetch_giveaways,
   } = useQuery({
-    queryKey: ['giveaways', guildId],
+    queryKey: ['giveaways', guildId, listPager.cursor],
     queryFn: async () => {
-      const response = await axios.get(`${API_URL}/api/guilds/${guildId}/giveaways`)
-      return response.data as { success: boolean; giveaways: Giveaway[] }
+      const response = await axios.get(`${API_URL}/api/guilds/${guildId}/giveaways`, { params: { cursor: listPager.cursor } })
+      return response.data as { success: boolean; giveaways: Giveaway[]; nextCursor?: string | null }
     },
   })
 
   const giveaways = data?.giveaways || []
-  const activeGiveaways = giveaways.filter((g: Giveaway) => !g.ended && !g.cancelled && !g.suspended)
+  const activeGiveaways = giveaways.filter((g: Giveaway) => !g.ended && !g.cancelled)
   const endedGiveaways = giveaways.filter((g: Giveaway) => g.ended || g.cancelled)
 
   return (
-    <ModuleLayout>
+    <ModuleLayout className="lumen-workspace lumen-community">
       <PageHeader
         icon={Trophy}
         title="Sorteios"
@@ -109,6 +112,66 @@ export default function GiveawaysPage() {
         </Button>
       </PageHeader>
 
+      <WorkspaceTabs label="Sorteios" panels={[
+        { id: "list", label: "Campanhas", description: "Acompanhe os sorteios ativos e finalizados.", content: (<>
+      {is_giveaways_error ? (
+        <ErrorState
+          title="Erro ao carregar sorteios"
+          description="Não foi possível buscar a lista de sorteios."
+          onAction={() => void refetch_giveaways()}
+        />
+      ) : isLoading ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Card key={i}>
+              <CardContent className="p-6">
+                <Skeleton className="h-5 w-1/2" />
+                <Skeleton className="mt-3 h-4 w-2/3" />
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  <Skeleton className="h-10" />
+                  <Skeleton className="h-10" />
+                  <Skeleton className="h-10" />
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : giveaways.length === 0 ? (
+        <EmptyState title={listPager.index ? "Nenhum sorteio nesta página" : "Nenhum sorteio criado"} description={listPager.index ? "Volte à página anterior." : "Crie um sorteio para começar."} />
+      ) : (
+        <>
+          {activeGiveaways.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <Clock className="h-4 w-4 text-accent" />
+                <span>Em andamento nesta página ({activeGiveaways.length})</span>
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {activeGiveaways.map((giveaway: Giveaway) => (
+                  <GiveawayCard key={giveaway.id} giveaway={giveaway} guildId={guildId!} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {endedGiveaways.length > 0 && (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 text-sm font-semibold">
+                <CheckCircle className="h-4 w-4 text-muted-foreground" />
+                <span>Finalizados nesta página ({endedGiveaways.length})</span>
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {endedGiveaways.map((giveaway: Giveaway) => (
+                  <GiveawayCard key={giveaway.id} giveaway={giveaway} guildId={guildId!} />
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      <GiveawayPageControls label="sorteios" pager={listPager} nextCursor={data?.nextCursor} />
+        </>) },
+        { id: "config", label: "Canal de sorteios", description: "Escolha o canal e consulte as opções de criação.", content: (<>
       <Card className="border-accent/20">
         <CardContent className="p-6 text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">Dica:</span> você pode criar sorteios via Web ou usar <span className="font-mono text-foreground">/sorteio-wizard</span> no Discord.
@@ -169,82 +232,24 @@ export default function GiveawaysPage() {
           </div>
         </CardContent>
       </Card>
-
-      {is_giveaways_error ? (
-        <ErrorState
-          title="Erro ao carregar sorteios"
-          description="Não foi possível buscar a lista de sorteios."
-          onAction={() => void refetch_giveaways()}
-        />
-      ) : isLoading ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Card key={i}>
-              <CardContent className="p-6">
-                <Skeleton className="h-5 w-1/2" />
-                <Skeleton className="mt-3 h-4 w-2/3" />
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  <Skeleton className="h-10" />
-                  <Skeleton className="h-10" />
-                  <Skeleton className="h-10" />
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
-      ) : giveaways.length === 0 ? (
-        <EmptyState title="Nenhum sorteio criado" description="Crie um sorteio para começar." />
-      ) : (
-        <>
-          {activeGiveaways.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <Clock className="h-4 w-4 text-accent" />
-                <span>Sorteios ativos ({activeGiveaways.length})</span>
-              </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {activeGiveaways.map((giveaway: Giveaway) => (
-                  <GiveawayCard key={giveaway.id} giveaway={giveaway} guildId={guildId!} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {endedGiveaways.length > 0 && (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 text-sm font-semibold">
-                <CheckCircle className="h-4 w-4 text-muted-foreground" />
-                <span>Sorteios finalizados ({endedGiveaways.length})</span>
-              </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {endedGiveaways.map((giveaway: Giveaway) => (
-                  <GiveawayCard key={giveaway.id} giveaway={giveaway} guildId={guildId!} />
-                ))}
-              </div>
-            </div>
-          )}
-        </>
-      )}
+        </>) }
+      ]} />
     </ModuleLayout>
   )
 }
 
 function GiveawayCard({ giveaway, guildId }: { giveaway: Giveaway; guildId: string }) {
-  const navigate = useNavigate()
   const endsAt = new Date(giveaway.endsAt)
   const isActive = !giveaway.ended && !giveaway.cancelled
   const show_id = giveaway.publicId ?? giveaway.id
 
   return (
-    <Card
-      className={
-        isActive
-          ? 'cursor-pointer transition-colors hover:border-accent/40'
-          : giveaway.cancelled
-            ? 'cursor-pointer opacity-70'
-            : 'cursor-pointer transition-colors hover:border-border/60'
-      }
-      onClick={() => navigate(`/guild/${guildId}/giveaways/${show_id}`)}
+    <Link
+      to={`/guild/${guildId}/giveaways/${show_id}`}
+      aria-label={`Abrir sorteio: ${giveaway.title}`}
+      className={`lumen-card block min-w-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+        isActive ? 'hover:border-accent/40' : giveaway.cancelled ? 'opacity-70' : 'hover:border-border/60'
+      }`}
     >
       <CardContent className="p-6">
         <div className="flex items-start gap-3">
@@ -260,6 +265,7 @@ function GiveawayCard({ giveaway, guildId }: { giveaway: Giveaway; guildId: stri
                 ID: <span className="font-mono">{show_id}</span>
               </div>
             )}
+            {giveaway.suspended && !giveaway.ended && <div className="mt-2 text-xs font-semibold text-muted-foreground">Suspenso</div>}
             {giveaway.cancelled && <div className="mt-2 text-xs font-semibold text-muted-foreground">Cancelado</div>}
           </div>
         </div>
@@ -279,6 +285,6 @@ function GiveawayCard({ giveaway, guildId }: { giveaway: Giveaway; guildId: stri
           </div>
         </div>
       </CardContent>
-    </Card>
+    </Link>
   )
 }

@@ -15,6 +15,8 @@ type panel_ai_metrics_snapshot = {
     total: number
     ok: number
     failed: number
+    latencySampleCount: number
+    latencySampleLimit: number
     avgLatencyMs: number | null
     maxLatencyMs: number | null
   }
@@ -50,6 +52,8 @@ class PanelAiMetrics {
         total: this.turnsTotal,
         ok: this.turnsOk,
         failed: this.turnsFailed,
+        latencySampleCount: latencies.length,
+        latencySampleLimit: MAX_LATENCY_SAMPLES,
         avgLatencyMs: avg,
         maxLatencyMs: latencies.length ? Math.max(...latencies) : null,
       },

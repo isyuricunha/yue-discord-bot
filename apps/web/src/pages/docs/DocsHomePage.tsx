@@ -48,7 +48,7 @@ const guides = [
 export default function DocsHomePage() {
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-border/70 bg-surface p-6 shadow-innerBorder">
+      <div className="lunar-doc-intro">
         <h2 className="text-xl font-semibold tracking-tight">O que é a Yue?</h2>
         <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
           A Yue é a assistente do seu servidor: moderação com logs e antiraid, sistema de XP e níveis,
@@ -56,7 +56,7 @@ export default function DocsHomePage() {
           com uma IA embutida que entende o seu servidor. Tudo em português, direto no Discord.
         </p>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="lunar-doc-steps">
           <div className="rounded-xl border border-border/70 bg-canvas/60 p-3">
             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Passo 1</div>
             <div className="mt-1 text-sm">Convide a Yue pro servidor e dê as permissões sugeridas.</div>

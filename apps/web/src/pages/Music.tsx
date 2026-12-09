@@ -119,39 +119,39 @@ export default function MusicPage() {
   const { current, queue } = status
 
   return (
-      <div className="mx-auto max-w-5xl space-y-6 p-5">
+      <div className="lunar-music-room mx-auto max-w-5xl space-y-6">
       <div className="flex items-center gap-3">
         <ListMusic className="h-6 w-6 text-accent" />
-        <h1 className="text-2xl font-bold tracking-tight">Player de Música</h1>
+        <h1 className="lumen-page-title">Player de Música</h1>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-12">
+      <div className="lunar-player-grid">
         {/* Now Playing Widget */}
-        <div className="md:col-span-7">
-          <div className="cursor-card overflow-hidden">
+        <div className="min-w-0">
+          <div className="lumen-card lunar-now-playing overflow-hidden">
             {current ? (
               <div className="p-6">
-                <div className="flex flex-col md:flex-row gap-6 items-center md:items-start">
+                <div className="lunar-track-layout">
                   {current.thumbnail ? (
                     <img 
                       src={current.thumbnail} 
                       alt="Thumbnail" 
-                      className="h-48 w-48 rounded-xl object-cover shadow-md border border-border/50"
+                      className="h-48 w-48 max-w-full shrink-0 rounded-xl object-cover shadow-md border border-border/50"
                     />
                   ) : (
-                    <div className="flex h-48 w-48 items-center justify-center rounded-xl bg-background/50 border border-border/50">
+                    <div className="flex h-48 w-48 max-w-full shrink-0 items-center justify-center rounded-xl bg-background/50 border border-border/50">
                       <MusicIcon className="h-16 w-16 text-muted-foreground/50" />
                     </div>
                   )}
                   
-                  <div className="flex-1 space-y-4 text-center md:text-left w-full">
+                  <div className="min-w-0 flex-1 space-y-4 text-center md:text-left w-full">
                     <div>
                       <h2 className="line-clamp-2 text-xl font-bold leading-tight" title={current.title}>
                         <a href={current.uri} target="_blank" rel="noreferrer" className="hover:underline">
                           {current.title}
                         </a>
                       </h2>
-                      <p className="text-muted-foreground mt-1">{current.author}</p>
+                      <p className="text-muted-foreground mt-1 break-words">{current.author}</p>
                     </div>
 
                     {/* Progress Bar */}
@@ -159,7 +159,7 @@ export default function MusicPage() {
                       <div className="h-2 w-full overflow-hidden rounded-full bg-background/80">
                         <div 
                           className="h-full bg-accent transition-all duration-1000 ease-linear"
-                          style={{ width: `${Math.min(100, (current.position / current.duration) * 100)}%` }}
+                          style={{ width: `${Math.min(100, current.duration > 0 ? (current.position / current.duration) * 100 : 0)}%` }}
                         />
                       </div>
                       <div className="flex justify-between text-xs text-muted-foreground font-medium">
@@ -173,8 +173,8 @@ export default function MusicPage() {
                       <button
                         onClick={() => handleAction('stop')}
                         disabled={actionMutation.isPending}
-                        className="flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-surface-raised text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
-                        title="Parar"
+                        className="flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-surface-raised text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
+                        aria-label="Parar" title="Parar"
                       >
                         <Square className="h-4 w-4 fill-current" />
                       </button>
@@ -183,7 +183,7 @@ export default function MusicPage() {
                         onClick={() => handleAction(status.paused ? 'resume' : 'pause')}
                         disabled={actionMutation.isPending}
                         className="flex h-14 w-14 items-center justify-center rounded-full border border-accent/40 bg-accent text-accent-foreground shadow-yellowGlow transition-colors hover:bg-accent-hover active:bg-accent-active disabled:opacity-50"
-                        title={status.paused ? "Retomar" : "Pausar"}
+                        aria-label={status.paused ? "Retomar" : "Pausar"} title={status.paused ? "Retomar" : "Pausar"}
                       >
                         {status.paused ? (
                           <Play className="h-6 w-6 fill-current ml-1" />
@@ -195,8 +195,8 @@ export default function MusicPage() {
                       <button
                         onClick={() => handleAction('skip')}
                         disabled={actionMutation.isPending}
-                        className="flex h-10 w-10 items-center justify-center rounded-full border border-border/70 bg-surface-raised text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
-                        title="Pular"
+                        className="flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-surface-raised text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground disabled:opacity-50"
+                        aria-label="Pular" title="Pular"
                       >
                         <SkipForward className="h-4 w-4 fill-current" />
                       </button>
@@ -206,21 +206,23 @@ export default function MusicPage() {
 
                 {/* Volume Slider */}
                 <div className="mt-8 flex items-center gap-4 rounded-xl bg-background/30 p-4 border border-border/40">
-                  <Volume2 className="h-5 w-5 text-muted-foreground" />
+                  <Volume2 className="h-5 w-5 shrink-0 text-muted-foreground" />
                   <input
                     type="range"
+                    aria-label="Volume"
                     min="1"
                     max="150"
                     value={localVolume}
                     onChange={handleVolumeChange}
                     onMouseUp={handleVolumeCommit}
                     onTouchEnd={handleVolumeCommit}
-                    className="h-2 w-full flex-1 appearance-none rounded-full bg-surface/80 outline-none
+                     onKeyUp={event => { if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Home","End","PageUp","PageDown"].includes(event.key)) handleVolumeCommit() }}
+                    className="h-2 min-w-0 w-full flex-1 appearance-none rounded-full bg-surface/80 outline-none
                       [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 
                       [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full 
                       [&::-webkit-slider-thumb]:bg-accent [&::-webkit-slider-thumb]:cursor-pointer"
                   />
-                  <span className="w-8 text-right text-xs font-medium text-muted-foreground bg-surface/50 px-2 py-1 rounded-md">
+                  <span className="shrink-0 min-w-[3rem] text-right text-xs font-medium text-muted-foreground bg-surface/50 px-2 py-1 rounded-md">
                     {localVolume}%
                   </span>
                 </div>
@@ -235,8 +237,8 @@ export default function MusicPage() {
         </div>
 
         {/* Queue List */}
-        <div className="md:col-span-5">
-          <div className="cursor-card flex h-[500px] flex-col overflow-hidden">
+        <div className="min-w-0">
+          <div className="lumen-card lunar-queue flex h-[500px] flex-col overflow-hidden">
             <div className="border-b border-border/50 bg-surface/50 px-5 py-4 flex justify-between items-center">
               <h3 className="font-semibold">Fila de Reprodução</h3>
               <span className="text-xs font-medium text-muted-foreground bg-background/80 px-2 py-1 rounded-md">

@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -169,15 +170,15 @@ export default function AuditLogsPage() {
   }, [logs])
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/overview`)} className="h-11 lg:h-10">
+          <Button aria-label="Voltar" variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}/overview`)} className="h-11 lg:h-10">
             <ArrowLeft className="h-4 w-4" />
             <span className="hidden sm:inline">Voltar</span>
           </Button>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Logs de Auditoria</div>
+            <h1 className="lumen-page-title text-foreground">Logs de Auditoria</h1>
             <div className="mt-1 text-sm text-muted-foreground">Eventos importantes do servidor</div>
           </div>
         </div>
@@ -191,32 +192,14 @@ export default function AuditLogsPage() {
         />
       )}
 
+      <WorkspaceTabs label="Auditoria" panels={[
+        {id:"events",label:"Eventos",description:"Filtre as ações registradas e consulte os detalhes.",content:(<>
       <Card>
         <CardContent className="p-4 sm:p-6 space-y-4">
-          <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-4 rounded-xl border border-accent/20 bg-card">
-            <div>
-              <div className="font-semibold flex items-center gap-2">Canal de Auditoria {config_data?.config?.auditLogChannelId && <span className="text-[11px] uppercase font-bold text-success bg-success/10 px-2 py-0.5 rounded">Ativo</span>}</div>
-              <div className="text-sm text-muted-foreground mt-1">Selecione o canal onde o Bot enviará os logs da plataforma (edições, deleções, apelidos, cargos).</div>
-            </div>
-            <div className="w-full md:w-64 shrink-0">
-                <Select 
-                  value={config_data?.config?.auditLogChannelId || 'none'} 
-                  onValueChange={(val) => handleSaveAuditChannel(val)}
-                  disabled={is_config_loading || updateConfigMutation.isPending}
-                >
-                  <option value="none">Nenhum (Apenas web)</option>
-                  {channelsRes?.channels?.map((c: any) => (
-                    <option key={c.id} value={c.id}>
-                      {c.type === 0 ? '#' : c.type === 2 ? '🔊' : '📁'} {c.name}
-                    </option>
-                  ))}
-                </Select>
-            </div>
-          </div>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <div className="md:col-span-1">
               <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Ação</div>
-              <Select value={actionFilter} onValueChange={setActionFilter}>
+              <Select aria-label="Filtrar ações" value={actionFilter} onValueChange={setActionFilter}>
                 <option value="">Todas as Ações</option>
                 {available_actions.map((a) => (
                   <option key={a} value={a}>
@@ -266,6 +249,34 @@ export default function AuditLogsPage() {
           )}
         </CardContent>
       </Card>
+        </>)},
+        {id:"delivery",label:"Canal de auditoria",description:"Configure onde os eventos devem ser enviados no Discord.",content:(<>
+      <Card>
+        <CardContent className="p-4 sm:p-6 space-y-4">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4 p-4 rounded-xl border border-accent/20 bg-card">
+            <div>
+              <div className="font-semibold flex items-center gap-2">Canal de Auditoria {config_data?.config?.auditLogChannelId && <span className="text-[11px] uppercase font-bold text-success bg-success/10 px-2 py-0.5 rounded">Ativo</span>}</div>
+              <div className="text-sm text-muted-foreground mt-1">Selecione o canal onde o Bot enviará os logs da plataforma (edições, deleções, apelidos, cargos).</div>
+            </div>
+            <div className="w-full md:w-64 shrink-0">
+                <Select
+                  aria-label="Canal de auditoria" value={config_data?.config?.auditLogChannelId || 'none'}
+                  onValueChange={(val) => handleSaveAuditChannel(val)}
+                  disabled={is_config_loading || updateConfigMutation.isPending}
+                >
+                  <option value="none">Nenhum (Apenas web)</option>
+                  {channelsRes?.channels?.map((c: any) => (
+                    <option key={c.id} value={c.id}>
+                      {c.type === 0 ? '#' : c.type === 2 ? '🔊' : '📁'} {c.name}
+                    </option>
+                  ))}
+                </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+        </>)}
+      ]} />
     </div>
   )
 }

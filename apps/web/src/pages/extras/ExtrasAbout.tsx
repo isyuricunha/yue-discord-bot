@@ -1,27 +1,17 @@
 import { NavLink } from 'react-router-dom'
 import { Card, CardContent, CardHeader } from '../../components/ui'
+import { discordInviteUrl } from '../../lib/discord_invite'
 import { getDiscordClientId } from '../../env'
 import { BackLink, faq_item } from './components'
 
-function build_invite_url(client_id: string) {
-  const params = new URLSearchParams({
-    client_id,
-    scope: 'bot applications.commands',
-    permissions: '0',
-  })
-
-  return `https://discord.com/api/oauth2/authorize?${params.toString()}`
-}
-
 export default function ExtrasAboutPage() {
-  const client_id = getDiscordClientId()
-  const invite_url = client_id ? build_invite_url(client_id) : null
+  const invite_url = discordInviteUrl(getDiscordClientId())
 
   return (
-    <div className="space-y-6">
+    <article className="lunar-reading-article space-y-6">
       <BackLink />
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Sobre a Yue</div>
+        <h1 className="lumen-page-title">Sobre a Yue</h1>
         <div className="mt-1 text-sm text-muted-foreground">
           Perguntas frequentes sobre o bot e como começar.
         </div>
@@ -29,7 +19,7 @@ export default function ExtrasAboutPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Começando</div>
+          <h2 className="lunar-reading-heading">Começando</h2>
           <div className="mt-1 text-sm text-muted-foreground">
             A Yue é um bot para Discord com foco em utilidades, personalização e módulos para servidores.
           </div>
@@ -67,7 +57,7 @@ export default function ExtrasAboutPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">FAQ</div>
+          <h2 className="lunar-reading-heading">FAQ</h2>
           <div className="mt-1 text-sm text-muted-foreground">Respostas rápidas para dúvidas comuns.</div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -136,6 +126,6 @@ export default function ExtrasAboutPage() {
           })}
         </CardContent>
       </Card>
-    </div>
+    </article>
   )
 }

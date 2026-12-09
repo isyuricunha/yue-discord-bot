@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -374,7 +375,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
 
   if (overview_query.isLoading || !config) {
     return (
-      <div className="mx-auto w-full max-w-7xl space-y-4">
+      <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-4">
         <Skeleton className="h-12 w-80" />
         <Skeleton className="h-64 w-full" />
         <Skeleton className="h-64 w-full" />
@@ -385,14 +386,14 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
   const connection = overview_query.data?.connection ?? null
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6">
+    <div className="lumen-workspace lumen-ledger mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">
             <Heart className="h-5 w-5" />
           </span>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Apoios</div>
+            <h1 className="lumen-page-title text-foreground">Apoios</h1>
             <div className="text-sm text-muted-foreground">Planos, pagamentos LivePix e cargos temporários do servidor</div>
           </div>
         </div>
@@ -404,16 +405,24 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
           </Button>
           <Button type="button" onClick={() => save_config.mutate(config)} isLoading={save_config.isPending}>
             <Save className="h-4 w-4" />
-            <span>Salvar</span>
+            <span>Salvar configuração</span>
           </Button>
         </div>
       </div>
 
+      <div className="lumen-support-summary" aria-label="Resumo de apoios">
+        <div><span>Configuração do módulo</span><strong>{config.enabled ? 'Habilitado' : 'Desabilitado'}</strong><small>Estado da configuração exibida</small></div>
+        <div><span>LivePix</span><strong>{connection?.status ?? 'Desconectado'}</strong><small>Conexão da conta</small></div>
+        <div><span>Planos cadastrados</span><strong>{overview_query.data?.plans.length ?? 0}</strong><small>Planos do servidor</small></div>
+      </div>
+
+      <WorkspaceTabs label="Apoios" panels={[
+        { id: "config", label: "Configuração", description: "Defina a mensagem de apoio, os lembretes e a conta LivePix.", content: (<>
       <Card>
         <CardContent className="space-y-5 p-6">
           <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
             <div>
-              <div className="text-sm font-semibold">Módulo</div>
+              <h2 id="lumen-support-module" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Módulo</h2>
               <div className="mt-1 text-xs text-muted-foreground">Apoios ficam desativados até que você habilite o módulo.</div>
             </div>
             <Switch checked={config.enabled} onCheckedChange={(enabled) => set_config({ ...config, enabled })} label="Apoios habilitado" />
@@ -454,7 +463,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
         <CardContent className="space-y-5 p-6">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <div className="text-sm font-semibold">LivePix</div>
+              <h2 id="lumen-support-livepix" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">LivePix</h2>
               <div className="mt-1 text-xs text-muted-foreground">Credenciais nunca são exibidas nem enviadas ao navegador.</div>
             </div>
             <Badge variant={status_variant(connection?.status ?? 'DISCONNECTED')}>
@@ -470,15 +479,15 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
 
           {connection ? (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <div className="rounded-xl border border-border/70 bg-surface/30 p-4">
+              <div className="lunar-financial-row">
                 <div className="text-xs text-muted-foreground">Conta</div>
                 <div className="mt-1 text-sm font-semibold">{connection.providerAccountDisplayName ?? connection.providerAccountUsername ?? connection.providerAccountId}</div>
               </div>
-              <div className="rounded-xl border border-border/70 bg-surface/30 p-4">
+              <div className="lunar-financial-row">
                 <div className="text-xs text-muted-foreground">Modo</div>
                 <div className="mt-1 text-sm font-semibold">{connection.mode === 'OWNER' ? 'Conta da instalação' : 'OAuth do servidor'}</div>
               </div>
-              <div className="rounded-xl border border-border/70 bg-surface/30 p-4">
+              <div className="lunar-financial-row">
                 <div className="text-xs text-muted-foreground">Conectado em</div>
                 <div className="mt-1 text-sm font-semibold">{new Date(connection.connectedAt).toLocaleString('pt-BR')}</div>
               </div>
@@ -512,9 +521,12 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
           </div>
         </CardContent>
       </Card>
+        </>) },
+        { id: "goal", label: "Meta da comunidade", description: "Configure e acompanhe a meta publicada no Discord.", content: (<>
+      <section id="lumen-support-goal" tabIndex={-1} aria-label="Meta de apoiadores" className="lumen-section-target">{guildId && <SupportGoal key={guildId} guildId={guildId} plans={overview_query.data?.plans ?? []} />}</section>
 
-      {guildId && <SupportGoal key={guildId} guildId={guildId} plans={overview_query.data?.plans ?? []} />}
-
+        </>) },
+        { id: "plans", label: "Planos", description: "Crie, edite e organize os benefícios dos apoiadores.", content: (<>
       {overview_query.data?.roleWarnings.length ? (
         <Card className="border-accent/25">
           <CardContent className="space-y-2 p-6">
@@ -580,7 +592,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
         <CardContent className="space-y-4 p-6">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-sm font-semibold">Planos</div>
+              <h2 id="lumen-support-plans" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Planos</h2>
               <div className="mt-1 text-xs text-muted-foreground">Até 25 planos ativos aparecem no menu do Discord.</div>
             </div>
             <Badge variant="neutral">{active_plans.filter((plan) => plan.enabled).length}/25 ativos</Badge>
@@ -591,7 +603,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
           ) : (
             <div className="space-y-2">
               {active_plans.map((plan, index) => (
-                <div key={plan.id} className="rounded-xl border border-border/70 bg-surface/30 p-4">
+                <div key={plan.id} className="lunar-financial-row">
                   <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -647,16 +659,16 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
           )}
         </CardContent>
       </Card>
-
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        </>) },
+        { id: "history", label: "Histórico financeiro", description: "Consulte pagamentos, filtre por situação e verifique a sincronização.", content: (<>
         <Card className="stagger-item">
           <CardContent className="space-y-4 p-6">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
-                <div className="text-sm font-semibold">Pagamentos recentes</div>
+                <h2 id="lumen-support-payments" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Pagamentos recentes</h2>
                 <div className="mt-1 text-xs text-muted-foreground">A listagem não expõe links de checkout.</div>
               </div>
-              <Select value={payment_status} onValueChange={set_payment_status}>
+              <Select aria-label="Situação do pagamento" value={payment_status} onValueChange={set_payment_status}>
                 <option value="">Todos</option>
                 <option value="PENDING">Pendentes</option>
                 <option value="FULFILLED">Cumpridos</option>
@@ -672,7 +684,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
             ) : payments.length ? (
               <div className="space-y-2">
                 {payments.map((payment) => (
-                  <div key={payment.id} className="rounded-xl border border-border/70 bg-surface/30 p-4">
+                  <div key={payment.id} className="lunar-financial-row">
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -704,14 +716,16 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
           </CardContent>
         </Card>
 
+        </>) },
+        { id: "benefits", label: "Benefícios", description: "Acompanhe a validade dos apoios e as sincronizações de cargos.", content: (<>
         <Card className="stagger-item">
           <CardContent className="space-y-4 p-6">
             <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
               <div>
-                <div className="text-sm font-semibold">Apoios ativos e expirados</div>
+                <h2 id="lumen-support-entitlements" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Apoios ativos e expirados</h2>
                 <div className="mt-1 text-xs text-muted-foreground">Revogar remove o cargo sem apagar histórico de pagamento.</div>
               </div>
-              <Select value={entitlement_status} onValueChange={set_entitlement_status}>
+              <Select aria-label="Situação do benefício" value={entitlement_status} onValueChange={set_entitlement_status}>
                 <option value="ACTIVE">Ativos</option>
                 <option value="EXPIRED">Expirados</option>
                 <option value="REVOKED">Revogados</option>
@@ -726,7 +740,7 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
             ) : entitlements.length ? (
               <div className="space-y-2">
                 {entitlements.map((entitlement) => (
-                  <div key={entitlement.id} className="rounded-xl border border-border/70 bg-surface/30 p-4">
+                  <div key={entitlement.id} className="lunar-financial-row">
                     <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -764,7 +778,8 @@ function SupportGuildPage({ guildId }: { guildId: string | undefined }) {
 
           </CardContent>
         </Card>
-      </div>
+        </>) }
+      ]} />
     </div>
   )
 }

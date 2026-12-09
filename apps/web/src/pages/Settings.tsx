@@ -80,13 +80,13 @@ export default function SettingsPage() {
   }
 
   return (
-    <ModuleLayout maxWidth="4xl">
+    <ModuleLayout maxWidth="4xl" className="lumen-workspace lumen-rules">
       <PageHeader
         icon={SettingsIcon}
         title="Configurações"
         description="Preferências do servidor"
       >
-        <Button onClick={handleSave} isLoading={updateMutation.isPending} className="shrink-0">
+        <Button onClick={handleSave} isLoading={updateMutation.isPending} disabled={is_config_loading || is_config_error || !config} className="shrink-0">
           <Save className="h-4 w-4" />
           <span>Salvar</span>
         </Button>
@@ -102,7 +102,7 @@ export default function SettingsPage() {
 
       <Card className="border-border/80 bg-surface">
         <CardContent className="space-y-6 p-6">
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <div className="lunar-preferences">
             <div>
               <div className="flex items-center gap-2 text-sm font-medium">
                 <Globe className="h-4 w-4 text-accent" />
@@ -112,7 +112,7 @@ export default function SettingsPage() {
                 {is_config_loading ? (
                   <Skeleton className="h-11 w-full rounded-xl" />
                 ) : (
-                  <Select value={locale} onValueChange={setLocale}>
+                  <Select aria-label="Idioma" value={locale} onValueChange={setLocale}>
                     <option value="pt-BR">Português (Brasil)</option>
                     <option value="en-US">English (US)</option>
                     <option value="es-ES">Español</option>
@@ -130,11 +130,11 @@ export default function SettingsPage() {
                 {is_config_loading ? (
                   <Skeleton className="h-11 w-full rounded-xl" />
                 ) : (
-                  <Select value={timezone} onValueChange={setTimezone}>
-                    <option value="America/Sao_Paulo">São Paulo (BRT)</option>
-                    <option value="America/New_York">New York (EST)</option>
-                    <option value="Europe/London">London (GMT)</option>
-                    <option value="Asia/Tokyo">Tokyo (JST)</option>
+                  <Select aria-label="Fuso horário" value={timezone} onValueChange={setTimezone}>
+                    <option value="America/Sao_Paulo">São Paulo</option>
+                    <option value="America/New_York">New York</option>
+                    <option value="Europe/London">London</option>
+                    <option value="Asia/Tokyo">Tokyo</option>
                   </Select>
                 )}
               </div>

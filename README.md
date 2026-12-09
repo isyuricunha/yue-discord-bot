@@ -44,7 +44,7 @@ The dashboard is one of Yue's main parts. After signing in with Discord, adminis
 
 It currently includes areas for moderation, AutoMod, AntiRaid, the honey pot trap channel, audit logs, mod logs, members, giveaways, XP and levels, autoroles, tickets, suggestions, reaction roles, starboard, welcome messages, music, custom commands, keyword triggers, free games, support plans, the Panel AI assistant, a setup wizard, and owner-only tools for global administration and panel configuration.
 
-Slash and context-menu commands are documented inside the panel from that generated catalog (`pnpm --filter @yuebot/bot docs:sync` regenerates it).
+Slash and context-menu commands are documented inside the panel from that generated catalog, including optional commands such as `/ask`. Run `pnpm --filter @yuebot/bot docs:sync` after builder changes. CI runs `pnpm --filter @yuebot/bot docs:check` against the registered builders without logging into Discord; only the generation timestamp is ignored.
 
 ## Quick start (Docker Compose)
 
@@ -79,7 +79,7 @@ curl -f http://localhost:3000/ready && echo "API ready"   # API, published on th
 curl -f http://localhost:80/health && echo "Panel up"     # nginx serving the dashboard
 ```
 
-The internal-db variants publish the panel on host port 80 (override with `HOST_WEB_PORT`) mapped to nginx inside the container on port 8080, and the API on the loopback interface at `${HOST_API_PORT:-3000}`. The external-db variants map the host port to container port 80, where nothing listens; nginx serves the panel on 8080, so adjust the mapping to target container port 8080 before using them. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for all five Compose variants, required variables and known gotchas.
+All four published variants map host port 80 (override with `HOST_WEB_PORT`) to nginx on container port 8080. The direct API port binds only to loopback at `${HOST_API_PORT:-3000}`. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the Compose variants and required variables.
 
 Optional integrations (Lavalink, LivePix, a custom OpenAI-compatible provider for AI assistants, OpenAI moderation) are enabled through environment variables.
 

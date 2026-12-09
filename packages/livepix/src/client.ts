@@ -411,8 +411,9 @@ export class LivePixClient {
         signal: controller.signal,
       })
 
-      const payload = await response.json().catch(() => null)
       if (!response.ok) {
+        // The status and rate-limit headers are authoritative; never parse or log the error body.
+        void response.body?.cancel().catch(() => {})
         throw new LivePixApiError({
           message: `LivePix request failed with status ${response.status}`,
           status: response.status,
@@ -422,7 +423,13 @@ export class LivePixClient {
         })
       }
 
-      return payload
+      try {
+        return await response.json()
+      } catch (error) {
+        if (error instanceof SyntaxError) throw new LivePixResponseError('LivePix returned invalid JSON')
+        // Body consumption can fail after HTTP headers arrive, including on timeout.
+        throw error
+      }
     } catch (error) {
       if (error instanceof LivePixApiError) throw error
       if (error instanceof Error && error.name === 'AbortError') {

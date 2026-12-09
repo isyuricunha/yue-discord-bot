@@ -88,8 +88,12 @@ function runPrisma(args, opts = {}) {
     process.exit(1);
   }
 
-  if (typeof result.status === 'number' && result.status !== 0) {
-    return { ok: false, status: result.status };
+  if (result.status !== 0) {
+    if (result.signal) {
+      // eslint-disable-next-line no-console
+      console.error('Prisma terminated by signal:', result.signal);
+    }
+    return { ok: false, status: result.status ?? 1 };
   }
 
   return { ok: true };
@@ -123,7 +127,8 @@ if (!exitCodeResult.ok && exitCodeResult.status === 2) {
   process.exit(exitCodeResult.status ?? 1);
 }
 
-fs.mkdirSync(targetDir, { recursive: true });
+// Never overwrite a migration created concurrently with the same timestamp and name.
+fs.mkdirSync(targetDir);
 
 // Generate SQL migration based on live datasource -> schema (no shadow DB required).
 const diffResult = runPrisma([
@@ -149,11 +154,10 @@ if (!diffResult.ok) {
 // Apply via deploy (doesn't require shadow DB)
 const deployResult = runPrisma(['migrate', 'deploy']);
 if (!deployResult.ok) {
-  try {
-    fs.rmSync(targetDir, { recursive: true, force: true });
-  } catch {
-    // ignore
-  }
+  // Prisma may already have recorded this migration or applied part of the SQL.
+  // Preserve the exact migration for status inspection and recovery.
+  // eslint-disable-next-line no-console
+  console.error(`Deployment failed; migration retained at ${outputSqlPath}`);
   process.exit(deployResult.status ?? 1);
 }
 

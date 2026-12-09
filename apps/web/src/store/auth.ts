@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import axios from 'axios'
 import { getApiUrl } from '../env'
+import { queryClient } from '../lib/query-client'
 
 const API_URL = getApiUrl()
 const STORAGE_KEY = 'yuebot-token'
@@ -40,6 +41,8 @@ interface AuthStore {
   user: User | null
   isLoading: boolean
   isRefreshing: boolean
+  sessionUnavailable: 'load' | 'refresh' | null
+  retrySession: () => Promise<void>
   setToken: (token: string | null) => void
   loadUser: () => Promise<void>
   refreshToken: () => Promise<boolean>
@@ -47,19 +50,22 @@ interface AuthStore {
   initialize: () => void
 }
 
-// Configurar interceptor axios para refresh automático
-let isRefreshingToken = false
-let failedQueue: Array<{ resolve: (value?: unknown) => void; reject: (reason?: unknown) => void }> = []
+function isRejectedSession(error: unknown): boolean {
+  return axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403)
+}
 
-const processQueue = (error: unknown, token: string | null = null) => {
-  failedQueue.forEach(prom => {
-    if (error) {
-      prom.reject(error)
-    } else {
-      prom.resolve(token)
-    }
-  })
-  failedQueue = []
+// The revision invalidates outstanding requests after a sign-out or service failure.
+let sessionRevision = 0
+let pendingRefresh: { revision: number; promise: Promise<boolean> } | undefined
+
+function storeToken(token: string | null) {
+  if (token) {
+    if (allow_token_storage) localStorage.setItem(STORAGE_KEY, token)
+    axios.defaults.headers.common.Authorization = `Bearer ${token}`
+  } else {
+    if (allow_token_storage) localStorage.removeItem(STORAGE_KEY)
+    delete axios.defaults.headers.common.Authorization
+  }
 }
 
 function is_auth_request_url(url: unknown) {
@@ -83,38 +89,19 @@ axios.interceptors.response.use(
       !is_auth_request_url(originalRequest?.url)
 
     if (should_attempt_refresh) {
-      if (isRefreshingToken) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject })
-        }).then(token => {
-          if (token) {
-            originalRequest.headers = originalRequest.headers ?? {}
-            originalRequest.headers['Authorization'] = 'Bearer ' + token
-          }
-          return axios(originalRequest)
-        }).catch(err => {
-          return Promise.reject(err)
-        })
-      }
-
+      if (originalRequest.headers?.Authorization !== `Bearer ${token}`) throw error
       originalRequest._retry = true
-      isRefreshingToken = true
-
-      const success = await store.refreshToken()
-
-      if (success) {
+      const revision = sessionRevision
+      const flight = pendingRefresh?.revision === revision ? pendingRefresh :
+        (pendingRefresh = { revision, promise: store.refreshToken() })
+      try {
+        if (!await flight.promise || sessionRevision !== revision) throw error
         const newToken = useAuthStore.getState().token
-        processQueue(null, newToken)
-
-        if (newToken) {
-          originalRequest.headers = originalRequest.headers ?? {}
-          originalRequest.headers['Authorization'] = 'Bearer ' + newToken
-        }
-
+        if (!newToken) throw error
+        originalRequest.headers.Authorization = `Bearer ${newToken}`
         return axios(originalRequest)
-      } else {
-        processQueue(error, null)
-        return Promise.reject(error)
+      } finally {
+        if (pendingRefresh === flight) pendingRefresh = undefined
       }
     }
 
@@ -127,6 +114,15 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   user: null,
   isLoading: true,
   isRefreshing: false,
+  sessionUnavailable: null,
+  retrySession: async () => {
+    if (get().isLoading || get().isRefreshing) return
+    if (get().sessionUnavailable === 'refresh') {
+      await get().refreshToken()
+    } else {
+      await get().loadUser()
+    }
+  },
 
   initialize: () => {
     if (allow_token_storage) {
@@ -143,32 +139,36 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   },
 
   setToken: (token) => {
-    set({ token })
+    sessionRevision++
+    queryClient.clear()
+    set({ token, user: null, sessionUnavailable: null, isLoading: Boolean(token), isRefreshing: false })
     
-    if (token) {
-      if (allow_token_storage) localStorage.setItem(STORAGE_KEY, token)
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
-      void get().loadUser()
-    } else {
-      if (allow_token_storage) localStorage.removeItem(STORAGE_KEY)
-      delete axios.defaults.headers.common['Authorization']
-    }
+    storeToken(token)
+    if (token) void get().loadUser()
   },
 
   loadUser: async () => {
+    const revision = sessionRevision
     set({ isLoading: true })
     try {
       const response = await axios.get(`${API_URL}/api/auth/me`)
-      set({ user: response.data, isLoading: false })
+      if (revision !== sessionRevision) return
+      if (get().user && get().user?.userId !== response.data.userId) queryClient.clear()
+      set({ user: response.data, isLoading: false, sessionUnavailable: null })
     } catch (error) {
+      if (revision !== sessionRevision) return
+      sessionRevision++
+      queryClient.clear()
       if (is_dev) console.error('[AuthStore] Erro ao carregar usuário:', error_details(error))
-      set({ token: null, user: null, isLoading: false })
-      if (allow_token_storage) localStorage.removeItem(STORAGE_KEY)
-      delete axios.defaults.headers.common['Authorization']
+      const rejected = isRejectedSession(error)
+      if (rejected) storeToken(null)
+      set({ token: rejected ? null : get().token, user: null, isLoading: false,
+        isRefreshing: false, sessionUnavailable: rejected ? null : 'load' })
     }
   },
 
   refreshToken: async () => {
+    const revision = sessionRevision
     const { token } = get()
     set({ isRefreshing: true })
     try {
@@ -180,32 +180,38 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
           : undefined
       )
       
+      if (revision !== sessionRevision) return false
       const newToken = response.data.token
 
       // Se o backend estiver em cookie-mode, ainda pode retornar token por compatibilidade.
       // Só persistimos localmente se ele veio de uma sessão token-based.
       if (token && newToken) {
-        get().setToken(newToken)
-      } else {
-        await get().loadUser()
+        storeToken(newToken)
+        set({ token: newToken })
       }
+      await get().loadUser()
+      if (revision !== sessionRevision || !get().user) return false
 
       set({ isRefreshing: false })
-      isRefreshingToken = false
       return true
     } catch (error) {
+      if (revision !== sessionRevision) return false
       if (is_dev) console.error('[AuthStore] Erro ao renovar token:', error_details(error))
-      set({ isRefreshing: false })
-      get().logout()
-      isRefreshingToken = false
+      sessionRevision++
+      queryClient.clear()
+      const rejected = isRejectedSession(error)
+      if (rejected) storeToken(null)
+      set({ token: rejected ? null : get().token, user: null, isLoading: false,
+        isRefreshing: false, sessionUnavailable: rejected ? null : 'refresh' })
       return false
     }
   },
 
   logout: () => {
     void axios.post(`${API_URL}/api/auth/logout`).catch(() => undefined)
-    set({ token: null, user: null })
-    if (allow_token_storage) localStorage.removeItem(STORAGE_KEY)
-    delete axios.defaults.headers.common['Authorization']
+    sessionRevision++
+    queryClient.clear()
+    set({ token: null, user: null, isLoading: false, isRefreshing: false, sessionUnavailable: null })
+    storeToken(null)
   },
 }))

@@ -41,5 +41,13 @@ export function parseDurationMs(
 		}
 	}
 
-	return ms;
+	return Number.isSafeInteger(ms) ? ms : null;
+}
+
+
+export function parseDurationExpiry(duration: string, nowMs: number = Date.now()): Date | null {
+	const ms = parseDurationMs(duration);
+	if (ms === null) return null;
+	const expiry = new Date(nowMs + ms);
+	return Number.isFinite(expiry.getTime()) ? expiry : null;
 }

@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
@@ -94,7 +95,7 @@ export default function OwnerPanelAiPage() {
   success: true
   metrics: {
     since: string
-    turns: { total: number; ok: number; failed: number; avgLatencyMs: number | null; maxLatencyMs: number | null }
+    turns: { total: number; ok: number; failed: number; avgLatencyMs: number | null; maxLatencyMs: number | null; latencySampleCount?: number; latencySampleLimit?: number }
   }
 }
 
@@ -106,24 +107,28 @@ const metricsQuery = useQuery({
   const metrics = metricsQuery.data?.metrics
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="lumen-workspace lumen-insights mx-auto w-full max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Assistente do Painel</h1>
+        <h1 className="lumen-page-title">Assistente do Painel</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Runtime global, exclusivo do Owner. Alterações reiniciam as conversas ativas.
         </p>
       </div>
 
+      <WorkspaceTabs label="Assistente do painel" panels={[
+        { id: "health", label: "Uso e saúde", description: "Acompanhe contadores e indicadores do runtime.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="font-semibold">Uso e saúde</div>
             <Button variant="outline" size="sm" onClick={() => void metricsQuery.refetch()} disabled={metricsQuery.isFetching}>
               Atualizar
             </Button>
           </div>
 
-          {!metrics ? (
+          {metricsQuery.isError ? (
+            <p role="alert" className="text-sm text-muted-foreground">Métricas indisponíveis. Use Atualizar para tentar novamente.{metricsQuery.dataUpdatedAt > 0 && <> Última leitura: {new Date(metricsQuery.dataUpdatedAt).toLocaleString('pt-BR')}.</>}</p>
+          ) : !metrics ? (
             <div className="text-sm text-muted-foreground">{metricsQuery.isFetching ? 'Carregando ...' : 'Sem dados de uso.'}</div>
           ) : (
             <div className="space-y-4">
@@ -150,15 +155,20 @@ const metricsQuery = useQuery({
               </div>
 
               <p className="text-muted-foreground text-xs">
-                Contadores desde {new Date(metrics.since).toLocaleString()} (reiniciam com o processo da API).
+                Contadores desde {new Date(metrics.since).toLocaleString('pt-BR')} (reiniciam com o processo da API).
+                {' '}{metrics.turns.latencySampleCount !== undefined && metrics.turns.latencySampleLimit !== undefined
+                  ? `Latência média e máxima: ${metrics.turns.latencySampleCount} amostra(s) mais recente(s), até ${metrics.turns.latencySampleLimit}.`
+                  : 'A API não informou o tamanho da amostra de latência.'}
               </p>
             </div>
           )}
         </CardContent>
       </Card>
+        </>) },
+        { id: "runtime", label: "Runtime e modelos", description: "Gerencie a configuração global e os testes manuais.", content: (<>
       <Card>
         <CardContent className="space-y-5 p-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <div className="font-semibold">Runtime OpenAI-Compatible</div>
               <div className="text-sm text-muted-foreground">
@@ -203,7 +213,7 @@ const metricsQuery = useQuery({
                   </option>
                 ))}
               </Select>
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs text-muted-foreground">O seletor tem busca. O ID é enviado sem alteração.</span>
               </div>
             </div>
@@ -278,6 +288,8 @@ const metricsQuery = useQuery({
           </div>
         </CardContent>
       </Card>
+        </>) }
+      ]} />
     </div>
   )
 }

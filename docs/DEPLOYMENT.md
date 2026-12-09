@@ -37,7 +37,7 @@ The `docker-entrypoint.sh` script requires `DATABASE_URL` (hard exit without it)
 | `docker-compose.ghcr.external-db.yml` | GHCR | Bring your own PostgreSQL | Same, pulling from GHCR |
 | `docker-compose.example.yml` | `yuebot:local` | Internal | Local development flavor; forwards the whole `.env.docker` via `env_file` |
 
-The internal-db variants create the database and Redis services with healthchecks and volume persistence, and map the panel to the host as `${HOST_WEB_PORT:-80}:8080`. The external-db variants map `${HOST_WEB_PORT:-80}:80`.
+The internal-db variants create PostgreSQL and Redis with health checks and persistent volumes. Both internal-db and external-db variants map the panel to `${HOST_WEB_PORT:-80}:8080`.
 
 ### Required variables per variant
 
@@ -65,6 +65,7 @@ Names only below; values belong in your private `.env` and are never versioned.
 | `NODE_ENV` | `development` | Runtime mode |
 | `LOG_LEVEL` | `info` | Log level |
 | `LOG_FORMAT` | `pretty` (`json` also supported) | Log output format |
+| `RECONCILE_OFFLINE_GUILD_REMOVALS` | `false` | Opt-in deletion of records for guilds the bot left while offline; see below before enabling |
 | `DISABLE_PRIVILEGED_INTENTS` | `false` | Run without privileged intents where possible |
 | `REDIS_URL` | `redis://localhost:6379` | Redis connection |
 | `WEB_URL` | `http://localhost:5173` | Panel URL used by `/painel` and giveaway flows |
@@ -155,6 +156,22 @@ Before updating production:
 
 Preserve the previous deployment image and document rollback conditions. A rollback may require reconciling scheduler metadata as well as restoring the previous runtime; inspect durable state before acting.
 
+## LivePix payment webhooks
+
+Apply the normal database migrations before serving webhooks. Failed payment verification or an active processing attempt returns HTTP 503 so LivePix can redeliver. Only terminal results are acknowledged as processed or duplicate. An expired claim can be taken over without allowing the old worker to overwrite the result. Deployment does not replay historical events; an operator must use the existing manual payment verification flow after LivePix's retry window ends.
+
+## Guild removal and retention
+
+In the owner panel, **Sincronizar** refreshes server metadata from Discord without deleting stored data. A missing server, lost access, network failure or timeout leaves the stored record intact. **Sair** remains a separate owner-only action that removes the bot from the Discord server. A confirmed removal event continues to apply the normal retention policy below.
+
+An ordinary restart never deletes guild data based on a gateway cache. Confirmed live removal events still remove the guild. Temporary unavailability or a disconnect is not a departure. If the bot left while offline, its stored record is retained by default. To reconcile such departures, first confirm the application identity and review a restorable database backup. Explicitly setting `RECONCILE_OFFLINE_GUILD_REMOVALS=true` enables deletion (including cascading relations) only for guilds absent from a completed membership inventory and individually confirmed inaccessible. Failed inventory requests, unstable connections and unconfirmed candidates are not evidence of removal.
+
+## Poll expiration and birthday calendars
+
+Expiring an open poll closes voting in the database and queues the results notification and original-message edit independently. The Discord delivery worker retries temporary failures with backoff and stops retrying when a destination is definitively inaccessible. Already-closed polls from before this change are not replayed automatically. If rolling back, examine in-flight poll deliveries and recorded stage timestamps before starting the old scheduler; do not manually replay old notifications.
+
+Poll deadlines are shown in the Discord viewer's locale and timezone. The birthday calendar and age calculations still use the bot process's local timezone consistently, not individual guild or viewer timezones. Choose the runtime timezone deliberately before migrating a deployment or changing its calendar boundary.
+
 ## Updating
 
 ```bash
@@ -164,9 +181,29 @@ docker compose -f <variant>.yml up -d
 
 The entrypoint applies pending migrations before the processes start. Rollback: point the variant at the previous `vX.Y.Z` tag and recreate; migrations are forward-only, so roll back only to a tag whose migrations your database already satisfies.
 
+If `pnpm db:migrate:safe` generates a migration and deployment fails, keep its SQL. Check `prisma migrate status` and inspect the affected database before resolving or retrying. A failed deployment can already have applied part of the migration.
+
 ## Known gotchas
 
-- **External-db variants ship a broken web port mapping.** They map the host port to container port 80, but nginx listens on 8080, so the panel is unreachable as shipped. Fix the mapping to target container port 8080 (the internal-db variants already do `${HOST_WEB_PORT:-80}:8080`).
 - **`DATABASE_URL` and `POSTGRES_PASSWORD` are coupled in the internal-db variants.** The Compose default `DATABASE_URL` only matches the built-in default password. The moment you set `POSTGRES_PASSWORD`, update `DATABASE_URL` to the same password, or the API and bot fail to authenticate to the database.
-- **The four published variants do not forward the LivePix variables.** `LIVEPIX_*` settings exist in `.env.docker.example`, but only `docker-compose.example.yml` (which forwards the whole file via `env_file`) passes them through. To use support payments on a published variant, add the `LIVEPIX_*` entries to its `environment` block or switch to an `env_file`.
+- **LivePix is opt-in.** All published variants forward the eight `LIVEPIX_*` settings shown in `.env.docker.example`. Set the credentials, callback URLs and encryption key in your private environment before enabling payments.
 - **The API port is published on the loopback interface** (`127.0.0.1:${HOST_API_PORT:-3000}:3000`) on purpose: the API is meant to be reached through the panel's nginx same-origin proxy, not directly from the network.
+
+### Local image smoke check
+
+Build a disposable tag from the candidate commit, then run
+`bash deploy/smoke-image.sh <local-image:tag>` on that architecture with
+Docker Compose v2 and Node installed. It creates a private, uniquely named
+network and disposable PostgreSQL/Redis instances; it starts the packaged
+entrypoint, runs migrations, and checks API readiness, web assets and runtime
+configuration. No ports are published and the Discord gateway and LivePix are
+disabled. Pull the dependency images in advance on offline hosts. Only that
+smoke project's containers, network and volumes are removed. A passing smoke
+test is not a live Discord, release, or production deployment test.
+
+Giveaway list/detail API reads are bounded: `limit` defaults to 25 and accepts
+1–100. For a guild list, pass its returned `nextCursor` as `cursor`. Details
+return eligible participant and winner totals in `giveaway._count`; advance
+each list separately using `entryCursor` / `winnerCursor` from its respective
+`entryNextCursor` / `winnerNextCursor`. A null cursor ends that collection.
+Cursors are opaque, not page numbers. Export endpoints are unchanged.

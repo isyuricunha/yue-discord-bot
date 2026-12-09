@@ -23,9 +23,9 @@ export default function ExtrasPlaceholdersPage() {
   const mention_token = template_placeholders.all_template_placeholders.find((p) => p.key === '@user')?.token ?? '{@user}'
 
   return (
-    <div className="space-y-6">
+    <article className="lunar-reading-article space-y-6">
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Placeholders & variáveis</div>
+        <h1 className="lumen-page-title">Placeholders & variáveis</h1>
         <div className="mt-1 text-sm text-muted-foreground">
           Use placeholders para deixar mensagens dinâmicas (ex: mencionar o usuário, mostrar nível, etc.).
         </div>
@@ -33,7 +33,7 @@ export default function ExtrasPlaceholdersPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Como usar</div>
+          <h2 className="lunar-reading-heading">Como usar</h2>
           <div className="mt-1 text-sm text-muted-foreground">Coloque o placeholder dentro de chaves na sua mensagem.</div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -48,7 +48,7 @@ export default function ExtrasPlaceholdersPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Boas-vindas</div>
+          <h2 className="lunar-reading-heading">Boas-vindas</h2>
           <div className="mt-1 text-sm text-muted-foreground">
             Placeholders comuns para mensagens de entrada e saída.
           </div>
@@ -60,7 +60,7 @@ export default function ExtrasPlaceholdersPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">XP</div>
+          <h2 className="lunar-reading-heading">XP</h2>
           <div className="mt-1 text-sm text-muted-foreground">Placeholders para mensagens de level up e experiência.</div>
         </CardHeader>
         <CardContent>
@@ -70,7 +70,7 @@ export default function ExtrasPlaceholdersPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Moderação</div>
+          <h2 className="lunar-reading-heading">Moderação</h2>
           <div className="mt-1 text-sm text-muted-foreground">Placeholders para logs e avisos de punições.</div>
         </CardHeader>
         <CardContent>
@@ -80,13 +80,13 @@ export default function ExtrasPlaceholdersPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Lista completa</div>
+          <h2 className="lunar-reading-heading">Lista completa</h2>
           <div className="mt-1 text-sm text-muted-foreground">Todos os placeholders suportados atualmente.</div>
         </CardHeader>
         <CardContent>
           {placeholder_list({ placeholders: template_placeholders.all_template_placeholders })}
         </CardContent>
       </Card>
-    </div>
+    </article>
   )
 }

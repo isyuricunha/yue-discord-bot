@@ -130,46 +130,27 @@ async function endPoll(messageId: string) {
   return updatedPoll;
 }
 
-async function sendPollExpirationNotification(
-  client: { channels: { fetch: (id: string) => Promise<unknown> } },
-  pollData: {
-    id: string;
-    channelId: string;
-    question: string;
-    options: poll_option[];
-  }
-): Promise<boolean> {
-  try {
-    const channel = await client.channels.fetch(pollData.channelId);
-    if (!channel || typeof channel !== 'object' || !('send' in channel)) {
-      logger.warn({ channelId: pollData.channelId }, 'Channel not found or not text-based for poll expiration');
-      return false;
-    }
+const percentFormat = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 1, maximumFractionDigits: 1,
+})
 
-    const options = pollData.options as poll_option[];
-    const totalVotes = options.reduce((sum, opt) => sum + opt.votes, 0);
-    
-    // Find the winner(s)
-    const maxVotes = Math.max(...options.map(o => o.votes));
-    const winners = options.filter(o => o.votes === maxVotes);
-    
-    let winnerText: string;
-    if (totalVotes === 0) {
-      winnerText = 'Sem votos';
-    } else if (winners.length === 1) {
-      winnerText = `${winners[0].text} com ${winners[0].votes} voto${winners[0].votes !== 1 ? 's' : ''}`;
-    } else {
-      winnerText = winners.map(w => `${w.text} (${w.votes} votos)`).join(', ');
-    }
+function voteLabel(votes: number) {
+  return `${votes} ${votes === 1 ? 'voto' : 'votos'}`
+}
 
-    const message = { content: `📊 A enquete "${pollData.question}" acabou!\n🏆 Vencedor: ${winnerText}` };
+function buildPollExpirationNotification(poll: { question: string; options: poll_option[] }) {
+  const total = poll.options.reduce((sum, option) => sum + option.votes, 0)
+  const mostVotes = Math.max(...poll.options.map(option => option.votes))
+  const winners = poll.options.filter(option => option.votes === mostVotes)
+  const label = total === 0 ? 'Sem votos' : winners.length === 1
+    ? `${winners[0]!.text} com ${voteLabel(winners[0]!.votes)}`
+    : winners.map(winner => `${winner.text} (${voteLabel(winner.votes)})`).join(', ')
+  const message = `📊 A enquete "${poll.question}" acabou!\n🏆 ${winners.length > 1 && total > 0 ? 'Empate' : 'Resultado'}: ${label}`
+  return message.length > 2000 ? `${message.slice(0, 1999)}…` : message
+}
 
-    await (channel as { send: (msg: { content: string }) => Promise<unknown> }).send(message);
-    return true;
-  } catch (error) {
-    logger.error({ err: safe_error_details(error), pollId: pollData.id }, 'Failed to send poll expiration notification');
-    return false;
-  }
+function formatPollDeadline(endsAt: Date): string {
+  return `<t:${Math.floor(endsAt.getTime() / 1000)}:F>`
 }
 
 function buildPollResultsEmbed(poll: {
@@ -185,9 +166,9 @@ function buildPollResultsEmbed(poll: {
 
   const optionsText = options
     .map(opt => {
-      const percentage = totalVotes > 0 ? ((opt.votes / totalVotes) * 100).toFixed(1) : '0.0';
+      const percentage = percentFormat.format(totalVotes > 0 ? (opt.votes / totalVotes) * 100 : 0);
       const bar = '█'.repeat(Math.round((opt.votes / (totalVotes || 1)) * 10));
-      return `**${opt.id + 1}.** ${opt.text}\n   ${bar} ${opt.votes} votes (${percentage}%)`;
+      return `**${opt.id + 1}.** ${opt.text}\n   ${bar} ${voteLabel(opt.votes)} (${percentage}%)`;
     })
     .join('\n\n');
 
@@ -198,9 +179,13 @@ function buildPollResultsEmbed(poll: {
     .setFooter({
       text: poll.ended
         ? 'Votação encerrada'
-        : `Votação ativa • Ends: ${poll.endsAt.toLocaleString('pt-BR')}`,
+        : 'Votação ativa',
     })
     .setTimestamp(poll.createdAt);
+
+  if (!poll.ended) {
+    embed.addFields({ name: 'Encerra em', value: formatPollDeadline(poll.endsAt) })
+  }
 
   return embed;
 }
@@ -305,8 +290,9 @@ export const pollService = {
   removeVote,
   endPoll,
   buildPollResultsEmbed,
+  formatPollDeadline,
   handlePollReactionAdd,
   handlePollReactionRemove,
   updatePollMessage,
-  sendPollExpirationNotification,
+  buildPollExpirationNotification,
 };

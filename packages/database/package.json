@@ -15,6 +15,7 @@
     "build": "pnpm db:generate && tsc -b --force",
     "clean": "rm -rf dist tsconfig.tsbuildinfo",
     "lint": "eslint \"src/**/*.{ts,tsx}\" \"scripts/**/*.{js,cjs}\"",
+    "test": "node --test \"tests/**/*.test.cjs\"",
     "type-check": "pnpm db:generate && tsc --noEmit"
   },
   "dependencies": {

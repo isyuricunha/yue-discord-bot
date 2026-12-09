@@ -2,7 +2,7 @@ import { SlashCommandBuilder, ChannelType, PermissionFlagsBits, EmbedBuilder, Co
 import type { ChatInputCommandInteraction, GuildTextBasedChannel } from 'discord.js';
 import type { Command } from '../index';
 
-import { parseDurationMs } from '@yuebot/shared';
+import { parseDurationExpiry } from '@yuebot/shared';
 
 import { pollService } from '../../services/poll.service';
 import { safe_defer_ephemeral, safe_reply_ephemeral } from '../../utils/interaction';
@@ -95,12 +95,12 @@ export const pollCommand: Command = {
 
     let endsAt: Date;
     if (duracao) {
-      const durationMs = parseDurationMs(duracao);
-      if (!durationMs) {
+      const expiry = parseDurationExpiry(duracao);
+      if (!expiry) {
         await safe_reply_ephemeral(interaction, { content: '❌ Formato de duração inválido. Use: 1h, 30m, 7d, etc.' });
         return;
       }
-      endsAt = new Date(Date.now() + durationMs);
+      endsAt = expiry;
     } else {
       endsAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     }
@@ -120,13 +120,9 @@ export const pollCommand: Command = {
       .setDescription(optionsText)
       .setColor(Colors.Blue)
       .setFooter({
-        text: `Votação ${multiplo ? '(múltipla)' : '(única)'} • Ends: ${endsAt.toLocaleString('pt-BR', {
-          day: '2-digit',
-          month: '2-digit',
-          hour: '2-digit',
-          minute: '2-digit',
-        })}`,
+        text: `Votação ${multiplo ? '(múltipla)' : '(única)'}`,
       })
+      .addFields({ name: 'Encerra em', value: pollService.formatPollDeadline(endsAt) })
       .setTimestamp();
 
     try {

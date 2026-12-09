@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '../../lib/cn'
 
-// Semantic colors from YuTheme: each module gets its own identity without
+// Semantic colors from Luminous: each module gets its own identity without
 // becoming a rainbow. Gold is the default for general-purpose pages.
 type semantic_color = 'gold' | 'cyan' | 'green' | 'red' | 'purple' | 'blue'
 
@@ -25,17 +25,17 @@ interface PageHeaderProps {
 
 export function PageHeader({ icon: Icon, title, description, color = 'gold', children, className }: PageHeaderProps) {
     return (
-        <div className={cn('flex flex-wrap items-center justify-between gap-3 sm:gap-4', className)}>
-            <div className="flex min-w-0 items-center gap-3">
+        <div className={cn('lumen-page-header flex flex-wrap items-center justify-between gap-3 sm:gap-4', className)}>
+            <div className="flex min-w-0 items-start gap-4">
                 <span className={cn(
-                    'grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-border/80 bg-surface-raised shadow-innerBorder',
+                    'grid h-10 w-10 shrink-0 place-items-center rounded-full border border-border/80',
                     semantic_icon_classes[color]
                 )}>
                     <Icon className="h-5 w-5 shrink-0" />
                 </span>
                 <div className="min-w-0">
-                    <div className="truncate text-xl font-semibold tracking-tight text-foreground">{title}</div>
-                    <div className="truncate text-sm text-muted-foreground">{description}</div>
+                    <h1 className="lumen-page-title text-foreground">{title}</h1>
+                    <div className="mt-2 text-sm text-muted-foreground">{description}</div>
                 </div>
             </div>
             {children}

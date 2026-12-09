@@ -1,5 +1,5 @@
 import { cn } from '../../lib/cn'
-import { Card, CardContent } from './card'
+import { AlertTriangle } from 'lucide-react'
 import { Button } from './button'
 
 type error_state_props = {
@@ -18,8 +18,10 @@ export function ErrorState({
   className,
 }: error_state_props) {
   return (
-    <Card className={className}>
-      <CardContent className={cn('p-6 text-center space-y-3')}>
+    <section role="alert" className={cn("lunar-error",className)}>
+      <div className='lunar-error-body'>
+        <AlertTriangle className='h-6 w-6 shrink-0 text-danger' aria-hidden='true'/>
+        <div className='min-w-0 space-y-2'>
         <div className="text-base font-semibold">{title}</div>
         {description && <div className="text-sm text-muted-foreground">{description}</div>}
         {onAction && (
@@ -29,7 +31,7 @@ export function ErrorState({
             </Button>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div></div>
+    </section>
   )
 }

@@ -1,5 +1,5 @@
-const color = (name) => `rgb(var(--yu-rgb-${name}) / <alpha-value>)`
-const soft = (name, alpha = '0.18') => `rgb(var(--yu-rgb-${name}) / ${alpha})`
+const color = (name) => `rgb(var(--lumen-rgb-${name}) / <alpha-value>)`
+const soft = (name, alpha = '0.18') => `rgb(var(--lumen-rgb-${name}) / ${alpha})`
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -61,8 +61,8 @@ export default {
           soft: soft('danger'),
         },
         warning: {
-          DEFAULT: color('accent'),
-          soft: soft('accent'),
+          DEFAULT: color('warning'),
+          soft: soft('warning'),
         },
         'muted-foreground': color('muted'),
         muted: {
@@ -71,18 +71,18 @@ export default {
         },
       },
       borderRadius: {
-        xs: 'var(--yu-radius-xs)',
-        sm: 'var(--yu-radius-sm)',
-        md: 'var(--yu-radius-md)',
-        lg: 'var(--yu-radius-lg)',
-        xl: 'var(--yu-radius-card)',
-        '2xl': 'var(--yu-radius-xl)',
-        '3xl': 'var(--yu-radius-2xl)',
-        button: 'var(--yu-radius-button)',
-        input: 'var(--yu-radius-input)',
-        card: 'var(--yu-radius-card)',
-        modal: 'var(--yu-radius-modal)',
-        popover: 'var(--yu-radius-popover)',
+        xs: 'var(--lumen-radius-xs)',
+        sm: 'var(--lumen-radius-sm)',
+        md: 'var(--lumen-radius-md)',
+        lg: 'var(--lumen-radius-lg)',
+        xl: 'var(--lumen-radius-card)',
+        '2xl': 'var(--lumen-radius-xl)',
+        '3xl': 'var(--lumen-radius-2xl)',
+        button: 'var(--lumen-radius-button)',
+        input: 'var(--lumen-radius-input)',
+        card: 'var(--lumen-radius-card)',
+        modal: 'var(--lumen-radius-modal)',
+        popover: 'var(--lumen-radius-popover)',
       },
       keyframes: {
         fadeIn: {

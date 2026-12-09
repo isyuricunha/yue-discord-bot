@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { cn } from '../../lib/cn'
-import { Card, CardContent } from './card'
+import { Inbox } from 'lucide-react'
 import { Button } from './button'
 
 type empty_state_action = {
@@ -31,18 +31,18 @@ export function EmptyState({
   compact = false
 }: empty_state_props) {
   return (
-    <Card className={cn('overflow-hidden', className)}>
-      <CardContent className={cn(
+    <section className={cn('lunar-empty', className)}>
+      <div className={cn(
         'flex flex-col items-center text-center',
         compact ? 'p-6' : 'p-8'
       )}>
-        {icon && (
+        {(
           <div className={cn(
             'grid place-items-center rounded-full bg-surface/60',
             compact ? 'h-12 w-12 mb-3' : 'h-16 w-16 mb-4',
             iconClassName
           )}>
-            {icon}
+            {icon ?? <Inbox aria-hidden="true" className="h-6 w-6"/>}
           </div>
         )}
 
@@ -87,7 +87,7 @@ export function EmptyState({
             )}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }

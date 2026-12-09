@@ -25,13 +25,13 @@ type button_props = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 }
 
 const base =
-  'relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border font-medium transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 text-center leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 focus-visible:border-accent/60 disabled:pointer-events-none disabled:opacity-55'
+  'relative inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-button border font-medium transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-150 text-center leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/35 focus-visible:border-accent/60 disabled:pointer-events-none disabled:opacity-55'
 
 const variants: Record<button_variant, string> = {
   solid:
-    'border-accent/40 bg-accent text-accent-foreground shadow-yellowGlow hover:bg-accent-hover active:bg-accent-active active:translate-y-px',
+    'border-accent/40 bg-accent text-accent-foreground  hover:bg-accent-hover active:bg-accent-active active:translate-y-px',
   outline:
-    'border-border/80 bg-surface-raised text-foreground shadow-innerBorder hover:border-accent/45 hover:bg-surface-hover',
+    'border-border/80 bg-transparent text-foreground hover:border-accent/45 hover:bg-surface-hover',
   ghost: 'border-transparent bg-transparent text-foreground hover:bg-surface-hover',
 }
 
@@ -71,7 +71,7 @@ export const Button = React.forwardRef<HTMLButtonElement, button_props>(
             />
           </span>
         )}
-        <span className={cn('inline-flex items-center justify-center leading-none transition-opacity duration-200', isLoading && 'opacity-0')}>
+        <span className={cn('inline-flex items-center justify-center gap-2 leading-none transition-opacity duration-200', isLoading && 'opacity-0')}>
           {children}
         </span>
       </button>

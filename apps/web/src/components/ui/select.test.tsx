@@ -14,7 +14,7 @@ test('select exposes form field errors through its visible interactive control',
 test('select keyboard navigation skips disabled options and commits the highlighted value',()=>{
  const changed=vi.fn()
  render(<Select aria-label="Canal" defaultValue="a" onValueChange={changed}><option value="a">A</option><option value="b" disabled>B</option><option value="c">C</option></Select>)
- const button=screen.getByRole('button',{name:'Canal'})
+ const button=screen.getByRole('button',{name:'Canal A'})
  fireEvent.keyDown(button,{key:'ArrowDown'})
  expect(screen.getByRole('listbox')).toBeInTheDocument()
  expect(screen.getByRole('option',{name:'A'})).toHaveFocus()
@@ -29,7 +29,7 @@ test('select keyboard navigation skips disabled options and commits the highligh
 test('searchable select supports arrow selection after filtering',()=>{
  const changed=vi.fn()
  render(<Select aria-label="Canal" onValueChange={changed}>{['Alpha','Beta','Gamma','Delta','Epsilon','Zeta'].map(value=><option key={value} value={value}>{value}</option>)}</Select>)
- fireEvent.click(screen.getByRole('button',{name:'Canal'}))
+ fireEvent.click(screen.getByRole('button',{name:'Canal Alpha'}))
  const search=screen.getByRole('combobox',{name:'Pesquisar opções'})
  fireEvent.change(search,{target:{value:'gamma'}})
  fireEvent.keyDown(search,{key:'ArrowDown'})

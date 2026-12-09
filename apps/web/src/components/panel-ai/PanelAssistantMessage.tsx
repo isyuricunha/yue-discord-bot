@@ -6,7 +6,7 @@ import { cn } from '../../lib/cn'
 import { queryClient } from '../../lib/query-client'
 import { toast_error, toast_success } from '../../store/toast'
 import { Button } from '../ui/button'
-import { DotMatrix } from '../ui/DotMatrix'
+import { SignalPulse } from '../ui/SignalPulse'
 import { PanelAssistantMarkdown } from './PanelAssistantMarkdown'
 import { apply_panel_ai_prefill_action } from './prefill'
 import { resolvePanelAiPageContext } from './resolvePageKey'
@@ -242,7 +242,7 @@ export function PanelAssistantMessage({
         </span>
         <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <span>Ella está pensando</span>
-          <DotMatrix agent aria-label="Pensando" />
+          <SignalPulse agent aria-label="Pensando" />
         </div>
       </div>
     )

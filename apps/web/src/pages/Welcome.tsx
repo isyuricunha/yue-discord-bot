@@ -1,3 +1,4 @@
+import { SectionIndex } from '../components/ui/section_index'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -164,9 +165,9 @@ export default function WelcomePage() {
   })
 
   return (
-    <ModuleLayout maxWidth="4xl">
+    <ModuleLayout maxWidth="7xl" className="lumen-workspace lumen-studio">
       <PageHeader
-        icon={Save}
+        icon={Eye}
         title="Boas-vindas"
         description="Mensagens e canais automáticos"
       >
@@ -201,10 +202,13 @@ export default function WelcomePage() {
         />
       )}
 
+      <SectionIndex sections={[{ id: "lumen-welcome-channels", label: "Canais" }, { id: "lumen-welcome-messages", label: "Mensagens" }, ...(show_preview ? [{ id: "lumen-welcome-preview", label: "Visualização" }] : [])]} />
+
+      <div className={show_preview ? "lumen-preview-studio lunar-welcome-studio" : "lunar-welcome-editor"}>
       <Card>
         <CardContent className="space-y-6 p-6">
           <div>
-            <div className="text-sm font-semibold">Canais</div>
+            <h2 id="lumen-welcome-channels" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Canais</h2>
             <div className="mt-4 grid grid-cols-1 gap-6 md:grid-cols-2">
               <div>
                 <div className="text-sm font-medium">Canal de boas-vindas</div>
@@ -251,7 +255,7 @@ export default function WelcomePage() {
           </div>
 
           <div className="border-t border-border/80 pt-6">
-            <div className="text-sm font-semibold">Mensagens</div>
+            <h2 id="lumen-welcome-messages" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Mensagens</h2>
             <div className="mt-4 grid grid-cols-1 gap-6">
               {is_config_loading ? (
                 <>
@@ -319,10 +323,10 @@ export default function WelcomePage() {
 
       {/* Preview Section */}
       {show_preview && (
-        <Card className="border-accent/40 bg-accent/5">
+        <Card className="lumen-preview-pane lunar-discord-preview border-accent/40 bg-accent/5">
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <div className="text-sm font-semibold">Visualização</div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="lumen-welcome-preview" tabIndex={-1} className="lumen-section-heading lumen-section-target">Visualização</h2>
               <div className="flex gap-1">
                 <Button
                   variant={preview_type === 'welcome' ? 'solid' : 'outline'}
@@ -348,11 +352,7 @@ export default function WelcomePage() {
               <div className="rounded-lg border border-border/60 bg-background/80 p-4">
                 {/* User info in preview */}
                 <div className="mb-3 flex items-center gap-3 border-b border-border/40 pb-3">
-                  <img
-                    src={preview_user.avatarUrl}
-                    alt={preview_user.username}
-                    className="h-12 w-12 rounded-full"
-                  />
+                  <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-surface-raised font-semibold text-accent">N</span>
                   <div>
                     <div className="font-semibold">{preview_user.username}</div>
                     <div className="text-xs text-muted-foreground">
@@ -371,8 +371,8 @@ export default function WelcomePage() {
                   <div
                     className="rounded-lg border border-border/60 p-3"
                     style={{
-                      backgroundColor: 'var(--card)',
-                      borderColor: 'var(--border)',
+                      backgroundColor: 'var(--lumen-bg-surface-2)',
+                      borderColor: 'var(--lumen-border-default)',
                     }}
                   >
                     {preview_rendered.embeds[0].author && (
@@ -448,6 +448,7 @@ export default function WelcomePage() {
           </div>
         </CardContent>
       </Card>
+      </div>
     </ModuleLayout>
   )
 }

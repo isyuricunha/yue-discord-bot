@@ -3,10 +3,10 @@ import { BackLink, faq_item } from './components'
 
 export default function ExtrasBanAppealPage() {
   return (
-    <div className="space-y-6">
+    <article className="lunar-reading-article space-y-6">
       <BackLink />
       <div>
-        <div className="text-2xl font-semibold tracking-tight">Apelo de ban</div>
+        <h1 className="lumen-page-title">Apelo de ban</h1>
         <div className="mt-1 text-sm text-muted-foreground">
           Informações e regras sobre pedidos de revisão relacionados ao uso da Yue.
         </div>
@@ -14,7 +14,7 @@ export default function ExtrasBanAppealPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">O que é um apelo?</div>
+          <h2 className="lunar-reading-heading">O que é um apelo?</h2>
           <div className="mt-1 text-sm text-muted-foreground">Um apelo é um pedido de revisão de uma punição.</div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -29,7 +29,7 @@ export default function ExtrasBanAppealPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Regras básicas</div>
+          <h2 className="lunar-reading-heading">Regras básicas</h2>
           <div className="mt-1 text-sm text-muted-foreground">Para manter o processo justo e eficiente.</div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -52,7 +52,7 @@ export default function ExtrasBanAppealPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Quando vale a pena apelar?</div>
+          <h2 className="lunar-reading-heading">Quando vale a pena apelar?</h2>
           <div className="mt-1 text-sm text-muted-foreground">Exemplos típicos onde o apelo faz sentido.</div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -79,7 +79,7 @@ export default function ExtrasBanAppealPage() {
 
       <Card>
         <CardHeader>
-          <div className="text-base font-semibold">Casos geralmente não elegíveis</div>
+          <h2 className="lunar-reading-heading">Casos geralmente não elegíveis</h2>
           <div className="mt-1 text-sm text-muted-foreground">Situações que normalmente resultam em recusa.</div>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -111,6 +111,6 @@ export default function ExtrasBanAppealPage() {
           })}
         </CardContent>
       </Card>
-    </div>
+    </article>
   )
 }

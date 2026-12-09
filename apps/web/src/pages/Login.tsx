@@ -5,52 +5,32 @@ import { Users, Server, ExternalLink, Info } from 'lucide-react'
 
 import { getApiUrl, getDiscordClientId } from '../env'
 import { Button, StatCard, Card, CardContent } from '../components/ui'
-import { Starfield } from '../components/ui/Starfield'
+import { AmbientLight } from '../components/ui/AmbientLight'
 import { Seo } from '../components/seo/seo'
 import { useBotStats } from '../hooks/useBotStats'
 import { formatNumber } from '../lib/format_number'
-import { toast_error } from '../store/toast'
+import { discordInviteUrl } from '../lib/discord_invite'
 
 export default function LoginPage() {
   const { stats, loading: statsLoading, error: statsError } = useBotStats()
   const [isLoginLoading, setIsLoginLoading] = useState(false)
 
   const API_URL = useMemo(() => getApiUrl(), [])
-  const inviteLink = useMemo(() => {
-    const clientId = getDiscordClientId()
-    return clientId
-      ? `https://discord.com/oauth2/authorize?client_id=${clientId}&scope=bot&permissions=8`
-      : null
-  }, [])
+  const inviteLink = discordInviteUrl(getDiscordClientId())
 
   const handleLogin = useCallback(() => {
-    if (!API_URL) {
-      toast_error('URL de autenticação não disponível')
-      return
-    }
     setIsLoginLoading(true)
     window.location.href = `${API_URL}/api/auth/login`
   }, [API_URL])
-
-  const handleInvite = useCallback(() => {
-    if (inviteLink) {
-      const newWindow = window.open(inviteLink, '_blank', 'noopener,noreferrer')
-      if (!newWindow) {
-        toast_error('Permita popups para abrir o convite do bot')
-        void navigator.clipboard.writeText(inviteLink)
-        toast_error('Link copiado para área de transferência!')
-      }
-    }
-  }, [inviteLink])
 
   const hasVersion = Boolean(stats?.version)
 
   return (
     <>
       <Seo />
-      <div data-theme="yudark" className="relative flex min-h-screen flex-col overflow-x-clip bg-canvas">
+      <div data-theme="luminous" className="relative flex min-h-screen flex-col overflow-x-clip bg-canvas">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
-          <Starfield />
+          <AmbientLight />
         </div>
         <div className="relative z-10 flex min-h-screen flex-col">
           {/* Header com logo e navegação */}
@@ -84,17 +64,18 @@ export default function LoginPage() {
 
           {/* Conteúdo principal */}
           <main className="flex flex-1 items-center justify-center px-4 py-8">
-            <div className="w-full max-w-md">
+            <div className="lumen-login-grid">
               {/* Logo e tagline */}
-              <div className="text-center mb-8 animate-fadeIn">
-                <div className="mx-auto mb-4 grid h-16 w-16 place-items-center rounded-2xl border border-border/80 bg-surface-raised shadow-innerBorder">
+              <div className="lumen-login-hero">
+                <div className="hidden">
                   <img src="/icon-192.png" alt="Yue Bot" className="h-10 w-10 rounded-xl" />
                 </div>
-                <h1 className="text-3xl font-semibold tracking-tight text-foreground mb-1">
-                  Yue Bot
+                <span className="lumen-login-mark" aria-hidden="true" />
+                <h1 className="lumen-login-title text-foreground mb-4">
+                  Yue.
                 </h1>
                 <p className="text-sm text-muted-foreground">
-                  Gerencie seu servidor com excelência
+                  Seu servidor, em uma nova perspectiva.
                 </p>
                 {hasVersion && (
                   <div className="mt-2 inline-flex items-center gap-1 rounded-full border border-border/60 bg-surface/40 px-2.5 py-0.5 text-xs text-muted-foreground">
@@ -104,6 +85,7 @@ export default function LoginPage() {
                 )}
               </div>
 
+              <div className="min-w-0">
               {/* Stats cards */}
               <div
                 className="grid grid-cols-2 gap-3 mb-6 animate-fadeIn"
@@ -152,7 +134,7 @@ export default function LoginPage() {
                     size="lg"
                     className="w-full gap-2"
                     isLoading={isLoginLoading}
-                    disabled={isLoginLoading || !API_URL}
+                    disabled={isLoginLoading}
                     aria-label="Entrar com Discord para acessar o painel de controle"
                   >
                     <span className="flex items-center gap-2">
@@ -174,16 +156,16 @@ export default function LoginPage() {
                   </div>
 
                   {inviteLink && (
-                    <Button
-                      onClick={handleInvite}
-                      size="lg"
-                      variant="outline"
-                      className="w-full border-accent/30 text-foreground transition-colors hover:border-accent/50 hover:bg-accent/10"
-                      aria-label="Convidar o Yue Bot para o seu servidor Discord"
+                    <a
+                      href={inviteLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-button border border-accent/30 text-sm font-medium text-foreground transition-colors hover:border-accent/50 hover:bg-accent/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                      aria-label="Convidar Bot para o seu servidor Discord"
                     >
-                      <ExternalLink className="h-4 w-4 mr-2" aria-hidden="true" />
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
                       <span>Convidar Bot</span>
-                    </Button>
+                    </a>
                   )}
 
                   <p className="mt-4 text-center text-xs text-muted-foreground/70">
@@ -248,6 +230,7 @@ export default function LoginPage() {
                   Privacidade
                 </NavLink>
               </nav>
+              </div>
             </div>
           </main>
         </div>

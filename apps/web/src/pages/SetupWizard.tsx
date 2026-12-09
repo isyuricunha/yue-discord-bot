@@ -1,3 +1,4 @@
+import { WizardSteps } from '../components/ui/wizard_steps'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -491,15 +492,15 @@ export default function SetupWizardPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="lumen-workspace lumen-studio mx-auto w-full max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}`)} className="h-11 lg:h-10">
+          <Button aria-label="Voltar" variant="ghost" size="sm" onClick={() => navigate(`/guild/${guildId}`)} className="h-11 lg:h-10">
             <ArrowLeft className="h-4 w-4" />
             <span className="hidden sm:inline">Voltar</span>
           </Button>
           <div>
-            <div className="text-xl font-semibold tracking-tight">Setup Wizard</div>
+            <h1 className="lumen-page-title text-foreground">Setup Wizard</h1>
             <div className="text-sm text-muted-foreground">Configuração guiada da guild</div>
           </div>
         </div>
@@ -509,20 +510,7 @@ export default function SetupWizardPage() {
         </div>
       </div>
 
-      <Card className="border-accent/20">
-        <CardContent className="p-6">
-          <div className="flex items-center justify-between">
-            <div className="text-sm font-medium">Progresso</div>
-            <div className="text-sm text-muted-foreground">{Math.round((step / total_steps) * 100)}%</div>
-          </div>
-          <div className="mt-3 h-2 w-full rounded-full bg-surface/70">
-            <div
-              className="h-2 rounded-full bg-accent transition-all duration-300"
-              style={{ width: `${(step / total_steps) * 100}%` }}
-            />
-          </div>
-        </CardContent>
-      </Card>
+      <WizardSteps step={step} steps={["Tickets", "Boas-vindas", "AutoMod", "Autorole", "Experiência", "Conclusão"]} />
 
       {(is_channels_error ||
         is_roles_error ||

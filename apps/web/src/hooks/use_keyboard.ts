@@ -13,7 +13,7 @@ interface shortcut_map {
   [key: string]: shortcut_handler
 }
 
-export function useKeyboardShortcuts() {
+export function useKeyboardShortcuts(enabled = true) {
   const navigate = useNavigate()
   const { guildId } = useParams()
   const location = useLocation()
@@ -36,6 +36,7 @@ export function useKeyboardShortcuts() {
   }, [navigate, guildId])
 
   useEffect(() => {
+    if (!enabled) return
     const shortcuts: shortcut_map = {
       // Escape to go back (when not on input/textarea)
       Escape: (e) => {
@@ -69,6 +70,7 @@ export function useKeyboardShortcuts() {
     let bufferTimeout: ReturnType<typeof setTimeout> | null = null
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         toggleCommandPalette()
@@ -112,5 +114,5 @@ export function useKeyboardShortcuts() {
       window.removeEventListener('keydown', handleKeyDown)
       if (bufferTimeout) clearTimeout(bufferTimeout)
     }
-  }, [goBack, goToDashboard, goToGuild, location.pathname, guildId, toggleCommandPalette])
+  }, [enabled, goBack, goToDashboard, goToGuild, location.pathname, guildId, toggleCommandPalette])
 }

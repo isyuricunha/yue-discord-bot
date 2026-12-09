@@ -29,8 +29,8 @@ export function UserDisplay({ userId, username, className }: user_display_props)
   }, [userId])
 
   return (
-    <span className={cn('inline-flex min-w-0 items-center gap-1', className)}>
-      <span className={cn('min-w-0 truncate font-medium', !resolved && 'font-mono text-xs')}>
+    <span className={cn('inline-flex min-w-0 max-w-full items-center gap-1', className)}>
+      <span title={display_name} className={cn('min-w-0 truncate font-medium', !resolved && 'font-mono text-xs')}>
         {display_name}
       </span>
       {!resolved && <span className="shrink-0 text-[11px] text-muted-foreground/70">(saiu)</span>}

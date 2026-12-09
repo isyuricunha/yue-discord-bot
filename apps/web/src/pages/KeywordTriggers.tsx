@@ -1,3 +1,4 @@
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -210,13 +211,13 @@ export default function KeywordTriggersPage() {
   const triggers = triggers_data?.triggers ?? []
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6">
+    <div className="lumen-workspace lumen-studio mx-auto w-full max-w-4xl space-y-6">
       <div className="flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10">
           <Radio className="h-5 w-5 text-accent" />
         </div>
         <div>
-          <div className="text-xl font-semibold tracking-tight">Gatilhos</div>
+          <h1 className="lumen-page-title text-foreground">Gatilhos</h1>
           <div className="text-sm text-muted-foreground">
             Auto-resposta com GIF ou imagem por palavra-chave
           </div>
@@ -224,102 +225,8 @@ export default function KeywordTriggersPage() {
       </div>
 
       {/* Add form */}
-      <Card className="border-accent/20">
-        <CardContent className="space-y-4 p-6">
-          <div className="text-sm font-semibold">Adicionar gatilho</div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <FormField label="Palavra-chave">
-              <Input
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="ex: bom dia"
-                maxLength={100}
-              />
-            </FormField>
-
-            <div>
-              <div className="mb-1.5 text-xs font-medium text-muted-foreground">
-                Canal (opcional)
-              </div>
-              {is_channels_loading ? (
-                <Skeleton className="h-11 w-full" />
-              ) : (
-                <Select value={channelId} onValueChange={setChannelId} aria-label="Canal (opcional)">
-                  <option value="">Todos os canais</option>
-                  {text_channels.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      #{c.name}
-                    </option>
-                  ))}
-                </Select>
-              )}
-            </div>
-          </div>
-
-          <FormField label="Mensagem (Texto)">
-            <Textarea
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="O que o bot deve dizer..."
-              className="resize-none"
-              rows={3}
-            />
-          </FormField>
-
-          <FormField
-            label="URL da mídia (opcional)"
-            error={url_error ?? undefined}
-            hint={url_error ? undefined : 'Domínios aceitos: tenor.com, giphy.com, imgur.com, cdn.discordapp.com, media.discordapp.net, ou qualquer URL com extensão .gif, .png, .jpg, .jpeg, .webp, .mp4'}
-          >
-            <Input
-              value={url}
-              onChange={(e) => handle_url_change(e.target.value)}
-              placeholder="https://media.tenor.com/..."
-            />
-          </FormField>
-
-          <div className="flex items-center justify-between rounded-xl border border-border/50 bg-surface/20 p-3">
-            <div className="space-y-0.5">
-              <div className="text-sm font-medium">Responder à mensagem</div>
-              <div className="text-xs text-muted-foreground">
-                Menciona quem ativou o gatilho ao enviar a mídia
-              </div>
-            </div>
-            <Switch checked={replyToUser} onCheckedChange={setReplyToUser} label="Mencionar o usuário que ativou o gatilho" />
-          </div>
-
-          {/* Preview */}
-          {url && !url_error && (
-            <div className="rounded-2xl border border-accent/20 bg-surface/40 p-4">
-              <div className="mb-2 text-xs font-medium text-muted-foreground">
-                Preview da mídia
-              </div>
-              <img
-                src={url}
-                alt="Preview"
-                className="max-h-48 rounded-xl object-contain"
-                onError={(e) => {
-                  ; (e.target as HTMLImageElement).style.display = 'none'
-                }}
-              />
-            </div>
-          )}
-
-          <div className="flex justify-end">
-            <Button
-              onClick={handle_submit}
-              isLoading={create_mutation.isPending}
-              disabled={!keyword.trim() || (!url.trim() && !content.trim()) || !!url_error}
-            >
-              <Plus className="h-4 w-4" />
-              <span>Adicionar</span>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Triggers list */}
+      <WorkspaceTabs label="Gatilhos" panels={[
+        { id: "list", label: "Gatilhos configurados", description: "Consulte, edite e remova as respostas cadastradas.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex items-center justify-between">
@@ -449,6 +356,104 @@ export default function KeywordTriggersPage() {
           )}
         </CardContent>
       </Card>
+        </>) },
+        { id: "create", label: "Novo gatilho", description: "Defina a palavra-chave e a resposta automática.", content: (<>
+      <Card className="border-accent/20">
+        <CardContent className="space-y-4 p-6">
+          <h2 id="lumen-keywordtriggers-create" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Adicionar gatilho</h2>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <FormField label="Palavra-chave">
+              <Input
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="ex: bom dia"
+                maxLength={100}
+              />
+            </FormField>
+
+            <div>
+              <div className="mb-1.5 text-xs font-medium text-muted-foreground">
+                Canal (opcional)
+              </div>
+              {is_channels_loading ? (
+                <Skeleton className="h-11 w-full" />
+              ) : (
+                <Select value={channelId} onValueChange={setChannelId} aria-label="Canal (opcional)">
+                  <option value="">Todos os canais</option>
+                  {text_channels.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      #{c.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </div>
+          </div>
+
+          <FormField label="Mensagem (Texto)">
+            <Textarea
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              placeholder="O que o bot deve dizer..."
+              className="resize-none"
+              rows={3}
+            />
+          </FormField>
+
+          <FormField
+            label="URL da mídia (opcional)"
+            error={url_error ?? undefined}
+            hint={url_error ? undefined : 'Domínios aceitos: tenor.com, giphy.com, imgur.com, cdn.discordapp.com, media.discordapp.net, ou qualquer URL com extensão .gif, .png, .jpg, .jpeg, .webp, .mp4'}
+          >
+            <Input
+              value={url}
+              onChange={(e) => handle_url_change(e.target.value)}
+              placeholder="https://media.tenor.com/..."
+            />
+          </FormField>
+
+          <div className="flex items-center justify-between rounded-xl border border-border/50 bg-surface/20 p-3">
+            <div className="space-y-0.5">
+              <div className="text-sm font-medium">Responder à mensagem</div>
+              <div className="text-xs text-muted-foreground">
+                Menciona quem ativou o gatilho ao enviar a mídia
+              </div>
+            </div>
+            <Switch checked={replyToUser} onCheckedChange={setReplyToUser} label="Mencionar o usuário que ativou o gatilho" />
+          </div>
+
+          {/* Preview */}
+          {url && !url_error && (
+            <div className="rounded-2xl border border-accent/20 bg-surface/40 p-4">
+              <div className="mb-2 text-xs font-medium text-muted-foreground">
+                Preview da mídia
+              </div>
+              <img
+                src={url}
+                alt="Preview"
+                className="max-h-48 rounded-xl object-contain"
+                onError={(e) => {
+                  ; (e.target as HTMLImageElement).style.display = 'none'
+                }}
+              />
+            </div>
+          )}
+
+          <div className="flex justify-end">
+            <Button
+              onClick={handle_submit}
+              isLoading={create_mutation.isPending}
+              disabled={!keyword.trim() || (!url.trim() && !content.trim()) || !!url_error}
+            >
+              <Plus className="h-4 w-4" />
+              <span>Adicionar</span>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+        </>) }
+      ]} />
 
       {/* Edit Modal */}
       {editing_trigger && (
@@ -460,7 +465,7 @@ export default function KeywordTriggersPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-trigger-title"
-            className="cursor-floating mx-4 w-full max-w-2xl"
+            className="lumen-floating mx-4 w-full max-w-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-border/50 px-6 py-4">

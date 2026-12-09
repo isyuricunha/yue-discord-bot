@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
 import { BrainCircuit, Plus, Save, X } from 'lucide-react'
@@ -7,8 +8,9 @@ import { BrainCircuit, Plus, Save, X } from 'lucide-react'
 import { getApiUrl } from '../env'
 import { Badge, Button, Card, CardContent, ErrorState, Input, Select, Skeleton, Switch, PageHeader, ModuleLayout } from '../components/ui'
 import { action_label, ai_level_label, type automod_action, type ai_moderation_level } from '../lib/automod'
-import { toast_error, toast_success } from '../store/toast'
-import { use_unsaved_changes_warning } from '../lib/use_unsaved_changes_warning'
+import { UnsavedChangesGuard } from '../components/layout/unsaved_changes_guard'
+import { useConfigDraft } from '../lib/use_config_draft'
+import { useGuildSettingsSave } from '../lib/use_guild_settings_save'
 
 const API_URL = getApiUrl()
 
@@ -30,19 +32,27 @@ type guild_config = {
   aiModerationThresholds?: Record<string, number>
 }
 
-type automod_config_response = {
-  success: boolean
-  config: {
-    muteRoleId: string | null
-    muteRoleIds?: string[]
+type automod_config_response = { success: boolean; config: guild_config }
 
-    aiModerationEnabled?: boolean
-    aiModerationAction?: string
-    aiModerationLevel?: string
-    aiModerationThresholds?: Record<string, number>
+const defaults = {
+  muteRoleIds: [] as string[],
+  aiModerationEnabled: false as boolean,
+  aiModerationAction: 'delete' as automod_action,
+  aiModerationLevel: 'medio' as ai_moderation_level,
+  aiModerationThresholds: {} as Record<string, number>,
+}
+type moderation_settings = typeof defaults
+
+function editableSettings(config: guild_config): moderation_settings {
+  const roleIds = (config.muteRoleIds ?? []).filter(Boolean)
+  return {
+    muteRoleIds: roleIds.length ? roleIds : config.muteRoleId ? [config.muteRoleId] : [],
+    aiModerationEnabled: Boolean(config.aiModerationEnabled),
+    aiModerationAction: (config.aiModerationAction as automod_action) ?? defaults.aiModerationAction,
+    aiModerationLevel: (config.aiModerationLevel as ai_moderation_level) ?? defaults.aiModerationLevel,
+    aiModerationThresholds: config.aiModerationThresholds ?? {},
   }
 }
-
 
 const openai_categories = [
   'harassment',
@@ -62,22 +72,22 @@ const openai_categories = [
 
 export default function ModerationPage() {
   const { guildId } = useParams()
-  const queryClient = useQueryClient()
 
+  const queryKey = ['automod-config', guildId] as const
   const {
     data: config_data,
     isLoading: is_config_loading,
     isError: is_config_error,
     refetch: refetch_config,
   } = useQuery({
-    queryKey: ['automod-config', guildId],
-    queryFn: async () => {
-      const response = await axios.get(`${API_URL}/api/guilds/${guildId}/automod-config`)
-      return response.data as automod_config_response
-    },
+    queryKey,
+    queryFn: async ({ signal }) => (await axios.get<automod_config_response>(`${API_URL}/api/guilds/${guildId}/automod-config`, { signal })).data,
   })
 
-  const config = (config_data?.config as guild_config | undefined) ?? undefined
+  const baseline = useMemo(() => config_data?.config ? editableSettings(config_data.config) : undefined, [config_data?.config])
+  const { config, setConfig, changes, hasChanges: has_changes, clearDraft } = useConfigDraft(baseline, defaults)
+  const { muteRoleIds: mute_role_ids, aiModerationEnabled: ai_enabled, aiModerationAction: ai_action,
+    aiModerationLevel: ai_level, aiModerationThresholds: ai_thresholds } = config
 
   const { data: roles_data, isLoading: is_roles_loading } = useQuery({
     queryKey: ['roles', guildId],
@@ -95,66 +105,10 @@ export default function ModerationPage() {
       .sort((a, b) => b.position - a.position)
   }, [roles_data])
 
-  const [mute_role_ids, set_mute_role_ids] = useState<string[]>([])
   const [mute_role_picker, set_mute_role_picker] = useState('')
-  const [ai_enabled, set_ai_enabled] = useState(false)
-  const [ai_action, set_ai_action] = useState<automod_action>('delete')
-  const [ai_level, set_ai_level] = useState<ai_moderation_level>('medio')
-  const [ai_thresholds, set_ai_thresholds] = useState<Record<string, number>>({})
-  const has_initialized = useRef(false)
-
-  const has_changes = useMemo(() => {
-    if (!config) return false
-
-    const initial_ids = (config.muteRoleIds ?? []).filter(Boolean)
-    const initial_mute_role_ids = initial_ids.length > 0 ? initial_ids : config.muteRoleId ? [config.muteRoleId] : []
-    const same_roles = JSON.stringify(initial_mute_role_ids.slice().sort()) === JSON.stringify(mute_role_ids.slice().sort())
-
-    const initial_ai_enabled = Boolean(config.aiModerationEnabled)
-    const initial_ai_action = (config.aiModerationAction as automod_action) ?? 'delete'
-    const initial_ai_level = (config.aiModerationLevel as ai_moderation_level) ?? 'medio'
-    const initial_thresholds = config.aiModerationThresholds ?? {}
-    const same_thresholds = JSON.stringify(initial_thresholds) === JSON.stringify(ai_thresholds)
-
-    return !(
-      same_roles &&
-      initial_ai_enabled === ai_enabled &&
-      initial_ai_action === ai_action &&
-      initial_ai_level === ai_level &&
-      same_thresholds
-    )
-  }, [
-    config,
-    mute_role_ids,
-    ai_enabled,
-    ai_action,
-    ai_level,
-    ai_thresholds,
-  ])
-
-  use_unsaved_changes_warning({
-    enabled: has_changes,
-    message: 'Você tem alterações pendentes. Deseja realmente sair desta página?',
-  })
-
-  useEffect(() => {
-    if (!config) return
-    if (has_initialized.current) return
-    has_initialized.current = true
-
-    const initial_ids = (config.muteRoleIds ?? []).filter(Boolean)
-    if (initial_ids.length > 0) {
-      set_mute_role_ids(initial_ids)
-    } else {
-      const legacy = config.muteRoleId ?? ''
-      set_mute_role_ids(legacy ? [legacy] : [])
-    }
-
-    set_ai_enabled(Boolean(config.aiModerationEnabled))
-    set_ai_action((config.aiModerationAction as automod_action) ?? 'delete')
-    set_ai_level((config.aiModerationLevel as ai_moderation_level) ?? 'medio')
-    set_ai_thresholds(config.aiModerationThresholds ?? {})
-  }, [config])
+  const set_ai_thresholds = (update: (current: Record<string, number>) => Record<string, number>) => {
+    setConfig(current => ({ ...current, aiModerationThresholds: update(current.aiModerationThresholds) }))
+  }
 
   const mute_roles = useMemo(() => {
     const by_id = new Map(available_roles.map((r) => [r.id, r]))
@@ -166,35 +120,20 @@ export default function ModerationPage() {
   const add_mute_role = (role_id: string) => {
     const trimmed = role_id.trim()
     if (!trimmed) return
-    set_mute_role_ids((prev) => (prev.includes(trimmed) ? prev : [...prev, trimmed]))
+    setConfig(current => current.muteRoleIds.includes(trimmed) ? current : { ...current, muteRoleIds: [...current.muteRoleIds, trimmed] })
     set_mute_role_picker('')
   }
 
   const remove_mute_role = (role_id: string) => {
-    set_mute_role_ids((prev) => prev.filter((id) => id !== role_id))
+    setConfig(current => ({ ...current, muteRoleIds: current.muteRoleIds.filter(id => id !== role_id) }))
   }
 
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      await axios.put(`${API_URL}/api/guilds/${guildId}/automod-config`, {
-        muteRoleIds: mute_role_ids,
-        aiModerationEnabled: ai_enabled,
-        aiModerationAction: ai_action,
-        aiModerationLevel: ai_level,
-        aiModerationThresholds: ai_thresholds,
-      })
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['automod-config', guildId] })
-      toast_success('Configurações salvas com sucesso!')
-    },
-    onError: (error: any) => {
-      toast_error(error.response?.data?.error || error.message || 'Erro ao salvar configurações')
-    },
-  })
-
+  const saveMutation = useGuildSettingsSave<automod_config_response, Partial<moderation_settings>>(
+    queryKey, `${API_URL}/api/guilds/${guildId}/automod-config`, clearDraft,
+  )
   return (
-    <ModuleLayout maxWidth="4xl">
+    <ModuleLayout maxWidth="4xl" className="lumen-workspace lumen-rules">
+      <UnsavedChangesGuard dirty={has_changes} saving={saveMutation.isPending} />
       <PageHeader
         icon={BrainCircuit}
         title="Moderação"
@@ -203,7 +142,7 @@ export default function ModerationPage() {
         <div className="flex items-center gap-2">
           {has_changes && <Badge>Alterações pendentes</Badge>}
           <Button
-            onClick={() => saveMutation.mutate()}
+            onClick={() => saveMutation.mutate(changes)}
             isLoading={saveMutation.isPending}
             disabled={is_config_loading || is_config_error || is_roles_loading || !has_changes}
             className="shrink-0"
@@ -222,10 +161,13 @@ export default function ModerationPage() {
         />
       )}
 
+      <fieldset className="contents" disabled={saveMutation.isPending}>
+      <WorkspaceTabs label="Moderação" panels={[
+        { id: "roles", label: "Cargos de moderação", description: "Defina os cargos sincronizados com o estado de timeout dos membros.", content: (<>
       <Card>
         <CardContent className="space-y-6 p-6">
           <div>
-            <div className="text-sm font-semibold">Cargos</div>
+            <h2 id="lumen-moderation-roles" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Cargos</h2>
             <div className="mt-4">
               <div className="text-sm font-medium">Cargos de mute</div>
               <div className="mt-2">
@@ -289,20 +231,21 @@ export default function ModerationPage() {
           </div>
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "ai", label: "Moderação por IA", description: "Configure a assistência automática e suas regras.", content: (<>
       <Card>
         <CardContent className="space-y-6 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <BrainCircuit className="h-5 w-5 text-accent" />
               <div>
-                <div className="text-sm font-semibold">Moderação por IA</div>
+                <h2 id="lumen-moderation-ai" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Moderação por IA</h2>
                 <div className="text-xs text-muted-foreground">Analisa texto e imagens automaticamente</div>
               </div>
             </div>
             <Switch
               checked={ai_enabled}
-              onCheckedChange={(checked) => set_ai_enabled(checked)}
+              onCheckedChange={(checked) => setConfig({ ...config, aiModerationEnabled: checked })}
               label="Habilitar"
               disabled={is_config_loading || is_config_error}
             />
@@ -314,7 +257,7 @@ export default function ModerationPage() {
                 <div>
                   <div className="text-sm font-medium">Ação</div>
                   <div className="mt-2">
-                    <Select value={ai_action} onValueChange={(value) => set_ai_action(value as automod_action)}>
+                    <Select value={ai_action} onValueChange={(value) => setConfig({ ...config, aiModerationAction: value as automod_action })}>
                       <option value="delete">Deletar</option>
                       <option value="warn">Avisar</option>
                       <option value="mute">Silenciar</option>
@@ -328,7 +271,7 @@ export default function ModerationPage() {
                 <div>
                   <div className="text-sm font-medium">Nível</div>
                   <div className="mt-2">
-                    <Select value={ai_level} onValueChange={(value) => set_ai_level(value as ai_moderation_level)}>
+                    <Select value={ai_level} onValueChange={(value) => setConfig({ ...config, aiModerationLevel: value as ai_moderation_level })}>
                       <option value="permissivo">{ai_level_label.permissivo}</option>
                       <option value="brando">{ai_level_label.brando}</option>
                       <option value="medio">{ai_level_label.medio}</option>
@@ -409,6 +352,9 @@ export default function ModerationPage() {
           </div>
         </CardContent>
       </Card>
+        </>) }
+      ]} />
+      </fieldset>
     </ModuleLayout>
   )
 }

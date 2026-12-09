@@ -146,7 +146,7 @@ export function createBotRuntime(): BotRuntime {
     await lifecycle.start_service('autorole scheduler', new AutoroleScheduler(client))
     await lifecycle.start_service('scheduled event scheduler', new ScheduledEventScheduler(client))
     await lifecycle.start_service('inventory expiration scheduler', new InventoryExpirationScheduler(client))
-    await lifecycle.start_service('poll expiration scheduler', new PollExpirationScheduler(client))
+    await lifecycle.start_service('poll expiration scheduler', new PollExpirationScheduler())
     await lifecycle.start_service('free game scheduler', new FreeGameScheduler(client))
     await lifecycle.start_service('support scheduler', new SupportScheduler(client))
     await lifecycle.start_service('support goal scheduler', new SupportGoalScheduler(client))

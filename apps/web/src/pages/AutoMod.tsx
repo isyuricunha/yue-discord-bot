@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { WorkspaceTabs } from '../components/ui/workspace_tabs'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
 import axios from 'axios'
 import {
@@ -21,8 +22,10 @@ import { normalize_link_domain } from '@yuebot/shared'
 
 import { getApiUrl } from '../env'
 import { Badge, Button, Card, CardContent, ErrorState, FormField, Input, Select, Skeleton, Switch, PageHeader, ModuleLayout } from '../components/ui'
-import { toast_error, toast_success } from '../store/toast'
-import { use_unsaved_changes_warning } from '../lib/use_unsaved_changes_warning'
+import { toast_error } from '../store/toast'
+import { UnsavedChangesGuard } from '../components/layout/unsaved_changes_guard'
+import { useConfigDraft } from '../lib/use_config_draft'
+import { useGuildSettingsSave } from '../lib/use_guild_settings_save'
 import { validate_timeout_duration } from '../lib/duration'
 import {
   action_label,
@@ -75,16 +78,22 @@ interface GuildConfig {
   aiModerationFallback?: boolean
 }
 
+type GuildConfigResponse = { success: boolean; config: Partial<GuildConfig> }
+const emptyConfig: Partial<GuildConfig> = {}
+
 export default function AutoModPage() {
   const { guildId } = useParams()
-  const queryClient = useQueryClient()
 
   const [newWord, setNewWord] = useState('')
   const [newWordAction, setNewWordAction] = useState('warn')
   const [newBlockedDomain, setNewBlockedDomain] = useState('')
   const [newTrustedDomain, setNewTrustedDomain] = useState('')
-  const [config, setConfig] = useState<Partial<GuildConfig>>({})
-  const initial_config_ref = useRef<Partial<GuildConfig> | null>(null)
+  const queryKey = ['automod-config', guildId] as const
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => (await axios.get<GuildConfigResponse>(`${API_URL}/api/guilds/${guildId}/automod-config`, { signal })).data,
+  })
+  const { config, setConfig, changes, hasChanges: has_changes, clearDraft } = useConfigDraft(data?.config, emptyConfig)
 
   const caps_action = String(config.capsAction ?? 'warn')
   const link_action = String(config.linkAction ?? 'delete')
@@ -102,71 +111,10 @@ export default function AutoModPage() {
       Boolean(link_no_role_timeout_validation.error))
   const link_protection_enabled = Boolean(config.linkFilterEnabled) || Boolean(config.linkNoRoleEnabled)
 
-  const {
-    isLoading,
-    isError,
-    refetch,
-  } = useQuery({
-    queryKey: ['automod-config', guildId],
-    queryFn: async () => {
-      const response = await axios.get(`${API_URL}/api/guilds/${guildId}/automod-config`)
-      const initialConfig = response.data.config || {
-        wordFilterEnabled: false,
-        bannedWords: [],
-        capsEnabled: false,
-        capsThreshold: 70,
-        capsMinLength: 10,
-        capsAction: 'warn',
-        linkFilterEnabled: false,
-        linkBlockAll: false,
-        bannedDomains: [],
-        allowedDomains: [],
-        linkAction: 'delete',
-        linkTimeoutDuration: '5m',
-        linkNoRoleEnabled: false,
-        linkNoRoleAction: 'mute',
-        linkNoRoleTimeoutDuration: '10m',
-        linkNotifyEnabled: true,
-        aiModerationEnabled: false,
-        aiModerationAction: 'delete',
-        aiModerationLevel: 'medio',
-      }
 
-      if (!initial_config_ref.current) {
-        initial_config_ref.current = initialConfig
-      }
-      setConfig(initialConfig)
-      return response.data
-    },
-  })
-
-  const has_changes = useMemo(() => {
-    const initial = initial_config_ref.current
-    if (!initial) return false
-
-    return JSON.stringify(initial) !== JSON.stringify(config)
-  }, [config])
-
-  use_unsaved_changes_warning({
-    enabled: has_changes,
-    message: 'Você tem alterações pendentes. Deseja realmente sair desta página?',
-  })
-
-  const mutation = useMutation({
-    mutationFn: async (data: Partial<GuildConfig>) => {
-      await axios.put(`${API_URL}/api/guilds/${guildId}/automod-config`, data)
-    },
-    onSuccess: (_data, variables) => {
-      initial_config_ref.current = variables
-      setConfig(variables)
-      queryClient.invalidateQueries({ queryKey: ['automod-config', guildId] })
-      toast_success('Configurações salvas com sucesso!')
-    },
-    onError: (error: any) => {
-      toast_error(error.response?.data?.error || error.message || 'Erro ao salvar configurações')
-    },
-  })
-
+  const mutation = useGuildSettingsSave<GuildConfigResponse, Partial<GuildConfig>>(
+    queryKey, `${API_URL}/api/guilds/${guildId}/automod-config`, clearDraft,
+  )
   const handleSave = () => {
     if (has_link_timeout_error) {
       toast_error('Corrija a duração do timeout antes de salvar.')
@@ -174,11 +122,13 @@ export default function AutoModPage() {
     }
 
     mutation.mutate({
-      ...config,
-      linkTimeoutDuration: link_timeout_validation.error ? '5m' : link_timeout_validation.normalized,
-      linkNoRoleTimeoutDuration: link_no_role_timeout_validation.error
-        ? '10m'
-        : link_no_role_timeout_validation.normalized,
+      ...changes,
+      ...(changes.linkTimeoutDuration !== undefined && {
+        linkTimeoutDuration: link_timeout_validation.error ? '5m' : link_timeout_validation.normalized,
+      }),
+      ...(changes.linkNoRoleTimeoutDuration !== undefined && {
+        linkNoRoleTimeoutDuration: link_no_role_timeout_validation.error ? '10m' : link_no_role_timeout_validation.normalized,
+      }),
     })
   }
 
@@ -231,7 +181,8 @@ export default function AutoModPage() {
   }
 
   return (
-    <ModuleLayout>
+    <ModuleLayout className="lumen-workspace lumen-rules">
+      <UnsavedChangesGuard dirty={has_changes} saving={mutation.isPending} />
       <PageHeader
         icon={Shield}
         title="AutoMod"
@@ -259,32 +210,22 @@ export default function AutoModPage() {
         />
       )}
 
-      <Card>
-        <CardContent className="space-y-3 p-6">
-          <div className="text-sm font-semibold">O que significa cada ação?</div>
-          <div className="text-sm text-muted-foreground">
-            Em todas as ações abaixo, o AutoMod <span className="font-semibold text-foreground">sempre deleta a mensagem</span> primeiro.
-            Depois, ele aplica a punição escolhida.
-          </div>
+      {!isLoading && !isError && <div className="lumen-rule-strip" aria-label="Filtros configurados">
+        <div><span>Palavras</span><strong>{config.wordFilterEnabled ? 'Ativo' : 'Inativo'}</strong></div>
+        <div><span>CAPS</span><strong>{config.capsEnabled ? 'Ativo' : 'Inativo'}</strong></div>
+        <div><span>Palavras cadastradas</span><strong>{(config.bannedWords || []).length}</strong></div>
+      </div>}
 
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-            {(Object.keys(action_label) as automod_action[]).map((key) => (
-              <div key={key} className="rounded-xl border border-border/70 bg-surface/40 px-4 py-3">
-                <div className="text-sm font-medium">{action_label[key]}</div>
-                <div className="mt-1 text-xs text-muted-foreground">{action_description[key]}</div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
+      <fieldset className="contents" disabled={mutation.isPending}>
+      <WorkspaceTabs label="AutoMod" panels={[
+        { id: "words", label: "Palavras", description: "Configure as palavras proibidas e a ação correspondente.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <AlertTriangle className="h-5 w-5 text-accent" />
               <div>
-                <div className="text-sm font-semibold">Filtro de palavras</div>
+                <h2 id="lumen-automod-words" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Filtro de palavras</h2>
                 <div className="text-xs text-muted-foreground">Punir mensagens contendo palavras proibidas</div>
               </div>
             </div>
@@ -348,14 +289,15 @@ export default function AutoModPage() {
           )}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "caps", label: "CAPS", description: "Defina os limites de mensagens em caixa alta.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="grid h-10 w-10 place-items-center rounded-2xl border border-border/80 bg-surface/60 text-accent">🔠</span>
               <div>
-                <div className="text-sm font-semibold">Anti-CAPS</div>
+                <h2 id="lumen-automod-caps" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Anti-CAPS</h2>
                 <div className="text-xs text-muted-foreground">Punir mensagens com excesso de letras maiúsculas</div>
               </div>
             </div>
@@ -421,13 +363,14 @@ export default function AutoModPage() {
           )}
         </CardContent>
       </Card>
-
+        </>) },
+        { id: "links", label: "Links", description: "Controle links, exceções e avisos.", content: (<>
       <Card>
         <CardContent className="space-y-5 p-6">
           <div className="flex items-center gap-3">
             <LinkIcon className="h-5 w-5 text-accent" />
             <div>
-              <div className="text-sm font-semibold">Proteção de links</div>
+              <h2 id="lumen-automod-links" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Proteção de links</h2>
               <div className="text-xs text-muted-foreground">
                 Detecta links localmente, sem consultar serviços externos.
               </div>
@@ -673,7 +616,7 @@ export default function AutoModPage() {
               <div className="flex items-center gap-3">
                 <Bell className="h-5 w-5 text-accent" />
                 <div>
-                  <div className="text-sm font-semibold">Aviso no canal</div>
+                  <h2 id="lumen-automod-channel" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Aviso no canal</h2>
                   <div className="text-xs text-muted-foreground">
                     Publica um aviso mencionando o usuário depois de remover a mensagem.
                   </div>
@@ -689,15 +632,15 @@ export default function AutoModPage() {
           )}
         </CardContent>
       </Card>
-
-      {/* ── OpenAI AI Moderation ── */}
+        </>) },
+        { id: "ai", label: "Inteligência artificial", description: "Configure a moderação assistida.", content: (<>
       <Card>
         <CardContent className="space-y-4 p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <BrainCircuit className="h-5 w-5 text-accent" />
               <div>
-                <div className="text-sm font-semibold">Moderação por IA</div>
+                <h2 id="lumen-automod-ai" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">Moderação por IA</h2>
                 <div className="text-xs text-muted-foreground">
                   Analisa texto e imagens automaticamente e remove conteúdo impróprio.
                 </div>
@@ -767,6 +710,29 @@ export default function AutoModPage() {
           )}
         </CardContent>
       </Card>
+        </>) },
+        { id: "actions", label: "Guia de ações", description: "Entenda as consequências de cada ação antes de configurar.", content: (<>
+      <Card>
+        <CardContent className="space-y-3 p-6">
+          <h2 id="lumen-automod-actions" tabIndex={-1} className="lumen-section-heading lumen-section-target text-sm font-semibold">O que significa cada ação?</h2>
+          <div className="text-sm text-muted-foreground">
+            Em todas as ações abaixo, o AutoMod <span className="font-semibold text-foreground">sempre deleta a mensagem</span> primeiro.
+            Depois, ele aplica a punição escolhida.
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            {(Object.keys(action_label) as automod_action[]).map((key) => (
+              <div key={key} className="rounded-xl border border-border/70 bg-surface/40 px-4 py-3">
+                <div className="text-sm font-medium">{action_label[key]}</div>
+                <div className="mt-1 text-xs text-muted-foreground">{action_description[key]}</div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+        </>) }
+      ]} />
+      </fieldset>
     </ModuleLayout>
   )
 }

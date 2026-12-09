@@ -55,15 +55,15 @@ export const PanelAssistantComposer = React.forwardRef<HTMLTextAreaElement, Pane
 
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault()
-        onSend()
+        if (!disabled && value.trim()) onSend()
       }
     },
-    [onSend]
+    [onSend, disabled, value]
   )
 
   const handleSendClick = React.useCallback(() => {
-    onSend()
-  }, [onSend])
+    if (!disabled && value.trim()) onSend()
+  }, [onSend, disabled, value])
 
   const remaining = MAX_LENGTH - value.length
   const showCounter = value.length >= WARN_THRESHOLD
@@ -71,8 +71,8 @@ export const PanelAssistantComposer = React.forwardRef<HTMLTextAreaElement, Pane
   return (
     <div
       className={cn(
-        'relative rounded-2xl border border-border/60 bg-surface-raised transition-colors duration-150',
-        focused && 'border-accent/40 shadow-[0_0_0_2px_rgba(201,130,24,0.12)]',
+        'lunar-composer rounded-2xl border border-border/60 bg-surface-raised transition-colors duration-150',
+        focused && 'border-accent/40 shadow-[0_0_0_2px_rgba(217,250,124,0.12)]',
         className
       )}
     >
@@ -88,13 +88,13 @@ export const PanelAssistantComposer = React.forwardRef<HTMLTextAreaElement, Pane
         maxLength={MAX_LENGTH}
         rows={1}
         className={cn(
-          'w-full resize-none bg-transparent px-4 py-3 pr-14 text-sm text-foreground placeholder:text-muted-foreground/60 outline-none disabled:opacity-50',
+          'w-full resize-none bg-transparent px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground/60 outline-none disabled:opacity-50',
           'leading-relaxed'
         )}
         aria-label="Campo de mensagem"
       />
 
-      <div className="absolute bottom-2 right-2 flex items-center gap-2">
+      <div className="flex items-center justify-end gap-2 px-2 pb-2">
         {showCounter && (
           <span
             className={cn(
@@ -109,7 +109,7 @@ export const PanelAssistantComposer = React.forwardRef<HTMLTextAreaElement, Pane
         <button
           type="button"
           onClick={handleSendClick}
-          disabled={disabled}
+          disabled={disabled || !value.trim()}
           className={cn(
             'grid h-11 w-11 shrink-0 place-items-center rounded-xl transition-colors',
             'bg-accent text-accent-foreground hover:bg-accent-hover',

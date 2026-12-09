@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-11T04:52:22.181Z",
+  "generatedAt": "2026-12-06T08:21:14.942Z",
   "commands": [
     {
       "options": [
@@ -440,6 +440,57 @@
       "description": "Sistema de proteção contra raide",
       "description_localizations": {
         "pt-BR": "Sistema de proteção contra raide"
+      },
+      "default_member_permissions": "32",
+      "type": 1
+    },
+    {
+      "options": [
+        {
+          "type": 1,
+          "name": "ativar",
+          "name_localizations": {
+            "pt-BR": "ativar"
+          },
+          "description": "Define um canal como armadilha: quem postar nele é banido",
+          "options": [
+            {
+              "channel_types": [
+                0
+              ],
+              "name": "canal",
+              "name_localizations": {
+                "pt-BR": "canal"
+              },
+              "description": "Canal que vai funcionar como armadilha",
+              "required": true,
+              "type": 7
+            }
+          ]
+        },
+        {
+          "type": 1,
+          "name": "desativar",
+          "name_localizations": {
+            "pt-BR": "desativar"
+          },
+          "description": "Desativa o canal armadilha",
+          "options": []
+        },
+        {
+          "type": 1,
+          "name": "status",
+          "name_localizations": {
+            "pt-BR": "status"
+          },
+          "description": "Mostra a configuração atual do canal armadilha",
+          "options": []
+        }
+      ],
+      "name": "armadilha",
+      "description": "Configurar o canal armadilha contra spam",
+      "description_localizations": {
+        "pt-BR": "Configurar o canal armadilha contra spam"
       },
       "default_member_permissions": "32",
       "type": 1
