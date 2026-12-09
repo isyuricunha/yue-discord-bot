@@ -111,3 +111,6 @@ No server or roleId may be guessed, copied from similarly named entries or chose
 - [Discord: adding/removing a role of an existing member](https://discord.com/developers/docs/resources/guild)
 - [Prisma: transactions and serializable isolation](https://www.prisma.io/docs/orm/prisma-client/queries/transactions)
 - [LivePix API](https://docs.livepix.gg/api)
+
+## Discord role-based access
+The authenticated partner lifetime endpoint returns independent lifetime and nobre flags for the configured guild and role IDs. The portal grants access while either role is present and recently verified, without creating financial credits. Existing paid balances remain independent. Missing members return both flags false; upstream errors do not confirm or revoke a role.

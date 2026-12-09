@@ -43,7 +43,7 @@ export function createPartnerRoutes(deps={
    if(!partnerAuthorized(req.headers.authorization,cfg.token))
     return reply.code(401).send({error:'unauthorized'})
   })
-  // The Discord guild's manually assigned permanent role is authoritative.
+  // The configured Discord guild roles are authoritative; the two grants remain distinct.
   // A missing guild member is a definitive revocation; API outages are not.
   app.post('/lifetime',async(req,reply)=>{
    const parsed=person.safeParse(req.body)
@@ -51,8 +51,9 @@ export function createPartnerRoutes(deps={
    const cfg=config()
    if(!cfg)return reply.code(503).send({error:'partner_disabled'})
    const role=process.env.VB_NOBRE_LIFETIME_ROLE_ID
+   const nobreRole=process.env.VB_SHARED_NOBRE_ROLE_ID
    const botToken=process.env.DISCORD_TOKEN
-   if(!role||!id.safeParse(role).success||!botToken)
+   if(!role||!id.safeParse(role).success||!nobreRole||!id.safeParse(nobreRole).success||role===nobreRole||!botToken)
     return reply.code(503).send({error:'discord_role_not_configured'})
    try{
     const response=await fetch('https://discord.com/api/v10/guilds/'+cfg.guildId+
@@ -60,12 +61,12 @@ export function createPartnerRoutes(deps={
       headers:{Authorization:'Bot '+botToken,Accept:'application/json'},
       signal:AbortSignal.timeout(10000),redirect:'error'
      })
-    if(response.status===404)return {lifetime:false}
+    if(response.status===404)return {lifetime:false,nobre:false}
     if(!response.ok)return reply.code(503).send({error:'discord_unavailable'})
     const data=await response.json() as {roles?:unknown}
     if(!Array.isArray(data.roles)||!data.roles.every(r=>typeof r==='string'))
      return reply.code(503).send({error:'discord_response_invalid'})
-    return {lifetime:data.roles.includes(role)}
+    return {lifetime:data.roles.includes(role),nobre:data.roles.includes(nobreRole)}
    }catch{
     return reply.code(503).send({error:'discord_unavailable'})
    }

@@ -109,14 +109,18 @@ test('lifetime is derived exclusively from the Discord membership API',async()=>
  configure()
  const oldRole=process.env.VB_NOBRE_LIFETIME_ROLE_ID;
  const oldBot=process.env.DISCORD_TOKEN;
+ const oldNobre=process.env.VB_SHARED_NOBRE_ROLE_ID;
  const previousFetch=globalThis.fetch;
  process.env.VB_NOBRE_LIFETIME_ROLE_ID='345678901234567890';
  process.env.DISCORD_TOKEN='test-bot-only';
+ process.env.VB_SHARED_NOBRE_ROLE_ID='456789012345678901';
+ let roles=['345678901234567890'];
+ let upstreamStatus=200;
  let memberChecks=0;
  globalThis.fetch=(async(uri)=>{
   memberChecks++;
   assert.ok(String(uri).endsWith('/members/234567890123456789'));
-  return Response.json({roles:['345678901234567890']});
+  return Response.json({roles},{status:upstreamStatus});
  }) as typeof fetch;
  const {api}=fake();
  try{
@@ -127,7 +131,24 @@ test('lifetime is derived exclusively from the Discord membership API',async()=>
    headers:{authorization:'Bearer '+token},payload});
   assert.equal(authorized.statusCode,200);
   assert.equal(authorized.json().lifetime,true);
+  assert.equal(authorized.json().nobre,false);
   assert.equal(memberChecks,1);
+  for(const [assigned,expected] of [[['456789012345678901'],{lifetime:false,nobre:true}],[[],{lifetime:false,nobre:false}],[['456789012345678901','345678901234567890'],{lifetime:true,nobre:true}]] as const){
+   roles=[...assigned];
+   const response=await api.inject({method:'POST',url:'/lifetime',headers:{authorization:'Bearer '+token},payload});
+   assert.equal(response.statusCode,200);assert.deepEqual(response.json(),expected);
+  }
+  for(const [status,expected] of [[404,200],[429,503],[500,503]]){
+   upstreamStatus=status;
+   const response=await api.inject({method:'POST',url:'/lifetime',headers:{authorization:'Bearer '+token},payload});
+   assert.equal(response.statusCode,expected);
+   if(status===404)assert.deepEqual(response.json(),{lifetime:false,nobre:false});
+   else assert.equal(response.json().error,'discord_unavailable');
+  }
+  upstreamStatus=200;
+  delete process.env.VB_SHARED_NOBRE_ROLE_ID;
+  const missing=await api.inject({method:'POST',url:'/lifetime',headers:{authorization:'Bearer '+token},payload});
+  assert.equal(missing.statusCode,503);
   const bad=await api.inject({method:'POST',url:'/lifetime',
    headers:{authorization:'Bearer '+token},payload:{discordId:'not-discord'}});
   assert.equal(bad.statusCode,400);
@@ -135,6 +156,8 @@ test('lifetime is derived exclusively from the Discord membership API',async()=>
   await api.close();globalThis.fetch=previousFetch;restore();
   if(oldRole===undefined)delete process.env.VB_NOBRE_LIFETIME_ROLE_ID;
   else process.env.VB_NOBRE_LIFETIME_ROLE_ID=oldRole;
+  if(oldNobre===undefined)delete process.env.VB_SHARED_NOBRE_ROLE_ID;
+  else process.env.VB_SHARED_NOBRE_ROLE_ID=oldNobre;
   if(oldBot===undefined)delete process.env.DISCORD_TOKEN;
   else process.env.DISCORD_TOKEN=oldBot;
  }
