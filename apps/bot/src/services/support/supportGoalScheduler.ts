@@ -12,7 +12,7 @@ function missing(error: unknown, code: number) {
 export class SupportGoalScheduler {
   private timer: NodeJS.Timeout | null = null
   private running: Promise<void> | null = null
-  constructor(private readonly client: Client, private readonly db: Pick<PrismaClient, 'guildSupportGoal' | 'supportEntitlement' | 'sharedNobreMirror'> = prisma) {}
+  constructor(private readonly client: Client, private readonly db: Pick<PrismaClient, 'guildSupportGoal' | 'supportEntitlement'> = prisma) {}
 
   start() {
     if (this.timer) return

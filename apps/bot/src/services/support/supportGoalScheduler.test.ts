@@ -46,8 +46,7 @@ test('publishes once, edits on count changes, preserves identity after restart, 
       updateMany: async ({ data }: { data: Partial<GuildSupportGoal> }) => { Object.assign(state, data); return { count: 1 } },
     },
     supportEntitlement: { findMany: async () => Array.from({ length: count }, (_, index) => ({ userId: String(index) })) },
-    sharedNobreMirror: { findMany: async () => [] },
-  } as unknown as Pick<PrismaClient, 'guildSupportGoal' | 'supportEntitlement' | 'sharedNobreMirror'>
+  } as unknown as Pick<PrismaClient, 'guildSupportGoal' | 'supportEntitlement'>
   const client = { user: { id: 'bot' }, channels: { fetch: async () => channel } } as unknown as Client
   async function tick(expectError = false) {
     const scheduler = new SupportGoalScheduler(client, db)

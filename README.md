@@ -35,7 +35,7 @@ Features listed here are implemented in source. The panel ships a command catalo
 - 💰 **Economy & fun** — luazinhas balance, daily rewards, shop, inventory with timed items, bank with interest, provably fair coinflip, anime search, Pokédex, pets, trivia, waifu/husbando rolls, marriages and wishlists.
 - 🎵 **Music** — Lavalink-backed playback (YouTube, Spotify, SoundCloud), queue and playlists, volume and now-playing, and a 24-hour DJ mode with a restore-on-restart default playlist.
 - ⭐ **Community tools** — welcome and leave messages, starboard, keyword triggers with GIF/image responses, custom commands, fan art submissions with review flow, authenticated message verification, and free-game notifications.
-- ❤️ **Support system** — paid support plans through LivePix with OAuth payments, entitlements, automatic Discord role delivery after confirmed payments, and an optional shared-entitlement bridge with the Vai Brasil! portal (see [Shared Nobre with Vai Brasil!](#shared-nobre-with-vai-brasil)).
+- ❤️ **Support system** — paid support plans through LivePix with OAuth payments, entitlements, automatic Discord role delivery after confirmed payments (see [Shared Nobre with Vai Brasil!](#shared-nobre-with-vai-brasil)).
 - ✨ **Optional smart features** — Discord chat assistant with conversation memory and web search, a Panel AI assistant that can propose and apply settings changes, and AI-powered content moderation. All of them stay off until the related provider keys are configured.
 
 ## Web dashboard
@@ -106,7 +106,7 @@ The full variable reference lives in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). T
 | `INTERNAL_API_SECRET` | Authenticates the API-to-bot internal bridge (32+ characters) |
 | `OWNER_USER_IDS` | Discord user IDs with owner access to the panel |
 
-Optional groups: AI assistants (the Discord chat assistant and the panel assistant run with `CUSTOM_PROVIDER_BASE_URL` and `CUSTOM_PROVIDER_API_KEY` as an OpenAI-compatible provider; `OPENAI_API_KEY` adds image moderation), music (`LAVALINK_NODES`), payments (`LIVEPIX_*`), the shared Nobre bridge (`VB_SHARED_*`), plus caches, limits and reviewer lists.
+Optional groups: AI assistants (the Discord chat assistant and the panel assistant run with `CUSTOM_PROVIDER_BASE_URL` and `CUSTOM_PROVIDER_API_KEY` as an OpenAI-compatible provider; `OPENAI_API_KEY` adds image moderation), music (`LAVALINK_NODES`), payments (`LIVEPIX_*`), plus caches, limits and reviewer lists.
 
 ## How it works
 
@@ -159,7 +159,6 @@ packages/
 └── shared/     Shared types, env helpers and domain logic
 
 deploy/
-└── systemd/    Optional legacy sidecar units for the shared Nobre worker
 
 docs/           Architecture, deployment and feature documentation
 prompts/        Runtime prompt files for the AI assistants
@@ -187,7 +186,7 @@ pnpm db:studio    # Open Prisma Studio
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, processes, internal API, outbox pattern, schedulers |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Compose variants, environment reference, updates, gotchas |
-| [docs/SHARED-NOBRE-VAI-BRASIL.md](docs/SHARED-NOBRE-VAI-BRASIL.md) | The shared Nobre entitlement bridge with Vai Brasil! |
+| [docs/SHARED-NOBRE-VAI-BRASIL.md](docs/SHARED-NOBRE-VAI-BRASIL.md) | Historical website integration (retired) |
 | [docs/ai-system-prompts.md](docs/ai-system-prompts.md) | Configuring the Discord and panel AI assistant identities |
 
 ## Limits
@@ -213,10 +212,6 @@ Yue Discord Bot is licensed under the **GNU Affero General Public License v3.0**
 
 See [LICENSE](LICENSE) for the full license text.
 
-## Shared Nobre with Vai Brasil!
+## Support and Vai Brasil!
 
-Supporters who do not link accounts keep everything independent. The optional Vai Brasil! integration lets the bot and the translation portal share the same Nobre entitlement, preserving existing payments, roles and benefits.
-
-The reconciliation runs inside the bot itself: the support scheduler calls the shared sync every five minutes, and native expirations are processed in the same cycle through the transactional outbox. No second Discord gateway and no restart of the main runtime are involved. A legacy mode with dedicated sidecar units exists in `deploy/systemd/` for deployments that prefer to keep synchronization outside the bot process; setting `VB_SHARED_NOBRE_EXTERNAL_WORKER=1` routes the work to those units instead.
-
-Architecture, activation steps and the API contract are documented in [docs/SHARED-NOBRE-VAI-BRASIL.md](docs/SHARED-NOBRE-VAI-BRASIL.md). Synchronization stays disabled until the integration is configured and validated.
+Support payments, reminders, and role expiration are managed natively by Yue. Vai Brasil! validates Discord roles directly with OAuth2. The former website partner API and shared entitlement synchronization are retired. Historical records remain intact.

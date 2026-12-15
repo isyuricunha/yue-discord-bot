@@ -28,7 +28,7 @@ Every Discord action requested from the panel flows Web → API → bot internal
 ## Runtimes
 
 - **Bot (`apps/bot`)** — discord.js client with slash and context-menu commands, event handlers, and the lifecycle services listed below. Owns every Discord gateway interaction.
-- **API (`apps/api`)** — Fastify control plane: Discord OAuth sign-in for the dashboard, guild configuration, moderation, giveaways, XP, economy, support, plus the Vai Brasil partner routes and the Panel AI assistant. Delegates all Discord-side effects to the bot.
+- **API (`apps/api`)** — Fastify control plane: Discord OAuth sign-in for the dashboard, guild configuration, moderation, giveaways, XP, economy, support and the Panel AI assistant. Delegates all Discord-side effects to the bot.
 - **Web (`apps/web`)** — React 19 + Vite SPA served by nginx; locale files live here (the bot itself has no i18n).
 
 In production all three run in one container under supervisord (see [DEPLOYMENT.md](DEPLOYMENT.md)); in development they run as three processes (`pnpm dev`).
@@ -66,14 +66,12 @@ All registered in `apps/bot/src/runtime/create_bot_runtime.ts`:
 | `InventoryExpirationScheduler` | Expires timed inventory items and temporary roles | 60 s |
 | `PollExpirationScheduler` | Ends polls, notifies, edits the embed | 60 s |
 | `FreeGameScheduler` | Fetches the GamerPower catalog, filters per guild, enqueues announcements | 15 min |
-| `SupportScheduler` | Shared Nobre sync (when not delegated), entitlement expiration batch, reminder batch | 5 min |
+| `SupportScheduler` | Native entitlement expiration, role reconciliation, and reminder batches | 5 min |
 | `RuntimeHeartbeatService` | Readiness snapshot in logs | 5 min |
 
-## Support payments and the shared Nobre bridge
+## Native support payments
 
-Support plans (LivePix OAuth payments) create `SupportPayment`/`SupportEntitlement` records; role delivery runs through the outbox, and the scheduler processes expirations and reminders.
-
-When the optional Vai Brasil! integration is configured, the same scheduler also runs `syncSharedNobre`: it pulls the linked-account list from the portal's authenticated bridge (`/api/v1/nobre-bridge/*`), maintains the `SharedNobreMirror` projection, and adds or removes the configured Nobre role without ever touching roles it did not grant. Legacy sidecar entry points (`nobreWorker`, `nobreExpirationWorker`, `nobreNotifyListener`) and the units in `deploy/systemd/` exist for deployments that prefer synchronization outside the bot process; `VB_SHARED_NOBRE_EXTERNAL_WORKER=1` selects that mode. Full details in [SHARED-NOBRE-VAI-BRASIL.md](SHARED-NOBRE-VAI-BRASIL.md).
+Support plans (LivePix OAuth payments) create native payment and entitlement records; Discord role delivery uses the transactional outbox. The scheduler processes expirations, reconciliation and reminders. The website integration is retired; historical mirror records are retained but no longer consulted.
 
 ## Data layer
 

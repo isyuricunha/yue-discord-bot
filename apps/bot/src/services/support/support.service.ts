@@ -36,7 +36,6 @@ import {
   prisma,
 } from '@yuebot/database'
 import type { LivePixConnection, SupportEntitlement, SupportPayment } from '@yuebot/database'
-import {hasSharedNobre} from './sharedNobreSync'
 import { COLORS, EMOJIS, generate_public_id } from '@yuebot/shared'
 import { CONFIG } from '../../config'
 import { logger } from '../../utils/logger'
@@ -442,25 +441,6 @@ class SupportService {
     const entitlement = await prisma.supportEntitlement.findUnique({ where: { id: entitlement_id } })
     if (!entitlement) return { success: true, status: 'not_found' }
     if (entitlement.status === SupportEntitlementStatus.ACTIVE && entitlement.expiresAt.getTime() > Date.now()) return { success: true, status: 'synced' }
-    // A linked website grant can keep this role active beyond the bot's own plan.
-    // Unlinked/expired mirrors never override the native Discord entitlement.
-    if(await hasSharedNobre(entitlement.guildId,entitlement.userId,entitlement.roleId)){
-      // Native removal is deferred to the bridge. Record provenance so that
-      // only the deferred role is cleared after the shared period expires.
-      await prisma.$transaction(async tx=>{
-        await tx.sharedNobreMirror.updateMany({
-          where:{guildId:entitlement.guildId,discordId:entitlement.userId,
-            roleId:entitlement.roleId,linked:true,expiresAt:{gt:new Date()}},
-          data:{roleManagedByBridge:true}
-        })
-        await tx.supportEntitlement.update({
-          where:{id:entitlement.id},
-          data:{roleSyncStatus:SupportRoleSyncStatus.SYNCED,lastRoleSyncAt:new Date()}
-        })
-      })
-      return {success:true,status:'synced'}
-    }
-
     const guild = await client.guilds.fetch(entitlement.guildId).catch(() => null)
     if (!guild) {
       await this.mark_entitlement_sync_failed(entitlement.id, 'guild_not_found')
@@ -487,10 +467,6 @@ class SupportService {
       const expected = { id: entitlement.id, status: entitlement.status, expiresAt: entitlement.expiresAt }
       const current = await prisma.supportEntitlement.findFirst({ where: expected })
       if (!current) return { success: true, status: 'failed' }
-      // Recheck the shared grant immediately before a destructive role operation.
-      if (await hasSharedNobre(entitlement.guildId, entitlement.userId, entitlement.roleId)) {
-        return { success: true, status: 'failed' }
-      }
       if (member.roles.cache.has(entitlement.roleId)) {
         await member.roles.remove(entitlement.roleId, 'Yue support entitlement ended')
       }

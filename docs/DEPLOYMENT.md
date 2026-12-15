@@ -25,7 +25,7 @@ The image is built on `node:24-slim` and runs three processes under supervisord:
 
 The `docker-entrypoint.sh` script requires `DATABASE_URL` (hard exit without it), waits for PostgreSQL to accept TCP connections, applies migrations with `prisma migrate deploy` (10 retries), runs `inject-env.sh` to expose `VITE_API_URL` and `VITE_DISCORD_CLIENT_ID` to the SPA through `/env.js`, and then hands over to supervisord. Migrations are replay-safe: CI replays the full set on an empty PostgreSQL database and fails on any schema drift, so a plain `migrate deploy` at container start is the supported update path.
 
-`nginx.conf` (inside the image) serves the SPA on 8080, proxies `/api` to `localhost:3000`, and has a dedicated `^~ /api/partner/vai-brasil/` location proxying to `127.0.0.1:59341`. With a single API process you can only satisfy one of those two ports at a time: leave `API_PORT` at 3000 for the dashboard flow, or set `API_PORT=59341` when you need the partner routes and align your proxying accordingly.
+`nginx.conf` serves the SPA and proxies the dashboard API to the primary API process. The retired website partner path returns HTTP 410. The primary API and bot retain their existing internal communication.
 
 ## Compose variants
 
@@ -99,9 +99,9 @@ Names only below; values belong in your private `.env` and are never versioned.
 
 `LIVEPIX_ENABLED` (`false`), `LIVEPIX_CLIENT_ID`, `LIVEPIX_CLIENT_SECRET`, `LIVEPIX_OAUTH_REDIRECT_URI`, `LIVEPIX_WEBHOOK_URL`, `LIVEPIX_TOKEN_ENCRYPTION_KEY` (must decode to 32 bytes), `LIVEPIX_OWNER_GUILD_IDS`, `LIVEPIX_PAYMENT_RETURN_URL` or `LIVEPIX_RETURN_URL`.
 
-### Shared Nobre bridge (optional)
+### Retired website integration
 
-`VB_SHARED_NOBRE_ENABLED`, `VB_SHARED_NOBRE_GUILD_ID`, `VB_SHARED_NOBRE_ROLE_ID`, `VB_SHARED_NOBRE_TOKEN` (40+ chars, shared with the portal), `VB_SHARED_NOBRE_ORIGIN` (HTTPS), `VB_SHARED_NOBRE_EXTERNAL_WORKER` (`1` routes reconciliation to the legacy sidecar units instead of the in-bot scheduler), `VB_SHARED_NOBRE_WORKER_ENABLED`, `VB_SHARED_NOBRE_LISTENER_ENABLED` (sidecars only), `VB_NOBRE_LIFETIME_ROLE_ID`, `VB_SITE_CHECKOUT_ENABLED`. The website side adds `VB_DISCORD_LINK_ENABLED`, `VB_DISCORD_CLIENT_ID`, `VB_DISCORD_CLIENT_SECRET`. Details in [SHARED-NOBRE-VAI-BRASIL.md](SHARED-NOBRE-VAI-BRASIL.md).
+No auxiliary API, shared entitlement worker, or website integration environment variables are required. Keep the native Discord bot, dashboard API, and LivePix configuration. The old partner path returns HTTP 410. Historical database migrations remain unchanged.
 
 ### Owner and reviewer lists (CSV of Discord user IDs)
 
